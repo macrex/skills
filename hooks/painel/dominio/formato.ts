@@ -8,6 +8,8 @@ import type { Tokens } from './vocabulario.ts'
 const dois = (n: number) => String(n).padStart(2, '0')
 // a ultima parte de um caminho, com / ou \: o nome do projeto pela raiz
 export const nomeDa = (caminho: string) => caminho.split(/[\\/]/).pop() as string
+// o modelo sem o prefixo, para as colunas caberem no painel estreito
+export const modeloCurto = (modelo: string) => modelo.replace(/^claude-/, '')
 export const verdes = (leva: Leva) => leva.tickets.filter(t => t.estado === 'verde').length
 // a contagem da faixa e do spinner, uma so: o ticket em curso sobre o total (sem um em curso, o
 // ultimo que comecou); os verdes ficam no painel

@@ -3,8 +3,10 @@
 // capturados do register.js de antes do refactor em modulos. Gerado a partir das linhas @@GOLDEN@@
 // que o e2e imprime quando reprova; a mudanca intencional de desenho o regrava no mesmo commit.
 export const GOLDEN: Record<string, string> = {
-  "01 repouso · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
+  "01 repouso · terminal": `Sessão
+painel
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━
 T U D O   Q U I E T O   P O R   A Q U I
            
            
@@ -12,8 +14,10 @@ T U D O   Q U I E T O   P O R   A Q U I
  ▐▛███▜▌   
 ▝▜█████▛▘  
   ▘▘ ▝▝    `,
-  "01 repouso · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
+  "01 repouso · desktop": `Sessão
+painel
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━
 T U D O   Q U I E T O   P O R   A Q U I
            
            
@@ -21,20 +25,26 @@ T U D O   Q U I E T O   P O R   A Q U I
  ▐▛███▜▌   
 ▝▜█████▛▘  
   ▘▘ ▝▝    `,
-  "02 repouso baixo · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
+  "02 repouso baixo · terminal": `Sessão
+painel
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━
            
         z  
  ▐▛███▜▌   
 ▝▜█████▛▘  `,
-  "02 repouso baixo · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
+  "02 repouso baixo · desktop": `Sessão
+painel
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━
            
         z  
  ▐▛███▜▌   
 ▝▜█████▛▘  `,
-  "03 repouso ronco · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
+  "03 repouso ronco · terminal": `Sessão
+painel
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━
 T U D O   Q U I E T O   P O R   A Q U I
            
          z 
@@ -42,8 +52,10 @@ T U D O   Q U I E T O   P O R   A Q U I
  ▐▛███▜▌   
 ▝▜█████▛▘  
   ▘▘ ▝▝    `,
-  "03 repouso ronco · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
+  "03 repouso ronco · desktop": `Sessão
+painel
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━
 T U D O   Q U I E T O   P O R   A Q U I
            
          z 
@@ -55,97 +67,129 @@ T U D O   Q U I E T O   P O R   A Q U I
   "04 faixa sem leva · desktop": `outro mod`,
   "05 spinner sem leva · terminal": `Sauteing…`,
   "05 spinner sem leva · desktop": `Sauteing…`,
-  "10 grill geral · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  em curso
-Grill · painel em módulos com e2e golden  [ Limpar ]  4s
-Grill na tela  [ Abrir ]
-http://127.0.0.1:47110/g/painel/20261009-142524?t=abc123
+  "10 grill resumo · terminal": `Grill  4s
+painel em módulos com e2e golden  grill · em curso
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━
 Fases
-[ grill ]  4s ◐  to-spec             —  to-tickets          —
-implement           —  code-review         —  correções           —
-qualidade           —`,
-  "10 grill geral · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  em curso
-Grill · painel em módulos com e2e golden  [ Limpar ]  4s
-Grill na tela  [ Abrir ]
-http://127.0.0.1:47110/g/painel/20261009-142524?t=abc123
+fase 1 de 7 · grill há 4s
+◐ grill 4s  · spec  · tickets  · implement  · revisão  · correções  · qualidade
+[ Grill ]  0/0 respondidas · em curso há 4s
+[ Execução ]  sem leva
+[ Código ]  sem leva
+[ Uso ]  sem leva
+[ Limpar painel ]`,
+  "10 grill resumo · desktop": `Grill  4s
+painel em módulos com e2e golden  grill · em curso
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━
 Fases
-[ grill ]  4s ◐  to-spec             —  to-tickets          —
-implement           —  code-review         —  correções           —
-qualidade           —`,
-  "11 grill geral estreito · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  em curso
-Grill · painel em módulos com e2e golden  [ Limpar ]  4s
-Grill na tela  [ Abrir ]
-http://127.0.0.1:47110/g/painel/20261009-142524?t=abc123
+fase 1 de 7 · grill há 4s
+◐ grill 4s  · spec  · tickets  · implement  · revisão  · correções  · qualidade
+[ Grill ]  0/0 respondidas · em curso há 4s
+[ Execução ]  sem leva
+[ Código ]  sem leva
+[ Uso ]  sem leva
+[ Limpar painel ]`,
+  "11 grill resumo estreito · terminal": `Grill  4s
+painel em módulos com e2e golden  grill · em curso
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━
 Fases
-[ grill ]  4s ◐  to-spec          —
-to-tickets       —  implement        —
-code-review      —  correções        —
-qualidade        —`,
-  "11 grill geral estreito · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  em curso
-Grill · painel em módulos com e2e golden  [ Limpar ]  4s
-Grill na tela  [ Abrir ]
-http://127.0.0.1:47110/g/painel/20261009-142524?t=abc123
+fase 1 de 7 · grill há 4s
+◐ grill 4s  · spec  · tickets  · implement  · revisão  · correções  · qualidade
+[ Grill ]  0/0 respondidas · em curso há 4s
+[ Execução ]  sem leva
+[ Código ]  sem leva
+[ Uso ]  sem leva
+[ Limpar painel ]`,
+  "11 grill resumo estreito · desktop": `Grill  4s
+painel em módulos com e2e golden  grill · em curso
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━
 Fases
-[ grill ]  4s ◐  to-spec          —
-to-tickets       —  implement        —
-code-review      —  correções        —
-qualidade        —`,
-  "12 grill aba sem perguntas · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+fase 1 de 7 · grill há 4s
+◐ grill 4s  · spec  · tickets  · implement  · revisão  · correções  · qualidade
+[ Grill ]  0/0 respondidas · em curso há 4s
+[ Execução ]  sem leva
+[ Código ]  sem leva
+[ Uso ]  sem leva
+[ Limpar painel ]`,
+  "12 grill aba sem perguntas · terminal": `Grill  4s
+painel em módulos com e2e golden  grill · em curso
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
 ━━━━━
-Grill  em curso
-painel em módulos com e2e golden  [ Histórico ]  4s
-Grill na tela  [ Abrir ]
-http://127.0.0.1:47110/g/painel/20261009-142524?t=abc123
-Perguntas e respostas · 0/0
+painel em módulos com e2e golden  [ Histórico ]  [ Grill na tela ]
+em curso · 4s · 0 de 0 respondidas
+Perguntas e respostas
 nenhuma pergunta ainda`,
-  "12 grill aba sem perguntas · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+  "12 grill aba sem perguntas · desktop": `Grill  4s
+painel em módulos com e2e golden  grill · em curso
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
 ━━━━━
-Grill  em curso
-painel em módulos com e2e golden  [ Histórico ]  4s
-Grill na tela  [ Abrir ]
-http://127.0.0.1:47110/g/painel/20261009-142524?t=abc123
-Perguntas e respostas · 0/0
+painel em módulos com e2e golden  [ Histórico ]  [ Grill na tela ]
+em curso · 4s · 0 de 0 respondidas
+Perguntas e respostas
 nenhuma pergunta ainda`,
-  "13 grill aba rodada aguardando · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+  "13 grill aba rodada aguardando · terminal": `Grill  4s
+painel em módulos com e2e golden  grill · em curso
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
 ━━━━━
-Grill  em curso
-painel em módulos com e2e golden  [ Histórico ]  4s
-Grill na tela  [ Abrir ]
-http://127.0.0.1:47110/g/painel/20261009-142524?t=abc123
-Perguntas e respostas · 0/2
+painel em módulos com e2e golden  [ Histórico ]  [ Grill na tela ]
+em curso · 4s · 0 de 2 respondidas
+Perguntas e respostas
 Módulos
 Como dividir o register.js?
 ▸ aguardando
 Linguagem
 O mod vira TypeScript?
 ▸ aguardando`,
-  "13 grill aba rodada aguardando · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+  "13 grill aba rodada aguardando · desktop": `Grill  4s
+painel em módulos com e2e golden  grill · em curso
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
 ━━━━━
-Grill  em curso
-painel em módulos com e2e golden  [ Histórico ]  4s
-Grill na tela  [ Abrir ]
-http://127.0.0.1:47110/g/painel/20261009-142524?t=abc123
-Perguntas e respostas · 0/2
+painel em módulos com e2e golden  [ Histórico ]  [ Grill na tela ]
+em curso · 4s · 0 de 2 respondidas
+Perguntas e respostas
 Módulos
 Como dividir o register.js?
 ▸ aguardando
 Linguagem
 O mod vira TypeScript?
 ▸ aguardando`,
-  "14 grill aba respondido · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+  "13a grill aguardando visto do resumo · terminal": `Grill  4s
+painel em módulos com e2e golden  grill · em curso
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━
+o grill aguarda a sua resposta · Módulos  [ Abrir Grill ]
+Fases
+fase 1 de 7 · grill há 4s
+◐ grill 4s  · spec  · tickets  · implement  · revisão  · correções  · qualidade
+[ Grill ]  0/2 respondidas · em curso há 4s
+[ Execução ]  sem leva
+[ Código ]  sem leva
+[ Uso ]  sem leva
+[ Limpar painel ]`,
+  "13a grill aguardando visto do resumo · desktop": `Grill  4s
+painel em módulos com e2e golden  grill · em curso
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━
+o grill aguarda a sua resposta · Módulos  [ Abrir Grill ]
+Fases
+fase 1 de 7 · grill há 4s
+◐ grill 4s  · spec  · tickets  · implement  · revisão  · correções  · qualidade
+[ Grill ]  0/2 respondidas · em curso há 4s
+[ Execução ]  sem leva
+[ Código ]  sem leva
+[ Uso ]  sem leva
+[ Limpar painel ]`,
+  "14 grill aba respondido · terminal": `Grill  18s
+painel em módulos com e2e golden  grill · em curso
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
 ━━━━━
-Grill  em curso
-painel em módulos com e2e golden  [ Histórico ]  18s
-Grill na tela  [ Abrir ]
-http://127.0.0.1:47110/g/painel/20261009-142524?t=abc123
-Perguntas e respostas · 4/4
+painel em módulos com e2e golden  [ Histórico ]  [ Grill na tela ]
+em curso · 18s · 4 de 4 respondidas
+Perguntas e respostas
 Módulos
 Como dividir o register.js?
 ✓ Camadas e features
@@ -158,13 +202,13 @@ Onde fica o golden?
 Superfícies
 O e2e roda no desktop?
 ✓ Só terminal`,
-  "14 grill aba respondido · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+  "14 grill aba respondido · desktop": `Grill  18s
+painel em módulos com e2e golden  grill · em curso
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
 ━━━━━
-Grill  em curso
-painel em módulos com e2e golden  [ Histórico ]  18s
-Grill na tela  [ Abrir ]
-http://127.0.0.1:47110/g/painel/20261009-142524?t=abc123
-Perguntas e respostas · 4/4
+painel em módulos com e2e golden  [ Histórico ]  [ Grill na tela ]
+em curso · 18s · 4 de 4 respondidas
+Perguntas e respostas
 Módulos
 Como dividir o register.js?
 ✓ Camadas e features
@@ -177,13 +221,18 @@ Onde fica o golden?
 Superfícies
 O e2e roda no desktop?
 ✓ Só terminal`,
-  "15 grill aba prompt · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+  "15 grill aba prompt · terminal": `Grill  18s
+painel em módulos com e2e golden  grill · concluído
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
 ━━━━━
-Grill  concluído
-painel em módulos com e2e golden  [ Histórico ]  18s
-Grill na tela  [ Abrir ]
-http://127.0.0.1:47110/g/painel/20261009-142524?t=abc123
-Perguntas e respostas · 4/4
+Prompt  [ Clear ]  [ Executar ]  [ Grill na tela ]
+rode /macrex-skills:faz leva Painel em módulos
+/mattpocock-skills:to-spec
+/mattpocock-skills:to-tickets
+/mattpocock-skills:implement-spec
+painel em módulos com e2e golden  [ Histórico ]
+concluído · 18s · 4 de 4 respondidas
+Perguntas e respostas
 Módulos
 Como dividir o register.js?
 ✓ Camadas e features
@@ -197,19 +246,19 @@ Superfícies
 O e2e roda no desktop?
 ✓ Só terminal
 Entendimento
-Painel em módulos
-Prompt  [ Clear ]  [ Executar ]
+Painel em módulos`,
+  "15 grill aba prompt · desktop": `Grill  18s
+painel em módulos com e2e golden  grill · concluído
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━
+Prompt  [ Clear ]  [ Executar ]  [ Grill na tela ]
 rode /macrex-skills:faz leva Painel em módulos
 /mattpocock-skills:to-spec
 /mattpocock-skills:to-tickets
-/mattpocock-skills:implement-spec`,
-  "15 grill aba prompt · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Grill  concluído
-painel em módulos com e2e golden  [ Histórico ]  18s
-Grill na tela  [ Abrir ]
-http://127.0.0.1:47110/g/painel/20261009-142524?t=abc123
-Perguntas e respostas · 4/4
+/mattpocock-skills:implement-spec
+painel em módulos com e2e golden  [ Histórico ]
+concluído · 18s · 4 de 4 respondidas
+Perguntas e respostas
 Módulos
 Como dividir o register.js?
 ✓ Camadas e features
@@ -223,158 +272,223 @@ Superfícies
 O e2e roda no desktop?
 ✓ Só terminal
 Entendimento
-Painel em módulos
-Prompt  [ Clear ]  [ Executar ]
+Painel em módulos`,
+  "15a prompt visto da execucao · terminal": `Grill  18s
+painel em módulos com e2e golden  grill · concluído
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━━━
+Prompt  [ Clear ]  [ Executar ]  [ Grill na tela ]
 rode /macrex-skills:faz leva Painel em módulos
 /mattpocock-skills:to-spec
 /mattpocock-skills:to-tickets
-/mattpocock-skills:implement-spec`,
-  "16 grill concluido geral · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  concluído
-Grill · painel em módulos com e2e golden  [ Limpar ]  18s
-Grill na tela  [ Abrir ]
-http://127.0.0.1:47110/g/painel/20261009-142524?t=abc123
+/mattpocock-skills:implement-spec
+nenhuma leva neste workspace: os tickets aparecem quando o to-tickets publica`,
+  "15a prompt visto da execucao · desktop": `Grill  18s
+painel em módulos com e2e golden  grill · concluído
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━━━
+Prompt  [ Clear ]  [ Executar ]  [ Grill na tela ]
+rode /macrex-skills:faz leva Painel em módulos
+/mattpocock-skills:to-spec
+/mattpocock-skills:to-tickets
+/mattpocock-skills:implement-spec
+nenhuma leva neste workspace: os tickets aparecem quando o to-tickets publica`,
+  "16 grill concluido resumo · terminal": `Grill  18s
+painel em módulos com e2e golden  grill · concluído
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━
+Prompt  [ Clear ]  [ Executar ]  [ Grill na tela ]
+rode /macrex-skills:faz leva Painel em módulos
+/mattpocock-skills:to-spec
+/mattpocock-skills:to-tickets
+/mattpocock-skills:implement-spec
 Fases
-[ grill ]  18s ✓  to-spec             —  to-tickets          —
-implement           —  code-review         —  correções           —
-qualidade           —`,
-  "16 grill concluido geral · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  concluído
-Grill · painel em módulos com e2e golden  [ Limpar ]  18s
-Grill na tela  [ Abrir ]
-http://127.0.0.1:47110/g/painel/20261009-142524?t=abc123
+nenhuma fase em curso
+✓ grill 18s  · spec  · tickets  · implement  · revisão  · correções  · qualidade
+[ Grill ]  4/4 respondidas · concluído em 18s
+[ Execução ]  sem leva
+[ Código ]  sem leva
+[ Uso ]  sem leva
+[ Limpar painel ]`,
+  "16 grill concluido resumo · desktop": `Grill  18s
+painel em módulos com e2e golden  grill · concluído
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━
+Prompt  [ Clear ]  [ Executar ]  [ Grill na tela ]
+rode /macrex-skills:faz leva Painel em módulos
+/mattpocock-skills:to-spec
+/mattpocock-skills:to-tickets
+/mattpocock-skills:implement-spec
 Fases
-[ grill ]  18s ✓  to-spec             —  to-tickets          —
-implement           —  code-review         —  correções           —
-qualidade           —`,
-  "17 grill depois do clear · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  concluído
-Grill · painel em módulos com e2e golden  [ Limpar ]  18s
-Grill na tela  [ Abrir ]
-http://127.0.0.1:47110/g/painel/20261009-142524?t=abc123
+nenhuma fase em curso
+✓ grill 18s  · spec  · tickets  · implement  · revisão  · correções  · qualidade
+[ Grill ]  4/4 respondidas · concluído em 18s
+[ Execução ]  sem leva
+[ Código ]  sem leva
+[ Uso ]  sem leva
+[ Limpar painel ]`,
+  "17 grill depois do clear · terminal": `Grill  18s
+painel em módulos com e2e golden  grill · concluído
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━
+Prompt  [ Clear ]  [ Executar ]  [ Grill na tela ]
+rode /macrex-skills:faz leva Painel em módulos
+/mattpocock-skills:to-spec
+/mattpocock-skills:to-tickets
+/mattpocock-skills:implement-spec
 Fases
-[ grill ]  18s ✓  to-spec             —  to-tickets          —
-implement           —  code-review         —  correções           —
-qualidade           —`,
-  "17 grill depois do clear · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  concluído
-Grill · painel em módulos com e2e golden  [ Limpar ]  18s
-Grill na tela  [ Abrir ]
-http://127.0.0.1:47110/g/painel/20261009-142524?t=abc123
+nenhuma fase em curso
+✓ grill 18s  · spec  · tickets  · implement  · revisão  · correções  · qualidade
+[ Grill ]  4/4 respondidas · concluído em 18s
+[ Execução ]  sem leva
+[ Código ]  sem leva
+[ Uso ]  sem leva
+[ Limpar painel ]`,
+  "17 grill depois do clear · desktop": `Grill  18s
+painel em módulos com e2e golden  grill · concluído
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━
+Prompt  [ Clear ]  [ Executar ]  [ Grill na tela ]
+rode /macrex-skills:faz leva Painel em módulos
+/mattpocock-skills:to-spec
+/mattpocock-skills:to-tickets
+/mattpocock-skills:implement-spec
 Fases
-[ grill ]  18s ✓  to-spec             —  to-tickets          —
-implement           —  code-review         —  correções           —
-qualidade           —`,
-  "20 leva spec geral · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  total
-Leva · Painel em módulos  [ Limpar ]  9s
+nenhuma fase em curso
+✓ grill 18s  · spec  · tickets  · implement  · revisão  · correções  · qualidade
+[ Grill ]  4/4 respondidas · concluído em 18s
+[ Execução ]  sem leva
+[ Código ]  sem leva
+[ Uso ]  sem leva
+[ Limpar painel ]`,
+  "20 leva spec resumo · terminal": `Leva  9s
+Painel em módulos  spec · em curso
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━
 Fases
-[ grill ]  18s ✓  to-spec          9s ◐  to-tickets          —
-implement           —  code-review         —  correções           —
-qualidade           —`,
-  "20 leva spec geral · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  total
-Leva · Painel em módulos  [ Limpar ]  9s
+fase 2 de 7 · spec há 9s
+✓ grill 18s  ◐ spec 9s  · tickets  · implement  · revisão  · correções  · qualidade
+[ Grill ]  4/4 respondidas · concluído em 18s
+[ Execução ]  0/0 tickets verdes
+[ Código ]  0 arquivos alterados
+[ Uso ]  sem custo medido
+[ Limpar painel ]`,
+  "20 leva spec resumo · desktop": `Leva  9s
+Painel em módulos  spec · em curso
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━
 Fases
-[ grill ]  18s ✓  to-spec          9s ◐  to-tickets          —
-implement           —  code-review         —  correções           —
-qualidade           —`,
+fase 2 de 7 · spec há 9s
+✓ grill 18s  ◐ spec 9s  · tickets  · implement  · revisão  · correções  · qualidade
+[ Grill ]  4/4 respondidas · concluído em 18s
+[ Execução ]  0/0 tickets verdes
+[ Código ]  0 arquivos alterados
+[ Uso ]  sem custo medido
+[ Limpar painel ]`,
   "21 faixa leva spec · terminal": `Leva · to-spec · 9s  [ Abrir painel ]
 outro mod`,
   "21 faixa leva spec · desktop": `Leva · to-spec · 9s  [ Abrir painel ]
 outro mod`,
   "22 spinner leva spec · terminal": `Sauteing · to-spec…`,
   "22 spinner leva spec · desktop": `Sauteing · to-spec…`,
-  "23 leva implement agentes sem saida · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  total
-Leva · Painel em módulos  [ Limpar ]  10m34s
+  "23 leva implement agentes sem saida · terminal": `Leva · inline  10m34s
+Painel em módulos  implement · em curso
+[ Resumo ]  [ Grill ]  [ Execução 1/3 ]  [ Código ]  [ Uso ]
+━━━━━━
+sonnet-testes sem saída há 10 min · mais 1  [ Parar ]
 Fases
-[ grill ]  18s ✓  to-spec          9s ✓  to-tickets !     6s ✓
-implement    10m19s ◐  code-review         —  correções           —
-qualidade           —
+fase 4 de 7 · implement há 10m19s
+✓ grill 18s  ✓ spec 9s  ✓ tickets 6s !  ◐ implement 10m19s  · revisão  · correções  · qualidade
+[ Grill ]  4/4 respondidas · concluído em 18s
+[ Execução ]  1/3 tickets verdes ■■■ · 02 em curso · 3 agentes vivos
+[ Código ]  0 arquivos alterados
+[ Uso ]  sem custo medido
+[ Limpar painel ]`,
+  "23 leva implement agentes sem saida · desktop": `Leva · inline  10m34s
+Painel em módulos  implement · em curso
+[ Resumo ]  [ Grill ]  [ Execução 1/3 ]  [ Código ]  [ Uso ]
+━━━━━━
+sonnet-testes sem saída há 10 min · mais 1  [ Parar ]
+Fases
+fase 4 de 7 · implement há 10m19s
+✓ grill 18s  ✓ spec 9s  ✓ tickets 6s !  ◐ implement 10m19s  · revisão  · correções  · qualidade
+[ Grill ]  4/4 respondidas · concluído em 18s
+[ Execução ]  1/3 tickets verdes ■■■ · 02 em curso · 3 agentes vivos
+[ Código ]  0 arquivos alterados
+[ Uso ]  sem custo medido
+[ Limpar painel ]`,
+  "23a execucao agentes vivos · terminal": `Leva · inline  10m34s
+Painel em módulos  implement · em curso
+[ Resumo ]  [ Grill ]  [ Execução 1/3 ]  [ Código ]  [ Uso ]
+━━━━━━━━━━━━
+sonnet-testes sem saída há 10 min · mais 1  [ Parar ]
+1 de 3 tickets verdes
 Tickets
-01  E2e golden                        portão 109/109 ✓  US$ 0,30     18s
-02  Domínio puro                                      em curso ◐  10m01s
-03  Composition root                                    pendente        
-Sub-agentes
+[ ▸ 01 ]  E2e golden                                        109/109 testes ✓
+18s  US$ 0,30
+[ ▸ 02 ]  Domínio puro                                            em curso ◐
+10m01s
+[ ▸ 03 ]  Composition root                                          pendente
+Fora dos tickets
 sonnet-testes                                 sonnet  rodando     10m01s
-[ Parar ]  sem saída há 10 min
+sem saída há 10 min
 workflow tickets                                      rodando     10m01s
 [ Parar ]
 haiku-time                                     haiku  rodando     10m01s
 [ Parar ]  sem saída há 10 min
-opus-implement-01                    claude-opus-5-5  concluído    1m35s`,
-  "23 leva implement agentes sem saida · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  total
-Leva · Painel em módulos  [ Limpar ]  10m34s
-Fases
-[ grill ]  18s ✓  to-spec          9s ✓  to-tickets !     6s ✓
-implement    10m19s ◐  code-review         —  correções           —
-qualidade           —
+opus-implement-01                           opus-5-5  concluído    1m35s`,
+  "23a execucao agentes vivos · desktop": `Leva · inline  10m34s
+Painel em módulos  implement · em curso
+[ Resumo ]  [ Grill ]  [ Execução 1/3 ]  [ Código ]  [ Uso ]
+━━━━━━━━━━━━
+sonnet-testes sem saída há 10 min · mais 1  [ Parar ]
+1 de 3 tickets verdes
 Tickets
-01  E2e golden                        portão 109/109 ✓  US$ 0,30     18s
-02  Domínio puro                                      em curso ◐  10m01s
-03  Composition root                                    pendente        
-Sub-agentes
+[ ▸ 01 ]  E2e golden                                        109/109 testes ✓
+18s  US$ 0,30
+[ ▸ 02 ]  Domínio puro                                            em curso ◐
+10m01s
+[ ▸ 03 ]  Composition root                                          pendente
+Fora dos tickets
 sonnet-testes                                 sonnet  rodando     10m01s
-[ Parar ]  sem saída há 10 min
+sem saída há 10 min
 workflow tickets                                      rodando     10m01s
 [ Parar ]
 haiku-time                                     haiku  rodando     10m01s
 [ Parar ]  sem saída há 10 min
-opus-implement-01                    claude-opus-5-5  concluído    1m35s`,
+opus-implement-01                           opus-5-5  concluído    1m35s`,
   "24 faixa alerta sem saida · terminal": `Leva · implement · ticket 2/3 · 10m34s  [ Abrir painel ]
 sonnet-testes sem saída há 10 min · haiku-time sem saída há 10 min
 outro mod`,
   "24 faixa alerta sem saida · desktop": `Leva · implement · ticket 2/3 · 10m34s  [ Abrir painel ]
 sonnet-testes sem saída há 10 min · haiku-time sem saída há 10 min
 outro mod`,
-  "25 leva portao vermelho · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  total
-Leva · Painel em módulos  [ Limpar ]  10m37s
+  "25 leva portao vermelho · terminal": `Leva · inline  10m37s
+Painel em módulos  implement · em curso
+[ Resumo ]  [ Grill ]  [ Execução 1/3 ]  [ Código ]  [ Uso ]
+━━━━━━
+ticket 02 com portão vermelho
 Fases
-[ grill ]  18s ✓  to-spec          9s ✓  to-tickets !     6s ✓
-implement    10m22s ◐  code-review         —  correções           —
-qualidade           —
-Tickets
-01  E2e golden                        portão 109/109 ✓  US$ 0,30     18s
-02  Domínio puro                          portão 3/4 ✗  US$ 0,30  10m02s
-03  Composition root                                    pendente        
-Sub-agentes
-sonnet-testes                                 sonnet  rodando     10m04s
-[ Parar ]
-workflow tickets                                      rodando     10m04s
-[ Parar ]
-opus-implement-01                    claude-opus-5-5  concluído    1m35s
-haiku-time                                     haiku  concluído   10m01s`,
-  "25 leva portao vermelho · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  total
-Leva · Painel em módulos  [ Limpar ]  10m37s
+fase 4 de 7 · implement há 10m22s
+✓ grill 18s  ✓ spec 9s  ✓ tickets 6s !  ◐ implement 10m22s  · revisão  · correções  · qualidade
+[ Grill ]  4/4 respondidas · concluído em 18s
+[ Execução ]  1/3 tickets verdes ■■■ · 2 agentes vivos
+[ Código ]  0 arquivos alterados
+[ Uso ]  sem custo medido
+[ Limpar painel ]`,
+  "25 leva portao vermelho · desktop": `Leva · inline  10m37s
+Painel em módulos  implement · em curso
+[ Resumo ]  [ Grill ]  [ Execução 1/3 ]  [ Código ]  [ Uso ]
+━━━━━━
+ticket 02 com portão vermelho
 Fases
-[ grill ]  18s ✓  to-spec          9s ✓  to-tickets !     6s ✓
-implement    10m22s ◐  code-review         —  correções           —
-qualidade           —
-Tickets
-01  E2e golden                        portão 109/109 ✓  US$ 0,30     18s
-02  Domínio puro                          portão 3/4 ✗  US$ 0,30  10m02s
-03  Composition root                                    pendente        
-Sub-agentes
-sonnet-testes                                 sonnet  rodando     10m04s
-[ Parar ]
-workflow tickets                                      rodando     10m04s
-[ Parar ]
-opus-implement-01                    claude-opus-5-5  concluído    1m35s
-haiku-time                                     haiku  concluído   10m01s`,
+fase 4 de 7 · implement há 10m22s
+✓ grill 18s  ✓ spec 9s  ✓ tickets 6s !  ◐ implement 10m22s  · revisão  · correções  · qualidade
+[ Grill ]  4/4 respondidas · concluído em 18s
+[ Execução ]  1/3 tickets verdes ■■■ · 2 agentes vivos
+[ Código ]  0 arquivos alterados
+[ Uso ]  sem custo medido
+[ Limpar painel ]`,
   "26 faixa portao vermelho · terminal": `Leva · implement · ticket 2/3 · 10m37s  [ Abrir painel ]
 ticket 02 com portão vermelho
 outro mod`,
@@ -399,156 +513,186 @@ outro mod`,
   "30 faixa agente aguardando · desktop": `Leva · code-review · ticket 3/3 · 10m52s  [ Abrir painel ]
 sonnet-revisor aguardando
 outro mod`,
-  "31 leva qualidade geral · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  total
-Leva · Painel em módulos  [ Limpar ]  11m10s
+  "31 leva qualidade resumo · terminal": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código ]  [ Uso ]
+━━━━━━
 Fases
-[ grill ]  18s ✓  to-spec          9s ✓  to-tickets !     6s ✓
-implement    10m36s ✓  code-review !    9s ✓  correções        5s ✓
-qualidade        5s ◐
+fase 7 de 7 · qualidade há 5s
+✓ grill 18s  ✓ spec 9s  ✓ tickets 6s !  ✓ implement 10m36s  ✓ revisão 9s !  ✓ correções 5s  ◐ qualidade 5s
+[ Grill ]  4/4 respondidas · concluído em 18s
+[ Execução ]  3/3 tickets verdes ■■■
+[ Código ]  0 arquivos alterados
+[ Uso ]  US$ 1,40 · 5 h 92% · contexto 45%
+[ Limpar painel ]`,
+  "31 leva qualidade resumo · desktop": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código ]  [ Uso ]
+━━━━━━
+Fases
+fase 7 de 7 · qualidade há 5s
+✓ grill 18s  ✓ spec 9s  ✓ tickets 6s !  ✓ implement 10m36s  ✓ revisão 9s !  ✓ correções 5s  ◐ qualidade 5s
+[ Grill ]  4/4 respondidas · concluído em 18s
+[ Execução ]  3/3 tickets verdes ■■■
+[ Código ]  0 arquivos alterados
+[ Uso ]  US$ 1,40 · 5 h 92% · contexto 45%
+[ Limpar painel ]`,
+  "32 leva qualidade resumo estreito · terminal": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código ]  [ Uso ]
+━━━━━━
+Fases
+fase 7 de 7 · qualidade há 5s
+✓ grill 18s  ✓ spec 9s  ✓ tickets 6s !  ✓ implement 10m36s  ✓ revisão 9s !  ✓ correções 5s  ◐ qualidade 5s
+[ Grill ]  4/4 respondidas · concluído em 18s
+[ Execução ]  3/3 tickets verdes ■■■
+[ Código ]  0 arquivos alterados
+[ Uso ]  US$ 1,40 · 5 h 92% · contexto 45%
+[ Limpar painel ]`,
+  "32 leva qualidade resumo estreito · desktop": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código ]  [ Uso ]
+━━━━━━
+Fases
+fase 7 de 7 · qualidade há 5s
+✓ grill 18s  ✓ spec 9s  ✓ tickets 6s !  ✓ implement 10m36s  ✓ revisão 9s !  ✓ correções 5s  ◐ qualidade 5s
+[ Grill ]  4/4 respondidas · concluído em 18s
+[ Execução ]  3/3 tickets verdes ■■■
+[ Código ]  0 arquivos alterados
+[ Uso ]  US$ 1,40 · 5 h 92% · contexto 45%
+[ Limpar painel ]`,
+  "33 execucao · terminal": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código ]  [ Uso ]
+━━━━━━━━━━━━
+3 de 3 tickets verdes
 Tickets
-01  E2e golden                        portão 109/109 ✓  US$ 0,30     18s
-02  Domínio puro               portão 4/4 ✓ · 1 reparo  US$ 0,50  10m08s
-03  Composition root                  portão 112/112 ✓  US$ 0,10     10s
+[ ▸ 01 ]  E2e golden                                        109/109 testes ✓
+18s  US$ 0,30
+[ ▸ 02 ]  Domínio puro                                1 reparo  4/4 testes ✓
+10m08s  US$ 0,50
+[ ▸ 03 ]  Composition root                                  112/112 testes ✓
+10s  US$ 0,10
+Fora dos tickets
+opus-implement-01                           opus-5-5  concluído    1m35s
+sonnet-testes                             sonnet-5-5  concluído   10m08s
+workflow tickets                                      concluído   10m08s
+haiku-time                                     haiku  concluído   10m01s
+sonnet-revisor                                sonnet  concluído       1s
 Revisão · US$ 0,30
 Achados da revisão                         3 achados ✓  US$ 0,30      9s
 Correções · US$ 0,15
 Ajustes                                       3 de 3 ✓  US$ 0,15      5s
 Qualidade
 Testes                                                 112/112 ✓      3s
-Build                                                 em curso ◐      2s
-Sub-agentes
-opus-implement-01                    claude-opus-5-5  concluído    1m35s
-sonnet-testes                      claude-sonnet-5-5  concluído   10m08s
+Build                                                 em curso ◐      2s`,
+  "33 execucao · desktop": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código ]  [ Uso ]
+━━━━━━━━━━━━
+3 de 3 tickets verdes
+Tickets
+[ ▸ 01 ]  E2e golden                                        109/109 testes ✓
+18s  US$ 0,30
+[ ▸ 02 ]  Domínio puro                                1 reparo  4/4 testes ✓
+10m08s  US$ 0,50
+[ ▸ 03 ]  Composition root                                  112/112 testes ✓
+10s  US$ 0,10
+Fora dos tickets
+opus-implement-01                           opus-5-5  concluído    1m35s
+sonnet-testes                             sonnet-5-5  concluído   10m08s
 workflow tickets                                      concluído   10m08s
 haiku-time                                     haiku  concluído   10m01s
-sonnet-revisor                                sonnet  concluído       1s`,
-  "31 leva qualidade geral · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  total
-Leva · Painel em módulos  [ Limpar ]  11m10s
-Fases
-[ grill ]  18s ✓  to-spec          9s ✓  to-tickets !     6s ✓
-implement    10m36s ✓  code-review !    9s ✓  correções        5s ✓
-qualidade        5s ◐
-Tickets
-01  E2e golden                        portão 109/109 ✓  US$ 0,30     18s
-02  Domínio puro               portão 4/4 ✓ · 1 reparo  US$ 0,50  10m08s
-03  Composition root                  portão 112/112 ✓  US$ 0,10     10s
+sonnet-revisor                                sonnet  concluído       1s
 Revisão · US$ 0,30
 Achados da revisão                         3 achados ✓  US$ 0,30      9s
 Correções · US$ 0,15
 Ajustes                                       3 de 3 ✓  US$ 0,15      5s
 Qualidade
 Testes                                                 112/112 ✓      3s
-Build                                                 em curso ◐      2s
-Sub-agentes
-opus-implement-01                    claude-opus-5-5  concluído    1m35s
-sonnet-testes                      claude-sonnet-5-5  concluído   10m08s
+Build                                                 em curso ◐      2s`,
+  "33a execucao ticket aberto · terminal": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código ]  [ Uso ]
+━━━━━━━━━━━━
+3 de 3 tickets verdes
+Tickets
+[ ▸ 01 ]  E2e golden                                        109/109 testes ✓
+18s  US$ 0,30
+[ ▾ 02 ]  Domínio puro                                1 reparo  4/4 testes ✓
+10m08s  US$ 0,50
+Marcos, diff e árvore sem $.
+[ ▸ 03 ]  Composition root                                  112/112 testes ✓
+10s  US$ 0,10
+Fora dos tickets
+opus-implement-01                           opus-5-5  concluído    1m35s
+sonnet-testes                             sonnet-5-5  concluído   10m08s
 workflow tickets                                      concluído   10m08s
 haiku-time                                     haiku  concluído   10m01s
-sonnet-revisor                                sonnet  concluído       1s`,
-  "32 leva qualidade geral estreito · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  total
-Leva · Painel em módulos  [ Limpar ]  11m10s
-Fases
-[ grill ]  18s ✓  to-spec       9s ✓
-to-tickets !  6s ✓  implement 10m36s ✓
-code-review ! 9s ✓  correções     5s ✓
-qualidade     5s ◐
-Tickets
-01  E2… portão 109/109 ✓  US$ 0,30     18s
-02  D… portão 4/4 ✓ · 1 reparo  US$ 0,50  10m08s
-03  Co… portão 112/112 ✓  US$ 0,10     10s
+sonnet-revisor                                sonnet  concluído       1s
 Revisão · US$ 0,30
-Achados da … 3 achados ✓  US$ 0,30      9s
+Achados da revisão                         3 achados ✓  US$ 0,30      9s
 Correções · US$ 0,15
-Ajustes         3 de 3 ✓  US$ 0,15      5s
+Ajustes                                       3 de 3 ✓  US$ 0,15      5s
 Qualidade
-Testes                   112/112 ✓      3s
-Build                   em curso ◐      2s
-Sub-agentes
-opus-… claude-opus-5-5  concluído    1m35s
-son… claude-sonnet-5-5  concluído   10m08s
-workflow tickets        concluído   10m08s
-haiku-time       haiku  concluído   10m01s
-sonnet-revisor  sonnet  concluído       1s`,
-  "32 leva qualidade geral estreito · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  total
-Leva · Painel em módulos  [ Limpar ]  11m10s
-Fases
-[ grill ]  18s ✓  to-spec       9s ✓
-to-tickets !  6s ✓  implement 10m36s ✓
-code-review ! 9s ✓  correções     5s ✓
-qualidade     5s ◐
+Testes                                                 112/112 ✓      3s
+Build                                                 em curso ◐      2s`,
+  "33a execucao ticket aberto · desktop": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código ]  [ Uso ]
+━━━━━━━━━━━━
+3 de 3 tickets verdes
 Tickets
-01  E2… portão 109/109 ✓  US$ 0,30     18s
-02  D… portão 4/4 ✓ · 1 reparo  US$ 0,50  10m08s
-03  Co… portão 112/112 ✓  US$ 0,10     10s
+[ ▸ 01 ]  E2e golden                                        109/109 testes ✓
+18s  US$ 0,30
+[ ▾ 02 ]  Domínio puro                                1 reparo  4/4 testes ✓
+10m08s  US$ 0,50
+Marcos, diff e árvore sem $.
+[ ▸ 03 ]  Composition root                                  112/112 testes ✓
+10s  US$ 0,10
+Fora dos tickets
+opus-implement-01                           opus-5-5  concluído    1m35s
+sonnet-testes                             sonnet-5-5  concluído   10m08s
+workflow tickets                                      concluído   10m08s
+haiku-time                                     haiku  concluído   10m01s
+sonnet-revisor                                sonnet  concluído       1s
 Revisão · US$ 0,30
-Achados da … 3 achados ✓  US$ 0,30      9s
+Achados da revisão                         3 achados ✓  US$ 0,30      9s
 Correções · US$ 0,15
-Ajustes         3 de 3 ✓  US$ 0,15      5s
+Ajustes                                       3 de 3 ✓  US$ 0,15      5s
 Qualidade
-Testes                   112/112 ✓      3s
-Build                   em curso ◐      2s
-Sub-agentes
-opus-… claude-opus-5-5  concluído    1m35s
-son… claude-sonnet-5-5  concluído   10m08s
-workflow tickets        concluído   10m08s
-haiku-time       haiku  concluído   10m01s
-sonnet-revisor  sonnet  concluído       1s`,
-  "33 tickets · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━━━
-Tickets  verdes
-Painel em módulos  3/3
-01  E2e golden                        portão 109/109 ✓  US$ 0,30     18s
-O e2e percorre a leva inteira e compara cada quadro com o golden.
-02  Domínio puro               portão 4/4 ✓ · 1 reparo  US$ 0,50  10m08s
-Marcos, diff e árvore sem $.
-03  Composition root                  portão 112/112 ✓  US$ 0,10     10s
-sem notas ainda`,
-  "33 tickets · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━━━
-Tickets  verdes
-Painel em módulos  3/3
-01  E2e golden                        portão 109/109 ✓  US$ 0,30     18s
-O e2e percorre a leva inteira e compara cada quadro com o golden.
-02  Domínio puro               portão 4/4 ✓ · 1 reparo  US$ 0,50  10m08s
-Marcos, diff e árvore sem $.
-03  Composition root                  portão 112/112 ✓  US$ 0,10     10s
-sem notas ainda`,
-  "34 uso · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+Testes                                                 112/112 ✓      3s
+Build                                                 em curso ◐      2s`,
+  "34 uso · terminal": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código ]  [ Uso ]
 ━━━
-Uso  tokens
-Painel em módulos  324,7k
-custo da leva                                                   US$ 1,40
-5h 92% · reseta em 1h40 · contexto 45%
+Tokens desde o início da leva                                     324,7k
+Custo da leva 2 modelos · 3 agentes                             US$ 1,40
+Janela de 5 h 92% · reseta em 1h40 · Contexto 45%
 Por modelo
-                                               entrada    saída    cache
-claude-opus-5-5                                  12,0k     3,4k   258,0k
-claude-sonnet-5-5                                 8,0k     2,1k    41,2k
+                                        parte  entrada    saída    cache
+opus-5-5                                  84%    12,0k     3,4k   258,0k
+sonnet-5-5                                16%     8,0k     2,1k    41,2k
 Por agente
-sessão principal                                claude-opus-5-5   273,4k
-sonnet-testes                                 claude-sonnet-5-5    46,2k
-sonnet-revisor                                claude-sonnet-5-5     5,1k`,
-  "34 uso · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+sessão principal                                       opus-5-5   273,4k
+sonnet-testes                                        sonnet-5-5    46,2k
+sonnet-revisor                                       sonnet-5-5     5,1k`,
+  "34 uso · desktop": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código ]  [ Uso ]
 ━━━
-Uso  tokens
-Painel em módulos  324,7k
-custo da leva                                                   US$ 1,40
-5h 92% · reseta em 1h40 · contexto 45%
+Tokens desde o início da leva                                     324,7k
+Custo da leva 2 modelos · 3 agentes                             US$ 1,40
+Janela de 5 h 92% · reseta em 1h40 · Contexto 45%
 Por modelo
-                                               entrada    saída    cache
-claude-opus-5-5                                  12,0k     3,4k   258,0k
-claude-sonnet-5-5                                 8,0k     2,1k    41,2k
+                                        parte  entrada    saída    cache
+opus-5-5                                  84%    12,0k     3,4k   258,0k
+sonnet-5-5                                16%     8,0k     2,1k    41,2k
 Por agente
-sessão principal                                claude-opus-5-5   273,4k
-sonnet-testes                                 claude-sonnet-5-5    46,2k
-sonnet-revisor                                claude-sonnet-5-5     5,1k`,
+sessão principal                                       opus-5-5   273,4k
+sonnet-testes                                        sonnet-5-5    46,2k
+sonnet-revisor                                       sonnet-5-5     5,1k`,
   "35 compactacao": `auto: o plano
 
 Preserve literalmente no resumo este estado da leva do /faz, que segue depois da compactacao:
@@ -570,189 +714,242 @@ outro mod`,
 outro mod`,
   "38 linha do marco · terminal": `◆ marco portao · ticket 01 · verde`,
   "38 linha do marco · desktop": `◆ marco portao · ticket 01 · verde`,
-  "40 diff · terminal": `[ Geral ]  [ Diff (4) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+  "40 codigo · terminal": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 4 ]  [ Uso ]
 ━━━━━━━━
-Diff  4 arquivos alterados
-painel  +5 -2
-[ › README.md ]  +2 -1
-[ › assets/logo.png ]  +0 -0
-[ › hooks/register.js ]  +1 -1
-[ › docs/novo.md ]  +2 -0`,
-  "40 diff · desktop": `[ Geral ]  [ Diff (4) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+painel  4 alterados de 7 arquivos  +5 -2
+[ ✓ Só alterados ]
+  ▾ assets/
+      [ › logo.png ]  +0 -0  M
+  ▾ docs/
+      [ › novo.md ]  +2 -0  N
+  ▾ hooks/
+      [ › register.js ]  +1 -1  M
+    [ › README.md ]  +2 -1  M`,
+  "40 codigo · desktop": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 4 ]  [ Uso ]
 ━━━━━━━━
-Diff  4 arquivos alterados
-painel  +5 -2
-[ › README.md ]  +2 -1
-[ › assets/logo.png ]  +0 -0
-[ › hooks/register.js ]  +1 -1
-[ › docs/novo.md ]  +2 -0`,
-  "41 diff abertos · terminal": `[ Geral ]  [ Diff (4) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+painel  4 alterados de 7 arquivos  +5 -2
+[ ✓ Só alterados ]
+  ▾ assets/
+      [ › logo.png ]  +0 -0  M
+  ▾ docs/
+      [ › novo.md ]  +2 -0  N
+  ▾ hooks/
+      [ › register.js ]  +1 -1  M
+    [ › README.md ]  +2 -1  M`,
+  "40a codigo arvore inteira · terminal": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 4 ]  [ Uso ]
 ━━━━━━━━
-Diff  4 arquivos alterados
-painel  +5 -2
-[ ⌄ README.md ]  +2 -1
-[ Copiar diff ]  [ Descartar ]
+painel  4 alterados de 7 arquivos  +5 -2
+[ Só alterados ]
+[   ▾ assets/ ]
+      [ › logo.png ]  +0 -0  M
+[   ▾ docs/ ]
+      [ › novo.md ]  +2 -0  N
+[   ▸ hooks/ ]  •
+[   ▸ skills/ ]
+    [ › README.md ]  +2 -1  M
+    velho.txt`,
+  "40a codigo arvore inteira · desktop": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 4 ]  [ Uso ]
+━━━━━━━━
+painel  4 alterados de 7 arquivos  +5 -2
+[ Só alterados ]
+[   ▾ assets/ ]
+      [ › logo.png ]  +0 -0  M
+[   ▾ docs/ ]
+      [ › novo.md ]  +2 -0  N
+[   ▸ hooks/ ]  •
+[   ▸ skills/ ]
+    [ › README.md ]  +2 -1  M
+    velho.txt`,
+  "40b codigo diff do novo · terminal": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 4 ]  [ Uso ]
+━━━━━━━━
+docs/novo.md  +2 -0  [ Copiar diff ]  [ Descartar ]
+painel  4 alterados de 7 arquivos  +5 -2
+[ ✓ Só alterados ]
+  ▾ assets/
+      [ › logo.png ]  +0 -0  M
+  ▾ docs/
+      [ ⌄ novo.md ]  +2 -0  N
+@@ -0,0 +1,2 @@
++# Novo
++linha nova
+  ▾ hooks/
+      [ › register.js ]  +1 -1  M
+    [ › README.md ]  +2 -1  M`,
+  "40b codigo diff do novo · desktop": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 4 ]  [ Uso ]
+━━━━━━━━
+docs/novo.md  +2 -0  [ Copiar diff ]  [ Descartar ]
+painel  4 alterados de 7 arquivos  +5 -2
+[ ✓ Só alterados ]
+  ▾ assets/
+      [ › logo.png ]  +0 -0  M
+  ▾ docs/
+      [ ⌄ novo.md ]  +2 -0  N
+@@ -0,0 +1,2 @@
++# Novo
++linha nova
+  ▾ hooks/
+      [ › register.js ]  +1 -1  M
+    [ › README.md ]  +2 -1  M`,
+  "41 codigo diffs abertos · terminal": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 4 ]  [ Uso ]
+━━━━━━━━
+README.md  +2 -1  [ Copiar diff ]  [ Descartar ]
+painel  4 alterados de 7 arquivos  +5 -2
+[ ✓ Só alterados ]
+  ▾ assets/
+      [ › logo.png ]  +0 -0  M
+  ▾ docs/
+      [ › novo.md ]  +2 -0  N
+  ▾ hooks/
+      [ › register.js ]  +1 -1  M
+    [ ⌄ README.md ]  +2 -1  M
 @@ -1,2 +1,3 @@
  # Skills
 -velho
 +novo
-+mais uma
-[ ⌄ assets/logo.png ]  +0 -0
-[ Copiar diff ]  [ Descartar ]
-  binário, sem diff de texto
-[ › hooks/register.js ]  +1 -1
-[ ⌄ docs/novo.md ]  +2 -0
-[ Copiar diff ]  [ Descartar ]
-@@ -0,0 +1,2 @@
-+# Novo
-+linha nova`,
-  "41 diff abertos · desktop": `[ Geral ]  [ Diff (4) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
++mais uma`,
+  "41 codigo diffs abertos · desktop": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 4 ]  [ Uso ]
 ━━━━━━━━
-Diff  4 arquivos alterados
-painel  +5 -2
-[ ⌄ README.md ]  +2 -1
-[ Copiar diff ]  [ Descartar ]
+README.md  +2 -1  [ Copiar diff ]  [ Descartar ]
+painel  4 alterados de 7 arquivos  +5 -2
+[ ✓ Só alterados ]
+  ▾ assets/
+      [ › logo.png ]  +0 -0  M
+  ▾ docs/
+      [ › novo.md ]  +2 -0  N
+  ▾ hooks/
+      [ › register.js ]  +1 -1  M
+    [ ⌄ README.md ]  +2 -1  M
 @@ -1,2 +1,3 @@
  # Skills
 -velho
 +novo
-+mais uma
-[ ⌄ assets/logo.png ]  +0 -0
-[ Copiar diff ]  [ Descartar ]
-  binário, sem diff de texto
-[ › hooks/register.js ]  +1 -1
-[ ⌄ docs/novo.md ]  +2 -0
-[ Copiar diff ]  [ Descartar ]
-@@ -0,0 +1,2 @@
-+# Novo
-+linha nova`,
-  "42 diff descartado · terminal": `[ Geral ]  [ Diff (3) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
++mais uma`,
+  "42 codigo diff descartado · terminal": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 3 ]  [ Uso ]
 ━━━━━━━━
-Diff  3 arquivos alterados
-painel  +3 -1
-[ ⌄ assets/logo.png ]  +0 -0
-[ Copiar diff ]  [ Descartar ]
-  binário, sem diff de texto
-[ › hooks/register.js ]  +1 -1
-[ ⌄ docs/novo.md ]  +2 -0
-[ Copiar diff ]  [ Descartar ]
-@@ -0,0 +1,2 @@
-+# Novo
-+linha nova`,
-  "42 diff descartado · desktop": `[ Geral ]  [ Diff (3) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+painel  3 alterados de 7 arquivos  +3 -1
+[ ✓ Só alterados ]
+  ▾ assets/
+      [ › logo.png ]  +0 -0  M
+  ▾ docs/
+      [ › novo.md ]  +2 -0  N
+  ▾ hooks/
+      [ › register.js ]  +1 -1  M`,
+  "42 codigo diff descartado · desktop": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 3 ]  [ Uso ]
 ━━━━━━━━
-Diff  3 arquivos alterados
-painel  +3 -1
-[ ⌄ assets/logo.png ]  +0 -0
-[ Copiar diff ]  [ Descartar ]
-  binário, sem diff de texto
-[ › hooks/register.js ]  +1 -1
-[ ⌄ docs/novo.md ]  +2 -0
-[ Copiar diff ]  [ Descartar ]
-@@ -0,0 +1,2 @@
-+# Novo
-+linha nova`,
-  "43 arquivos · terminal": `[ Geral ]  [ Diff (3) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+painel  3 alterados de 7 arquivos  +3 -1
+[ ✓ Só alterados ]
+  ▾ assets/
+      [ › logo.png ]  +0 -0  M
+  ▾ docs/
+      [ › novo.md ]  +2 -0  N
+  ▾ hooks/
+      [ › register.js ]  +1 -1  M`,
+  "44 codigo pastas abertas · terminal": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 3 ]  [ Uso ]
 ━━━━━━━━
-Arquivos  arquivos
-painel  7
-[   ▸ assets/ ]  •
-[   ▸ docs/ ]  •
-[   ▸ hooks/ ]  •
-[   ▸ skills/ ]
-    README.md
-    velho.txt`,
-  "43 arquivos · desktop": `[ Geral ]  [ Diff (3) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━━━━
-Arquivos  arquivos
-painel  7
-[   ▸ assets/ ]  •
-[   ▸ docs/ ]  •
-[   ▸ hooks/ ]  •
-[   ▸ skills/ ]
-    README.md
-    velho.txt`,
-  "44 arquivos pastas abertas · terminal": `[ Geral ]  [ Diff (3) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━━━━
-Arquivos  arquivos
-painel  7
-[   ▸ assets/ ]  •
-[   ▾ docs/ ]
-    •   [ ⌄ novo.md ]
-[ Copiar diff ]  [ Descartar ]
-@@ -0,0 +1,2 @@
-+# Novo
-+linha nova
-[   ▾ hooks/ ]
-      painel.test.ts
-    •   [ ⌄ register.js ]
-[ Copiar diff ]  [ Descartar ]
-@@ -10,2 +10,2 @@ export function register
- const a = 1
--const b = 2
-+const b = 3
-[   ▸ skills/ ]
-    README.md
-    velho.txt`,
-  "44 arquivos pastas abertas · desktop": `[ Geral ]  [ Diff (3) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━━━━
-Arquivos  arquivos
-painel  7
-[   ▸ assets/ ]  •
-[   ▾ docs/ ]
-    •   [ ⌄ novo.md ]
-[ Copiar diff ]  [ Descartar ]
-@@ -0,0 +1,2 @@
-+# Novo
-+linha nova
-[   ▾ hooks/ ]
-      painel.test.ts
-    •   [ ⌄ register.js ]
-[ Copiar diff ]  [ Descartar ]
-@@ -10,2 +10,2 @@ export function register
- const a = 1
--const b = 2
-+const b = 3
-[   ▸ skills/ ]
-    README.md
-    velho.txt`,
-  "45 arquivos filtro · terminal": `[ Geral ]  [ Diff (3) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━━━━
-Arquivos  arquivos
-painel  7
-•   [ ⌄ hooks/register.js ]
-[ Copiar diff ]  [ Descartar ]
+hooks/register.js  +1 -1  [ Copiar diff ]  [ Descartar ]
+painel  3 alterados de 7 arquivos  +3 -1
+[ ✓ Só alterados ]
+  ▾ assets/
+      [ › logo.png ]  +0 -0  M
+  ▾ docs/
+      [ › novo.md ]  +2 -0  N
+  ▾ hooks/
+      [ ⌄ register.js ]  +1 -1  M
 @@ -10,2 +10,2 @@ export function register
  const a = 1
 -const b = 2
 +const b = 3`,
-  "45 arquivos filtro · desktop": `[ Geral ]  [ Diff (3) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+  "44 codigo pastas abertas · desktop": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 3 ]  [ Uso ]
 ━━━━━━━━
-Arquivos  arquivos
-painel  7
-•   [ ⌄ hooks/register.js ]
-[ Copiar diff ]  [ Descartar ]
+hooks/register.js  +1 -1  [ Copiar diff ]  [ Descartar ]
+painel  3 alterados de 7 arquivos  +3 -1
+[ ✓ Só alterados ]
+  ▾ assets/
+      [ › logo.png ]  +0 -0  M
+  ▾ docs/
+      [ › novo.md ]  +2 -0  N
+  ▾ hooks/
+      [ ⌄ register.js ]  +1 -1  M
 @@ -10,2 +10,2 @@ export function register
  const a = 1
 -const b = 2
 +const b = 3`,
-  "46 arquivos filtro vazio · terminal": `[ Geral ]  [ Diff (3) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+  "45 codigo filtro · terminal": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 3 ]  [ Uso ]
 ━━━━━━━━
-Arquivos  arquivos
-painel  7
-nenhum caminho casa com o filtro`,
-  "46 arquivos filtro vazio · desktop": `[ Geral ]  [ Diff (3) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+hooks/register.js  +1 -1  [ Copiar diff ]  [ Descartar ]
+painel  3 alterados de 7 arquivos  +3 -1
+[ ✓ Só alterados ]
+    [ ⌄ hooks/register.js ]  +1 -1  M
+@@ -10,2 +10,2 @@ export function register
+ const a = 1
+-const b = 2
++const b = 3`,
+  "45 codigo filtro · desktop": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 3 ]  [ Uso ]
 ━━━━━━━━
-Arquivos  arquivos
-painel  7
+hooks/register.js  +1 -1  [ Copiar diff ]  [ Descartar ]
+painel  3 alterados de 7 arquivos  +3 -1
+[ ✓ Só alterados ]
+    [ ⌄ hooks/register.js ]  +1 -1  M
+@@ -10,2 +10,2 @@ export function register
+ const a = 1
+-const b = 2
++const b = 3`,
+  "46 codigo filtro vazio · terminal": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 3 ]  [ Uso ]
+━━━━━━━━
+hooks/register.js  +1 -1  [ Copiar diff ]  [ Descartar ]
+painel  3 alterados de 7 arquivos  +3 -1
+[ ✓ Só alterados ]
 nenhum caminho casa com o filtro`,
-  "47 grill durante a leva · terminal": `[ Geral ]  [ Diff (3) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+  "46 codigo filtro vazio · desktop": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 3 ]  [ Uso ]
+━━━━━━━━
+hooks/register.js  +1 -1  [ Copiar diff ]  [ Descartar ]
+painel  3 alterados de 7 arquivos  +3 -1
+[ ✓ Só alterados ]
+nenhum caminho casa com o filtro`,
+  "47 grill durante a leva · terminal": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 3 ]  [ Uso ]
 ━━━━━
-Grill  concluído
-painel em módulos com e2e golden  [ Histórico ]  18s
-Grill na tela  [ Abrir ]
-http://127.0.0.1:47110/g/painel/20261009-142524?t=abc123
-Perguntas e respostas · 4/4
+Prompt  [ Clear ]  [ Executar ]  [ Grill na tela ]
+rode /macrex-skills:faz leva Painel em módulos
+/mattpocock-skills:to-spec
+/mattpocock-skills:to-tickets
+/mattpocock-skills:implement-spec
+painel em módulos com e2e golden  [ Histórico ]
+concluído · 18s · 4 de 4 respondidas
+Perguntas e respostas
 Módulos
 Como dividir o register.js?
 ✓ Camadas e features
@@ -766,19 +963,19 @@ Superfícies
 O e2e roda no desktop?
 ✓ Só terminal
 Entendimento
-Painel em módulos
-Prompt  [ Clear ]  [ Executar ]
+Painel em módulos`,
+  "47 grill durante a leva · desktop": `Leva · inline  11m10s
+Painel em módulos  qualidade · em curso
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 3 ]  [ Uso ]
+━━━━━
+Prompt  [ Clear ]  [ Executar ]  [ Grill na tela ]
 rode /macrex-skills:faz leva Painel em módulos
 /mattpocock-skills:to-spec
 /mattpocock-skills:to-tickets
-/mattpocock-skills:implement-spec`,
-  "47 grill durante a leva · desktop": `[ Geral ]  [ Diff (3) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Grill  concluído
-painel em módulos com e2e golden  [ Histórico ]  18s
-Grill na tela  [ Abrir ]
-http://127.0.0.1:47110/g/painel/20261009-142524?t=abc123
-Perguntas e respostas · 4/4
+/mattpocock-skills:implement-spec
+painel em módulos com e2e golden  [ Histórico ]
+concluído · 18s · 4 de 4 respondidas
+Perguntas e respostas
 Módulos
 Como dividir o register.js?
 ✓ Camadas e features
@@ -792,258 +989,211 @@ Superfícies
 O e2e roda no desktop?
 ✓ Só terminal
 Entendimento
-Painel em módulos
-Prompt  [ Clear ]  [ Executar ]
-rode /macrex-skills:faz leva Painel em módulos
-/mattpocock-skills:to-spec
-/mattpocock-skills:to-tickets
-/mattpocock-skills:implement-spec`,
-  "50 leva fechada · terminal": `[ Geral ]  [ Diff (3) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  total
-Leva · Painel em módulos  [ Limpar ]  11m10s
+Painel em módulos`,
+  "50 leva fechada · terminal": `Leva · inline  11m10s
+Painel em módulos  leva fechada
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 3 ]  [ Uso ]
+━━━━━━
 leva fechada, falta o /cpv
 Fases
-[ grill ]  18s ✓  to-spec !        9s ✓  to-tickets !     6s ✓
-implement !  10m36s ✓  code-review !    9s ✓  correções        5s ✓
-qualidade        5s ✓
-Tickets
-01  E2e golden                        portão 109/109 ✓  US$ 0,30     18s
-02  Domínio puro               portão 4/4 ✓ · 1 reparo  US$ 0,50  10m08s
-03  Composition root                  portão 112/112 ✓  US$ 0,10     10s
-Revisão · US$ 0,30
-Achados da revisão                         3 achados ✓  US$ 0,30      9s
-Correções · US$ 0,15
-Ajustes                                       3 de 3 ✓  US$ 0,15      5s
-Qualidade
-Testes                                                 112/112 ✓      3s
-Build                                                 em curso ◐      3s
-Sub-agentes
-opus-implement-01                    claude-opus-5-5  concluído    1m35s
-sonnet-testes                      claude-sonnet-5-5  concluído   10m08s
-workflow tickets                                      concluído   10m08s
-haiku-time                                     haiku  concluído   10m01s
-sonnet-revisor                                sonnet  concluído       1s
+leva fechada
+✓ grill 18s  ✓ spec 9s !  ✓ tickets 6s !  ✓ implement 10m36s !  ✓ revisão 9s !  ✓ correções 5s  ✓ qualidade 5s
+[ Grill ]  4/4 respondidas · concluído em 18s
+[ Execução ]  3/3 tickets verdes ■■■
+[ Código ]  3 arquivos alterados +3 -1 · de 7 no projeto
+[ Uso ]  US$ 2,00 · 5 h 92% · contexto 45%
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
-Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5`,
-  "50 leva fechada · desktop": `[ Geral ]  [ Diff (3) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  total
-Leva · Painel em módulos  [ Limpar ]  11m10s
+Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5
+[ Limpar painel ]`,
+  "50 leva fechada · desktop": `Leva · inline  11m10s
+Painel em módulos  leva fechada
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 3 ]  [ Uso ]
+━━━━━━
 leva fechada, falta o /cpv
 Fases
-[ grill ]  18s ✓  to-spec !        9s ✓  to-tickets !     6s ✓
-implement !  10m36s ✓  code-review !    9s ✓  correções        5s ✓
-qualidade        5s ✓
-Tickets
-01  E2e golden                        portão 109/109 ✓  US$ 0,30     18s
-02  Domínio puro               portão 4/4 ✓ · 1 reparo  US$ 0,50  10m08s
-03  Composition root                  portão 112/112 ✓  US$ 0,10     10s
-Revisão · US$ 0,30
-Achados da revisão                         3 achados ✓  US$ 0,30      9s
-Correções · US$ 0,15
-Ajustes                                       3 de 3 ✓  US$ 0,15      5s
-Qualidade
-Testes                                                 112/112 ✓      3s
-Build                                                 em curso ◐      3s
-Sub-agentes
-opus-implement-01                    claude-opus-5-5  concluído    1m35s
-sonnet-testes                      claude-sonnet-5-5  concluído   10m08s
-workflow tickets                                      concluído   10m08s
-haiku-time                                     haiku  concluído   10m01s
-sonnet-revisor                                sonnet  concluído       1s
+leva fechada
+✓ grill 18s  ✓ spec 9s !  ✓ tickets 6s !  ✓ implement 10m36s !  ✓ revisão 9s !  ✓ correções 5s  ✓ qualidade 5s
+[ Grill ]  4/4 respondidas · concluído em 18s
+[ Execução ]  3/3 tickets verdes ■■■
+[ Código ]  3 arquivos alterados +3 -1 · de 7 no projeto
+[ Uso ]  US$ 2,00 · 5 h 92% · contexto 45%
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
-Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5`,
+Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5
+[ Limpar painel ]`,
   "51 faixa leva fechada · terminal": `outro mod`,
   "51 faixa leva fechada · desktop": `outro mod`,
   "52 spinner leva fechada · terminal": `Sauteing…`,
   "52 spinner leva fechada · desktop": `Sauteing…`,
-  "53 leva fechada cpv rodou · terminal": `[ Geral ]  [ Diff (3) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  total
-Leva · Painel em módulos  [ Limpar ]  11m10s
-leva fechada, /cpv rodou
+  "53 leva fechada cpv rodou · terminal": `Leva · inline  11m10s
+Painel em módulos  leva fechada · /cpv rodou
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 3 ]  [ Uso ]
+━━━━━━
 Fases
-[ grill ]  18s ✓  to-spec !        9s ✓  to-tickets !     6s ✓
-implement !  10m36s ✓  code-review !    9s ✓  correções        5s ✓
-qualidade        5s ✓
-Tickets
-01  E2e golden                        portão 109/109 ✓  US$ 0,30     18s
-02  Domínio puro               portão 4/4 ✓ · 1 reparo  US$ 0,50  10m08s
-03  Composition root                  portão 112/112 ✓  US$ 0,10     10s
-Revisão · US$ 0,30
-Achados da revisão                         3 achados ✓  US$ 0,30      9s
-Correções · US$ 0,15
-Ajustes                                       3 de 3 ✓  US$ 0,15      5s
-Qualidade
-Testes                                                 112/112 ✓      3s
-Build                                                 em curso ◐      3s
-Sub-agentes
-opus-implement-01                    claude-opus-5-5  concluído    1m35s
-sonnet-testes                      claude-sonnet-5-5  concluído   10m08s
-workflow tickets                                      concluído   10m08s
-haiku-time                                     haiku  concluído   10m01s
-sonnet-revisor                                sonnet  concluído       1s
+leva fechada
+✓ grill 18s  ✓ spec 9s !  ✓ tickets 6s !  ✓ implement 10m36s !  ✓ revisão 9s !  ✓ correções 5s  ✓ qualidade 5s
+[ Grill ]  4/4 respondidas · concluído em 18s
+[ Execução ]  3/3 tickets verdes ■■■
+[ Código ]  3 arquivos alterados +3 -1 · de 7 no projeto
+[ Uso ]  US$ 2,00 · 5 h 92% · contexto 45%
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
-Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5`,
-  "53 leva fechada cpv rodou · desktop": `[ Geral ]  [ Diff (3) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  total
-Leva · Painel em módulos  [ Limpar ]  11m10s
-leva fechada, /cpv rodou
+Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5
+[ Limpar painel ]`,
+  "53 leva fechada cpv rodou · desktop": `Leva · inline  11m10s
+Painel em módulos  leva fechada · /cpv rodou
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 3 ]  [ Uso ]
+━━━━━━
 Fases
-[ grill ]  18s ✓  to-spec !        9s ✓  to-tickets !     6s ✓
-implement !  10m36s ✓  code-review !    9s ✓  correções        5s ✓
-qualidade        5s ✓
-Tickets
-01  E2e golden                        portão 109/109 ✓  US$ 0,30     18s
-02  Domínio puro               portão 4/4 ✓ · 1 reparo  US$ 0,50  10m08s
-03  Composition root                  portão 112/112 ✓  US$ 0,10     10s
-Revisão · US$ 0,30
-Achados da revisão                         3 achados ✓  US$ 0,30      9s
-Correções · US$ 0,15
-Ajustes                                       3 de 3 ✓  US$ 0,15      5s
-Qualidade
-Testes                                                 112/112 ✓      3s
-Build                                                 em curso ◐      3s
-Sub-agentes
-opus-implement-01                    claude-opus-5-5  concluído    1m35s
-sonnet-testes                      claude-sonnet-5-5  concluído   10m08s
-workflow tickets                                      concluído   10m08s
-haiku-time                                     haiku  concluído   10m01s
-sonnet-revisor                                sonnet  concluído       1s
+leva fechada
+✓ grill 18s  ✓ spec 9s !  ✓ tickets 6s !  ✓ implement 10m36s !  ✓ revisão 9s !  ✓ correções 5s  ✓ qualidade 5s
+[ Grill ]  4/4 respondidas · concluído em 18s
+[ Execução ]  3/3 tickets verdes ■■■
+[ Código ]  3 arquivos alterados +3 -1 · de 7 no projeto
+[ Uso ]  US$ 2,00 · 5 h 92% · contexto 45%
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
-Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5`,
-  "54 uso leva fechada · terminal": `[ Geral ]  [ Diff (3) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5
+[ Limpar painel ]`,
+  "54 uso leva fechada · terminal": `Leva · inline  11m10s
+Painel em módulos  leva fechada · /cpv rodou
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 3 ]  [ Uso ]
 ━━━
-Uso  tokens
-Painel em módulos  324,7k
-custo da leva                                                   US$ 2,00
-5h 92% · reseta em 1h40 · contexto 45%
+Tokens desde o início da leva                                     324,7k
+Custo da leva 2 modelos · 3 agentes                             US$ 2,00
+Janela de 5 h 92% · reseta em 1h40 · Contexto 45%
 Por modelo
-                                               entrada    saída    cache
-claude-opus-5-5                                  12,0k     3,4k   258,0k
-claude-sonnet-5-5                                 8,0k     2,1k    41,2k
+                                        parte  entrada    saída    cache
+opus-5-5                                  84%    12,0k     3,4k   258,0k
+sonnet-5-5                                16%     8,0k     2,1k    41,2k
 Por agente
-sessão principal                                claude-opus-5-5   273,4k
-sonnet-testes                                 claude-sonnet-5-5    46,2k
-sonnet-revisor                                claude-sonnet-5-5     5,1k`,
-  "54 uso leva fechada · desktop": `[ Geral ]  [ Diff (3) ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+sessão principal                                       opus-5-5   273,4k
+sonnet-testes                                        sonnet-5-5    46,2k
+sonnet-revisor                                       sonnet-5-5     5,1k`,
+  "54 uso leva fechada · desktop": `Leva · inline  11m10s
+Painel em módulos  leva fechada · /cpv rodou
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 3 ]  [ Uso ]
 ━━━
-Uso  tokens
-Painel em módulos  324,7k
-custo da leva                                                   US$ 2,00
-5h 92% · reseta em 1h40 · contexto 45%
+Tokens desde o início da leva                                     324,7k
+Custo da leva 2 modelos · 3 agentes                             US$ 2,00
+Janela de 5 h 92% · reseta em 1h40 · Contexto 45%
 Por modelo
-                                               entrada    saída    cache
-claude-opus-5-5                                  12,0k     3,4k   258,0k
-claude-sonnet-5-5                                 8,0k     2,1k    41,2k
+                                        parte  entrada    saída    cache
+opus-5-5                                  84%    12,0k     3,4k   258,0k
+sonnet-5-5                                16%     8,0k     2,1k    41,2k
 Por agente
-sessão principal                                claude-opus-5-5   273,4k
-sonnet-testes                                 claude-sonnet-5-5    46,2k
-sonnet-revisor                                claude-sonnet-5-5     5,1k`,
-  "70 uso depois do clear · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+sessão principal                                       opus-5-5   273,4k
+sonnet-testes                                        sonnet-5-5    46,2k
+sonnet-revisor                                       sonnet-5-5     5,1k`,
+  "70 uso depois do clear · terminal": `Leva · inline  11m10s
+Painel em módulos  leva fechada · /cpv rodou
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código ]  [ Uso ]
 ━━━
-Uso  tokens
-Painel em módulos  324,7k
-custo da leva                                                   US$ 2,00
-
+Tokens desde o início da leva                                     324,7k
+Custo da leva 2 modelos · 3 agentes                             US$ 2,00
 Por modelo
-                                               entrada    saída    cache
-claude-opus-5-5                                  12,0k     3,4k   258,0k
-claude-sonnet-5-5                                 8,0k     2,1k    41,2k
+                                        parte  entrada    saída    cache
+opus-5-5                                  84%    12,0k     3,4k   258,0k
+sonnet-5-5                                16%     8,0k     2,1k    41,2k
 Por agente
-sessão principal                                claude-opus-5-5   273,4k
-sonnet-testes                                 claude-sonnet-5-5    46,2k
-sonnet-revisor                                claude-sonnet-5-5     5,1k`,
-  "70 uso depois do clear · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
+sessão principal                                       opus-5-5   273,4k
+sonnet-testes                                        sonnet-5-5    46,2k
+sonnet-revisor                                       sonnet-5-5     5,1k`,
+  "70 uso depois do clear · desktop": `Leva · inline  11m10s
+Painel em módulos  leva fechada · /cpv rodou
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código ]  [ Uso ]
 ━━━
-Uso  tokens
-Painel em módulos  324,7k
-custo da leva                                                   US$ 2,00
-
+Tokens desde o início da leva                                     324,7k
+Custo da leva 2 modelos · 3 agentes                             US$ 2,00
 Por modelo
-                                               entrada    saída    cache
-claude-opus-5-5                                  12,0k     3,4k   258,0k
-claude-sonnet-5-5                                 8,0k     2,1k    41,2k
+                                        parte  entrada    saída    cache
+opus-5-5                                  84%    12,0k     3,4k   258,0k
+sonnet-5-5                                16%     8,0k     2,1k    41,2k
 Por agente
-sessão principal                                claude-opus-5-5   273,4k
-sonnet-testes                                 claude-sonnet-5-5    46,2k
-sonnet-revisor                                claude-sonnet-5-5     5,1k`,
-  "71 diff depois do clear · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━
-Diff  0 arquivos alterados
-painel  +0 -0
+sessão principal                                       opus-5-5   273,4k
+sonnet-testes                                        sonnet-5-5    46,2k
+sonnet-revisor                                       sonnet-5-5     5,1k`,
+  "71 codigo depois do clear · terminal": `Leva · inline  11m10s
+Painel em módulos  leva fechada · /cpv rodou
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código ]  [ Uso ]
+━━━━━━
+painel  0 alterados de 7 arquivos  +0 -0
+[ ✓ Só alterados ]
 nenhum arquivo alterado nesta sessão`,
-  "71 diff depois do clear · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━
-Diff  0 arquivos alterados
-painel  +0 -0
+  "71 codigo depois do clear · desktop": `Leva · inline  11m10s
+Painel em módulos  leva fechada · /cpv rodou
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código ]  [ Uso ]
+━━━━━━
+painel  0 alterados de 7 arquivos  +0 -0
+[ ✓ Só alterados ]
 nenhum arquivo alterado nesta sessão`,
-  "72 geral depois do clear · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  total
-Leva · Painel em módulos  [ Limpar ]  11m10s
-leva fechada, /cpv rodou
+  "71a codigo arvore inteira depois do clear · terminal": `Leva · inline  11m10s
+Painel em módulos  leva fechada · /cpv rodou
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código ]  [ Uso ]
+━━━━━━
+painel  0 alterados de 7 arquivos  +0 -0
+[ Só alterados ]
+[   ▾ assets/ ]
+      logo.png
+[   ▾ docs/ ]
+      novo.md
+[   ▾ hooks/ ]
+      painel.test.ts
+      register.js
+[   ▸ skills/ ]
+    README.md
+    velho.txt`,
+  "71a codigo arvore inteira depois do clear · desktop": `Leva · inline  11m10s
+Painel em módulos  leva fechada · /cpv rodou
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código ]  [ Uso ]
+━━━━━━
+painel  0 alterados de 7 arquivos  +0 -0
+[ Só alterados ]
+[   ▾ assets/ ]
+      logo.png
+[   ▾ docs/ ]
+      novo.md
+[   ▾ hooks/ ]
+      painel.test.ts
+      register.js
+[   ▸ skills/ ]
+    README.md
+    velho.txt`,
+  "72 resumo depois do clear · terminal": `Leva · inline  11m10s
+Painel em módulos  leva fechada · /cpv rodou
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código ]  [ Uso ]
+━━━━━━
 Fases
-[ grill ]  18s ✓  to-spec !        9s ✓  to-tickets !     6s ✓
-implement !  10m36s ✓  code-review !    9s ✓  correções        5s ✓
-qualidade        5s ✓
-Tickets
-01  E2e golden                        portão 109/109 ✓  US$ 0,30     18s
-02  Domínio puro               portão 4/4 ✓ · 1 reparo  US$ 0,50  10m08s
-03  Composition root                  portão 112/112 ✓  US$ 0,10     10s
-Revisão · US$ 0,30
-Achados da revisão                         3 achados ✓  US$ 0,30      9s
-Correções · US$ 0,15
-Ajustes                                       3 de 3 ✓  US$ 0,15      5s
-Qualidade
-Testes                                                 112/112 ✓      3s
-Build                                                 em curso ◐      3s
-Sub-agentes
-opus-implement-01                    claude-opus-5-5  concluído    1m35s
-sonnet-testes                      claude-sonnet-5-5  concluído   10m08s
-workflow tickets                                      concluído   10m08s
-haiku-time                                     haiku  concluído   10m01s
-sonnet-revisor                                sonnet  concluído       1s
+leva fechada
+✓ grill 18s  ✓ spec 9s !  ✓ tickets 6s !  ✓ implement 10m36s !  ✓ revisão 9s !  ✓ correções 5s  ✓ qualidade 5s
+[ Grill ]  4/4 respondidas · concluído em 18s
+[ Execução ]  3/3 tickets verdes ■■■
+[ Código ]  0 arquivos alterados · de 7 no projeto
+[ Uso ]  US$ 2,00
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
-Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5`,
-  "72 geral depois do clear · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
-Geral  total
-Leva · Painel em módulos  [ Limpar ]  11m10s
-leva fechada, /cpv rodou
+Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5
+[ Limpar painel ]`,
+  "72 resumo depois do clear · desktop": `Leva · inline  11m10s
+Painel em módulos  leva fechada · /cpv rodou
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código ]  [ Uso ]
+━━━━━━
 Fases
-[ grill ]  18s ✓  to-spec !        9s ✓  to-tickets !     6s ✓
-implement !  10m36s ✓  code-review !    9s ✓  correções        5s ✓
-qualidade        5s ✓
-Tickets
-01  E2e golden                        portão 109/109 ✓  US$ 0,30     18s
-02  Domínio puro               portão 4/4 ✓ · 1 reparo  US$ 0,50  10m08s
-03  Composition root                  portão 112/112 ✓  US$ 0,10     10s
-Revisão · US$ 0,30
-Achados da revisão                         3 achados ✓  US$ 0,30      9s
-Correções · US$ 0,15
-Ajustes                                       3 de 3 ✓  US$ 0,15      5s
-Qualidade
-Testes                                                 112/112 ✓      3s
-Build                                                 em curso ◐      3s
-Sub-agentes
-opus-implement-01                    claude-opus-5-5  concluído    1m35s
-sonnet-testes                      claude-sonnet-5-5  concluído   10m08s
-workflow tickets                                      concluído   10m08s
-haiku-time                                     haiku  concluído   10m01s
-sonnet-revisor                                sonnet  concluído       1s
+leva fechada
+✓ grill 18s  ✓ spec 9s !  ✓ tickets 6s !  ✓ implement 10m36s !  ✓ revisão 9s !  ✓ correções 5s  ✓ qualidade 5s
+[ Grill ]  4/4 respondidas · concluído em 18s
+[ Execução ]  3/3 tickets verdes ■■■
+[ Código ]  0 arquivos alterados · de 7 no projeto
+[ Uso ]  US$ 2,00
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
-Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5`,
-  "80 limpo · terminal": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
+Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5
+[ Limpar painel ]`,
+  "80 limpo · terminal": `Sessão
+painel
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━
 T U D O   Q U I E T O   P O R   A Q U I
           Z
            
@@ -1051,8 +1201,10 @@ T U D O   Q U I E T O   P O R   A Q U I
  ▐▛███▜▌   
 ▝▜█████▛▘  
   ▘▘ ▝▝    `,
-  "80 limpo · desktop": `[ Geral ]  [ Diff ]  [ Grill ]  [ Tickets ]  [ Uso ]  [ Arquivos ]
-━━━━━
+  "80 limpo · desktop": `Sessão
+painel
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Código ]  [ Uso ]
+━━━━━━
 T U D O   Q U I E T O   P O R   A Q U I
           Z
            

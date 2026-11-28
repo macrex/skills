@@ -1,0 +1,386 @@
+// Testes da visao do painel (hooks/painel/dominio/visao.ts): o estado entra, o objeto sai. Rode com
+// `claude plugin test .` na raiz do repositorio.
+import { describe, expect, test } from 'claude-code/testing'
+import { visao } from './painel/dominio/visao.ts'
+import type { Codigo, EntradaDaVisao, Execucao, Resumo, GrillDaVisao, Uso } from './painel/dominio/visao.ts'
+import { EXEMPLOS } from './visao.exemplos.ts'
+
+const base = EXEMPLOS.resumo!
+const com = (mudar: Partial<EntradaDaVisao>): EntradaDaVisao => ({ ...base, ...mudar })
+const leva = base.leva!
+const grill = base.grill!
+// a base sem o alerta do agente sem saida
+const quietos = base.agentes.map(a => ({ ...a, estado: 'concluido' as const, duracao: 60000 }))
+const corpo = <T>(e: EntradaDaVisao) => visao(e).corpo as T
+
+describe('visao do painel', () => {
+  test('a aba Grill traz o Prompt do ultimo grill na barra, mesmo tirado da tela pela leva, com o Grill na tela so com a pagina aberta', async () => {
+    const v = visao(com({ aba: 'grill' }))
+    expect(v.barra).toEqual({ tipo: 'prompt', texto: grill.linha, clear: { key: 'grill:clear', rotulo: 'Clear' }, executar: { key: 'grill:colar', rotulo: 'Executar' } })
+    const comTela = visao(com({ aba: 'grill', grill: { ...grill, tela: 'http://127.0.0.1:1/g/x/20261128-000000?t=ab' } })).barra
+    expect(comTela?.tipo === 'prompt' && comTela.tela).toEqual({ key: 'tela:abrir', rotulo: 'Grill na tela' })
+    // o grill sem Prompt nao tem a acao da aba: vale a regra das outras
+    expect(visao(com({ aba: 'grill', grill: { ...grill, linha: undefined } })).barra?.tipo).toBe('alerta')
+  })
+
+  test('a aba Codigo traz o arquivo aberto na barra, com o Copiar diff e o Descartar dele', async () => {
+    const c = 'hooks/painel/features/nucleo.ts'
+    expect(visao(com({ aba: 'codigo', aberto: c })).barra).toEqual({
+      tipo: 'diff',
+      caminho: c,
+      nome: 'nucleo.ts',
+      mais: 3,
+      menos: 1,
+      copiar: { key: `diff:copiar:${c}`, rotulo: 'Copiar diff' },
+      descartar: { key: `diff:descartar:${c}`, rotulo: 'Descartar' },
+    })
+    // sem arquivo aberto, ou aberto um que saiu do diff, a regra das outras abas
+    expect(visao(com({ aba: 'codigo' })).barra?.tipo).toBe('alerta')
+    expect(visao(com({ aba: 'codigo', aberto: 'sumiu.ts' })).barra?.tipo).toBe('alerta')
+  })
+
+  test('o Prompt que a leva ainda nao tirou da tela vem na barra em qualquer aba, antes dos alertas', async () => {
+    const naTela = { ...grill, fora: undefined }
+    for (const aba of ['resumo', 'execucao', 'uso', 'codigo']) expect(visao(com({ aba, grill: naTela, permissao: { ferramenta: 'Bash' } })).barra?.tipo).toBe('prompt')
+    // o grill tirado da tela pela leva nao pede mais nada fora da aba Grill
+    expect(visao(com({ aba: 'uso', agentes: quietos })).barra).toBeNull()
+  })
+
+  test('o grill aguardando resposta vem na barra fora da aba Grill, com o caminho para ela', async () => {
+    const aguardando = { ...grill, fora: undefined, documento: undefined, linha: undefined, fim: undefined, perguntas: [{ id: 'p', tema: 'Modo', pergunta: 'Qual?' }] }
+    expect(visao(com({ leva: null, grill: aguardando })).barra).toEqual({ tipo: 'grill', texto: 'o grill aguarda a sua resposta · Modo', abrir: { key: 'barra:grill', rotulo: 'Abrir Grill' } })
+    // na aba Grill a pergunta ja esta a vista: a barra passa a regra adiante
+    expect(visao(com({ leva: null, agentes: [], grill: aguardando, aba: 'grill' })).barra).toBeNull()
+  })
+
+  test('o primeiro alerta vem na barra com a contagem dos outros, e o Parar quando ele e de um agente vivo', async () => {
+    const vermelho = { ...leva, tickets: leva.tickets.map(t => (t.id === 'T3' ? { ...t, estado: 'vermelho' as const } : t)) }
+    expect(visao(com({ leva: vermelho, permissao: { ferramenta: 'Bash' } })).barra).toEqual({ tipo: 'alerta', texto: 'ticket T3 com portão vermelho', vermelho: true, mais: 2 })
+    expect(visao(com({})).barra).toEqual({ tipo: 'alerta', texto: 'Explore · API do herdr-app sem saída há 11 min', vermelho: false, mais: 0, parar: { key: 'agente:parar:a5', rotulo: 'Parar' } })
+    const aguardando = quietos.map(a => (a.id === 'a4' ? { ...a, estado: 'aguardando' as const, taskId: 'tk4' } : a))
+    expect(visao(com({ agentes: aguardando })).barra).toMatchObject({ tipo: 'alerta', texto: 'T4 · queda para o pane aguardando', parar: { key: 'agente:parar:tk4' } })
+    // a permissao pedida por um sub-agente vivo e um alerta dele; a da sessao principal nao tem Parar
+    expect(visao(com({ agentes: base.agentes.filter(a => a.id !== 'a5'), permissao: { ferramenta: 'Bash', agentId: 'a4' } })).barra).toMatchObject({ tipo: 'alerta', texto: 'permissão pendente: Bash', parar: { key: 'agente:parar:a4' } })
+    expect(visao(com({ agentes: quietos, permissao: { ferramenta: 'Bash' } })).barra).toEqual({ tipo: 'alerta', texto: 'permissão pendente: Bash', vermelho: false, mais: 0 })
+  })
+
+  test('a leva fechada sem o /cpv so avisa na barra; com o /cpv, ou sem nada a pedir, a barra some', async () => {
+    const fechada = { ...leva, fechada: true, fase: 'fechamento', fim: base.agora }
+    expect(visao(com({ leva: fechada, agentes: quietos })).barra).toEqual({ tipo: 'cpv', texto: 'leva fechada, falta o /cpv' })
+    expect(visao(com({ leva: { ...fechada, cpv: base.agora }, agentes: quietos })).barra).toBeNull()
+    expect(visao(com({ agentes: quietos })).barra).toBeNull()
+  })
+
+  test('a ordem da barra: a acao da aba, o Prompt, o grill aguardando, o alerta, o /cpv', async () => {
+    const fechada = { ...leva, fechada: true, fim: base.agora }
+    const prompt = { ...grill, fora: undefined }
+    const aguardando = { ...grill, fora: undefined, documento: undefined, linha: undefined, perguntas: [{ id: 'p', tema: 'T', pergunta: 'Q?' }] }
+    const alerta = { permissao: { ferramenta: 'Bash' } }
+    const tipo = (e: Partial<EntradaDaVisao>) => visao(com({ agentes: quietos, leva: fechada, ...e })).barra?.tipo
+    expect(tipo({ aba: 'codigo', aberto: 'hooks/painel/estado.ts', grill: prompt, ...alerta })).toBe('diff')
+    expect(tipo({ aba: 'codigo', grill: prompt, ...alerta })).toBe('prompt')
+    expect(tipo({ grill: aguardando, ...alerta })).toBe('grill')
+    expect(tipo({ ...alerta })).toBe('alerta')
+    expect(tipo({})).toBe('cpv')
+  })
+
+  test('a aba de antes da atualizacao cai na Resumo, e sem leva nem grill a Resumo e o repouso', async () => {
+    for (const aba of ['painel', 'tickets', 'arquivos']) expect(visao(com({ aba })).aba).toBe('resumo')
+    const repouso = visao(com({ leva: null, grill: null, agentes: [] }))
+    expect(repouso).toMatchObject({ v: 1, aba: 'resumo', repouso: true, corpo: null, barra: null, cabecalho: { sobre: 'Sessão', titulo: 'skills-publico' } })
+    // as outras abas seguem desenhando sem leva
+    expect(visao(com({ leva: null, grill: null, aba: 'uso' })).corpo?.tipo).toBe('uso')
+  })
+
+  test('o cabecalho e a barra de abas: o documento, o modo e o branch, o tempo, a fase em curso, e os selos da Execucao e da Codigo', async () => {
+    const v = visao(base)
+    expect(v.cabecalho).toEqual({ sobre: 'Leva · sub-agents · leva/painel-herdr-app', titulo: leva.documento, tempo: '14m00s', fase: { texto: 'implement · em curso', estado: 'em-curso' } })
+    expect(v.abas).toEqual([
+      { id: 'resumo', nome: 'Resumo', key: 'aba:resumo' },
+      { id: 'grill', nome: 'Grill', key: 'aba:grill' },
+      { id: 'execucao', nome: 'Execução', key: 'aba:execucao', selo: '3/5' },
+      { id: 'codigo', nome: 'Código', key: 'aba:codigo', selo: '6' },
+      { id: 'uso', nome: 'Uso', key: 'aba:uso' },
+    ])
+    expect(visao(com({ leva: { ...leva, fechada: true } })).cabecalho.fase).toEqual({ texto: 'leva fechada', estado: 'fechada' })
+  })
+
+  test('o cabecalho da leva fechada diz se o /cpv ja rodou; sem ele, quem avisa que falta e a barra', async () => {
+    const fechada = { ...leva, fechada: true, fase: 'fechamento', fim: base.agora }
+    const semCpv = visao(com({ leva: fechada, agentes: quietos }))
+    expect(semCpv.cabecalho.fase).toEqual({ texto: 'leva fechada', estado: 'fechada' })
+    expect(semCpv.barra?.tipo).toBe('cpv')
+    const comCpv = visao(com({ leva: { ...fechada, cpv: base.agora }, agentes: quietos }))
+    expect(comCpv.cabecalho.fase).toEqual({ texto: 'leva fechada · /cpv rodou', estado: 'fechada' })
+    expect(comCpv.barra).toBeNull()
+  })
+
+  test('o Resumo: o trilho das sete fases com a cumprida, a em curso, a que falta e a marca sem a skill, e a previsao', async () => {
+    const r = corpo<Resumo>(base)
+    expect(r.fases.trilho.map(f => [f.id, f.estado, f.tempo, f.semSkill])).toEqual([
+      ['grill', 'cumprida', '3m00s', undefined],
+      ['spec', 'cumprida', '2m00s', undefined],
+      ['tickets', 'cumprida', '2m00s', undefined],
+      ['implement', 'em-curso', '10m00s', 'implement-spec'],
+      ['revisao', 'falta', undefined, undefined],
+      ['correcoes', 'falta', undefined, undefined],
+      ['qualidade', 'falta', undefined, undefined],
+    ])
+    expect(r.fases.trilho.map(f => f.nome)).toEqual(['grill', 'spec', 'tickets', 'implement', 'revisão', 'correções', 'qualidade'])
+    expect(r.fases.texto).toBe('fase 4 de 7 · implement há 10m00s')
+    // a parte em destaque da previsao vem separada do tempo da maquina contra o previsto
+    expect(r.fases.previsao).toEqual({ destaque: '56% do previsto', texto: '14m00s de ≈25m', fracao: 0.56, acima: false })
+    // a espera pelo usuario sai do tempo da maquina; passar do previsto enche a barra e a marca
+    const esperou = corpo<Resumo>(com({ leva: { ...leva, esperas: [[base.agora - 240000, base.agora]] } })).fases.previsao
+    expect(esperou).toMatchObject({ destaque: '40% do previsto', texto: '10m00s de ≈25m' })
+    expect(corpo<Resumo>(com({ leva: { ...leva, previsao: 10 } })).fases.previsao).toEqual({ destaque: '140% do previsto', texto: '14m00s de ≈10m', fracao: 1, acima: true })
+    expect(corpo<Resumo>(com({ leva: { ...leva, previsao: undefined } })).fases.previsao).toBeUndefined()
+    // a fase fechamento, que a /faz marca antes do marco fechamento, nao esta no trilho: o texto a diz em curso
+    const fechando = { ...leva, fase: 'fechamento', fases: [...leva.fases, 'revisao', 'correcoes', 'qualidade', 'fechamento'], entradas: { ...leva.entradas, fechamento: base.agora - 30000 } }
+    expect(corpo<Resumo>(com({ leva: fechando })).fases.texto).toBe('fechamento há 30s')
+  })
+
+  test('o Resumo: os quatro blocos levam cada um a sua aba, com o numero separado do rotulo, e o Historico so vem com a leva fechada', async () => {
+    const r = corpo<Resumo>(base)
+    expect(r.grill).toEqual({ key: 'resumo:grill', vazio: false, numero: '5/5', rotulo: 'respondidas', estado: 'concluido', texto: 'concluído em 3m00s' })
+    expect(r.execucao).toEqual({ key: 'resumo:execucao', vazio: false, numero: '3/5', rotulo: 'tickets verdes', segmentos: ['verde', 'verde', 'verde', 'em-curso', 'pendente'], texto: 'T4 em curso · 2 agentes vivos' })
+    expect(r.codigo).toEqual({ key: 'resumo:codigo', vazio: false, numero: '6', rotulo: 'arquivos alterados', mais: 184, menos: 34, texto: 'de 214 no projeto' })
+    // no Uso o numero e o custo, sem rotulo; a janela e o contexto trazem o nome separado da porcentagem
+    expect(r.uso).toEqual({ key: 'resumo:uso', vazio: false, numero: 'US$ 4,12', janela: { nome: '5 h', texto: '62%', fracao: 0.62 }, contexto: { nome: 'contexto', texto: '41%', fracao: 0.41 } })
+    expect(r.uso.rotulo).toBeUndefined()
+    expect(corpo<Resumo>(com({ codigo: base.codigo.slice(0, 1) })).codigo).toMatchObject({ numero: '1', rotulo: 'arquivo alterado' })
+    // sem numero, o rotulo diz o porque: o custo que ninguem mediu, e o bloco vazio do Resumo que o grill tomou
+    const semCusto = corpo<Resumo>(com({ leva: { ...leva, custo: undefined }, medida: null })).uso
+    expect(semCusto).toEqual({ key: 'resumo:uso', vazio: false, rotulo: 'sem custo medido' })
+    expect(semCusto.numero).toBeUndefined()
+    const tomado = corpo<Resumo>(com({ grill: { ...grill, fora: undefined } }))
+    expect([tomado.execucao, tomado.codigo, tomado.uso].map(b => [b.vazio, b.numero, b.rotulo])).toEqual([[true, undefined, 'sem leva'], [true, undefined, 'sem leva'], [true, undefined, 'sem leva']])
+    expect(corpo<Resumo>(com({ grill: null })).grill).toEqual({ key: 'resumo:grill', vazio: true, rotulo: 'sem grill' })
+    expect(r.limpar).toEqual({ key: 'painel:limpar', rotulo: 'Limpar painel' })
+    const historico = [{ ...leva, documento: 'Antes', fechada: true, inicio: 0, fim: 60000, custo: 1, modelos: ['claude-sonnet-5-5'] }]
+    expect(corpo<Resumo>(com({ historico })).historico).toBeUndefined()
+    const fechada = corpo<Resumo>(com({ historico, leva: { ...leva, fechada: true, fim: base.agora } }))
+    expect(fechada.historico).toEqual(['Antes · total 1m00s · US$ 1,00 · sub-agents · 3/5 verdes · reparos 1 · claude-sonnet-5-5'])
+    expect(fechada.fases.texto).toBe('leva fechada')
+    expect(fechada.fases.trilho.find(f => f.id === 'implement')?.estado).toBe('cumprida')
+  })
+
+  test('o Resumo do grill sem leva: o grill e a fase em curso, e os outros blocos vazios', async () => {
+    const aguardando = { ...grill, fora: undefined, documento: undefined, fim: undefined, linha: undefined, perguntas: [...grill.perguntas.slice(0, 2), { id: 'p', tema: 'T', pergunta: 'Q?' }] }
+    const v = visao(com({ leva: null, grill: aguardando }))
+    expect(v.cabecalho).toEqual({ sobre: 'Grill', titulo: grill.pedido, tempo: '17m00s', fase: { texto: 'grill · em curso', estado: 'em-curso' } })
+    const r = v.corpo as Resumo
+    expect(r.fases.trilho.map(f => f.estado)).toEqual(['em-curso', 'falta', 'falta', 'falta', 'falta', 'falta', 'falta'])
+    expect(r.fases.texto).toBe('fase 1 de 7 · grill há 17m00s')
+    expect(r.grill).toMatchObject({ vazio: false, numero: '2/3', rotulo: 'respondidas', estado: 'em-curso' })
+    expect([r.execucao.vazio, r.codigo.vazio, r.uso.vazio]).toEqual([true, true, true])
+    // o grill novo na tela, sobre uma leva, toma o Resumo do mesmo jeito
+    expect((visao(com({ grill: aguardando })).corpo as Resumo).execucao.vazio).toBe(true)
+  })
+
+  test('a aba Grill: o pedido, o estado, o tempo, as respondidas, cada pergunta com o tema e a resposta, e o entendimento', async () => {
+    const perguntas = [
+      { id: '1', tema: 'A', pergunta: 'Um?', resposta: 'sim' },
+      { id: '2', tema: 'B', pergunta: 'Dois?', resposta: 'sem resposta' },
+      { id: '3', tema: 'C', pergunta: 'Tres?' },
+    ]
+    const g = corpo<GrillDaVisao>(com({ aba: 'grill', grill: { ...grill, perguntas } }))
+    expect(g.historico).toEqual({ key: 'grill:historico', rotulo: 'Histórico' })
+    expect(g.grill).toEqual({
+      pedido: grill.pedido,
+      estado: 'concluido',
+      estadoTexto: 'concluído',
+      tempo: '3m00s',
+      respondidasTexto: '2 de 3 respondidas',
+      // o texto do estado da pergunta vem pronto, como o do ticket
+      perguntas: [
+        { tema: 'A', pergunta: 'Um?', estado: 'respondida', estadoTexto: 'respondida', resposta: 'sim' },
+        { tema: 'B', pergunta: 'Dois?', estado: 'sem-resposta', estadoTexto: 'sem resposta', resposta: 'sem resposta' },
+        { tema: 'C', pergunta: 'Tres?', estado: 'aguardando', estadoTexto: 'aguardando' },
+      ],
+      entendimento: grill.documento,
+    })
+    expect(g.vazio).toBeUndefined()
+    expect(corpo<GrillDaVisao>(com({ aba: 'grill', grill: { ...grill, documento: undefined, fim: undefined } })).grill).toMatchObject({ estado: 'em-curso', estadoTexto: 'em curso', tempo: '17m00s' })
+    // sem grill, e com o grill ainda sem pergunta, o texto do vazio vem pronto
+    const semGrill = corpo<GrillDaVisao>(com({ aba: 'grill', grill: null }))
+    expect(semGrill.grill).toBeNull()
+    expect(semGrill.vazio).toBe('nenhum grill neste workspace: o /faz <pedido> abre um')
+    expect(corpo<GrillDaVisao>(com({ aba: 'grill', grill: { ...grill, perguntas: [] } })).vazio).toBe('nenhuma pergunta ainda')
+  })
+
+  test('a aba Grill traz o Grill na tela enquanto o grill tem a pagina e ainda nao tem o Prompt; com o Prompt, so a barra o traz', async () => {
+    const tela = 'http://127.0.0.1:1/g/x/20261128-000000?t=ab'
+    // em curso, com a rodada na pagina: o botao vem no corpo da aba
+    const emCurso = visao(com({ aba: 'grill', grill: { ...grill, tela, linha: undefined, documento: undefined, fim: undefined } }))
+    expect((emCurso.corpo as GrillDaVisao).grill?.tela).toEqual({ key: 'tela:abrir', rotulo: 'Grill na tela' })
+    expect(emCurso.barra?.tipo).not.toBe('prompt')
+    // sem a pagina, nao vem
+    expect(corpo<GrillDaVisao>(com({ aba: 'grill', grill: { ...grill, linha: undefined } })).grill?.tela).toBeUndefined()
+    // com o Prompt, a key fica so na barra: nunca duas vezes na mesma arvore
+    const comPrompt = visao(com({ aba: 'grill', grill: { ...grill, tela } }))
+    expect((comPrompt.corpo as GrillDaVisao).grill?.tela).toBeUndefined()
+    expect(comPrompt.barra?.tipo === 'prompt' && comPrompt.barra.tela).toEqual({ key: 'tela:abrir', rotulo: 'Grill na tela' })
+  })
+
+  test('a aba Execucao: os verdes e a previsao, os tickets por onda com o portao, o agente, o tempo contra o previsto, o custo e as notas do aberto', async () => {
+    const x = corpo<Execucao>(com({ aba: 'execucao', ticketsAbertos: ['T2'] }))
+    expect(x.verdes).toBe('3 de 5 tickets verdes')
+    expect(x.previsao?.texto).toBe('56% do previsto · 14m00s de ≈25m')
+    expect(x.ondas.map(o => [o.nome, o.tickets.map(t => t.id)])).toEqual([['Onda 1', ['T1', 'T2', 'T3']], ['Onda 2', ['T4']], ['Onda 3', ['T5']]])
+    const [t1, t2] = x.ondas[0]!.tickets
+    // o modelo do agente vem curto, sem o claude-
+    expect(t1).toMatchObject({ key: 'ticket:T1', aberto: false, estado: 'verde', testes: '14/14 testes', tempo: '3m12s', previsto: '≈4m', contra: { texto: '3m12s de ≈4m · 80%', fracao: 0.8, acima: false }, custo: 'US$ 0,38', agente: { modelo: 'sonnet-5-5', estadoTexto: 'concluído' } })
+    expect(t1!.notas).toBeUndefined()
+    expect(t2).toMatchObject({ aberto: true, reparos: '1 reparo', contra: { acima: true, fracao: 1 }, notas: leva.tickets[1]!.notas })
+    expect(t2!.semNotas).toBeUndefined()
+    const t4 = x.ondas[1]!.tickets[0]!
+    expect(t4).toMatchObject({ estado: 'em-curso', estadoTexto: 'em curso', tempo: '2m48s', agente: { estado: 'rodando', parar: { key: 'agente:parar:a4', rotulo: 'Parar' } } })
+    expect(x.ondas[2]!.tickets[0]).toMatchObject({ estado: 'pendente', previsto: '≈6m' })
+    expect(x.ondas[2]!.tickets[0]!.tempo).toBeUndefined()
+    // o aberto sem notas ainda: o texto do vazio no lugar delas
+    const semNotas = corpo<Execucao>(com({ aba: 'execucao', ticketsAbertos: ['T3'] })).ondas[0]!.tickets[2]!
+    expect(semNotas.notas).toBeUndefined()
+    expect(semNotas.semNotas).toBe('sem notas ainda')
+    // o ticket que recomeca (o reparo) guarda os testes e os reparos do portao de antes, e a visao so os manda com o portao fechado
+    const recomecou = corpo<Execucao>(com({ aba: 'execucao', leva: { ...leva, tickets: leva.tickets.map(t => (t.id === 'T2' ? { ...t, estado: 'em-curso' as const, fimEm: undefined } : t)) } })).ondas[0]!.tickets[1]!
+    expect(recomecou.estadoTexto).toBe('em curso')
+    expect(recomecou.testes).toBeUndefined()
+    expect(recomecou.reparos).toBeUndefined()
+    // a leva sem tickets publicados o diz, e as ondas vem vazias
+    expect(x.semTickets).toBeUndefined()
+    expect(corpo<Execucao>(com({ aba: 'execucao', leva: { ...leva, tickets: [], itens: [] } }))).toMatchObject({ verdes: '0 de 0 tickets verdes', semTickets: 'nenhum ticket publicado ainda', ondas: [] })
+  })
+
+  test('a aba Execucao: a conciliacao de cada onda, os agentes fora dos tickets com o sem saida, e os itens das fases com o texto do estado e o custo', async () => {
+    const itens = [
+      { fase: 'implement' as const, titulo: 'Conciliação 1', estado: 'verde' as const, detalhe: '3/3', inicioEm: base.agora - 60000, fimEm: base.agora - 12000 },
+      { fase: 'implement' as const, titulo: 'Conciliação 2', estado: 'em-curso' as const, detalhe: 'esperando 5', inicioEm: base.agora - 60000, esperaDesde: base.agora - 30000 },
+      { fase: 'revisao' as const, titulo: 'Achados', estado: 'verde' as const, inicioEm: base.agora - 60000, fimEm: base.agora, custoInicio: 1, custoFim: 1.5 },
+    ]
+    const x = corpo<Execucao>(com({ aba: 'execucao', leva: { ...leva, itens } }))
+    expect(x.ondas[0]!.conciliacao).toEqual({ titulo: 'Conciliação 1', estado: 'verde', estadoTexto: 'verde', detalhe: '3/3', tempo: '48s' })
+    expect(x.ondas[1]!.conciliacao).toEqual({ titulo: 'Conciliação 2', estado: 'aguardando', estadoTexto: 'aguardando', detalhe: 'esperando 5', tempo: '30s' })
+    // o texto do estado do item vem pronto, como o do ticket: o desenho nao o monta do id
+    const passos = [{ ...itens[2]!, estado: 'em-curso' as const, fimEm: undefined }, { ...itens[2]!, titulo: 'Ajustes', estado: 'vermelho' as const }]
+    expect(corpo<Execucao>(com({ aba: 'execucao', leva: { ...leva, itens: passos } })).fases[0]!.itens.map(i => [i.estado, i.estadoTexto])).toEqual([['em-curso', 'em curso'], ['vermelho', 'vermelho']])
+    expect(x.ondas[2]!.conciliacao).toBeUndefined()
+    // a conciliacao de uma onda que nenhum ticket tem (os tickets sem onda) nao some: vai a ultima
+    const semOnda = corpo<Execucao>(com({ aba: 'execucao', leva: { ...leva, itens: [itens[0]!], tickets: leva.tickets.map(({ onda, ...t }) => t) } }))
+    expect(semOnda.ondas.map(o => [o.nome, o.conciliacao?.titulo])).toEqual([['Tickets', 'Conciliação 1']])
+    // o Parar do agente cujo alerta esta na barra vem so nela: a key entra uma vez na arvore
+    expect(visao(com({ aba: 'execucao', leva: { ...leva, itens } })).barra).toMatchObject({ tipo: 'alerta', parar: { key: 'agente:parar:a5' } })
+    expect(x.fora).toEqual([{ nome: 'Explore · API do herdr-app', modelo: 'haiku-5-5', estado: 'rodando', estadoTexto: 'rodando', tempo: '12m00s', semSaida: 'sem saída há 11 min' }])
+    expect(x.fora[0]!.parar).toBeUndefined()
+    // com outro alerta na frente (a permissao), o Parar dele volta ao corpo
+    expect(corpo<Execucao>(com({ aba: 'execucao', permissao: { ferramenta: 'Bash' } })).fora[0]!.parar).toEqual({ key: 'agente:parar:a5', rotulo: 'Parar' })
+    expect(x.fases).toEqual([{ fase: 'revisao', nome: 'Revisão', custo: 'US$ 0,50', itens: [{ titulo: 'Achados', estado: 'verde', estadoTexto: 'verde', tempo: '1m00s', custo: 'US$ 0,50' }] }])
+    // o item do implement que nenhuma onda mostra (o segundo da mesma onda, ou o da leva sem tickets) nao some: vai ao cartao Implementacao
+    const segundo = { ...itens[0]!, titulo: 'Reconciliação 1', detalhe: '1/1' }
+    const sobra = corpo<Execucao>(com({ aba: 'execucao', leva: { ...leva, itens: [itens[0]!, segundo] } }))
+    expect(sobra.ondas[0]!.conciliacao?.titulo).toBe('Conciliação 1')
+    expect(sobra.fases).toEqual([{ fase: 'implement', nome: 'Implementação', itens: [{ titulo: 'Reconciliação 1', estado: 'verde', estadoTexto: 'verde', detalhe: '1/1', tempo: '48s' }] }])
+    const semTickets = corpo<Execucao>(com({ aba: 'execucao', leva: { ...leva, tickets: [], itens: [itens[0]!] } }))
+    expect([semTickets.ondas.length, semTickets.fases.map(f => [f.fase, f.itens.map(i => i.titulo)])]).toEqual([0, [['implement', ['Conciliação 1']]]])
+    // o agente vivo que marcou um ticket e nao e o ultimo dele (o do reparo veio depois) vai aos de fora; o que ja parou, nao
+    const dois = corpo<Execucao>(com({ aba: 'execucao', permissao: { ferramenta: 'Bash' }, leva: { ...leva, tickets: leva.tickets.map(t => (t.id === 'T4' ? { ...t, agentes: ['a5', 'a4'] } : t.id === 'T1' ? { ...t, agentes: ['a1', 'a2'] } : t)) } }))
+    expect(dois.ondas[1]!.tickets[0]!.agente?.nome).toBe('T4 · queda para o pane')
+    expect(dois.fora.map(a => [a.nome, a.parar?.key])).toEqual([['Explore · API do herdr-app', 'agente:parar:a5']])
+    // o agente aberto sem leva so alimenta o alerta; sem leva, a aba fica vazia
+    expect(corpo<Execucao>(com({ aba: 'execucao', agentes: base.agentes.map(a => ({ ...a, foraDaLeva: true })) })).fora).toEqual([])
+    expect(corpo<Execucao>(com({ aba: 'execucao', leva: null })).vazio).toBe('nenhuma leva neste workspace: os tickets aparecem quando o to-tickets publica')
+  })
+
+  test('a aba Codigo: o repositorio, alterados de total, as linhas, e o So alterados ligado sozinho quando a sessao ja mudou arquivo', async () => {
+    const c = corpo<Codigo>(com({ aba: 'codigo' }))
+    expect(c).toMatchObject({ repositorio: 'skills-publico', semGit: false, alteradosTexto: '6 alterados de 214 arquivos', mais: 184, menos: 34 })
+    expect(c.filtro).toEqual({ key: 'arvore:filtro', valor: '', placeholder: 'filtrar pelo caminho' })
+    expect(c.soAlterados).toEqual({ key: 'arvore:alterados', rotulo: 'Só alterados', ligado: true })
+    // so os alterados, com as pastas deles abertas, N no novo e M no alterado, as linhas de cada um
+    expect(c.linhas.filter(l => !l.pasta).map(l => `${l.nome} ${l.marca} +${l.mais} -${l.menos}`)).toEqual([
+      'plugin.json M +1 -1',
+      'espelho.ts N +86 -0',
+      'fora-do-pane.ts M +41 -12',
+      'nucleo.ts M +3 -1',
+      'estado.ts M +9 -2',
+      'painel.test.ts M +44 -18',
+    ])
+    // no So alterados a pasta vem sempre aberta e sem key: nao e clicavel
+    expect(c.linhas.filter(l => l.pasta).map(l => [l.aberta, l.key])).toEqual([[true, undefined], [true, undefined], [true, undefined], [true, undefined], [true, undefined]])
+    // sem nada mudado o So alterados comeca desligado; escolhido, vale a escolha
+    expect(corpo<Codigo>(com({ aba: 'codigo', codigo: [] })).soAlterados.ligado).toBe(false)
+    const todos = corpo<Codigo>(com({ aba: 'codigo', soAlterados: false }))
+    expect(todos.soAlterados.ligado).toBe(false)
+    expect(todos.linhas.map(l => l.nome)).toEqual(['.claude-plugin/', 'hooks/', 'skills/'])
+    // na arvore inteira a pasta abre e fecha pela key
+    expect(todos.linhas.find(l => l.nome === 'hooks/')).toMatchObject({ key: 'no:hooks/', aberta: false, mexida: true })
+    expect(todos.linhas.find(l => l.nome === 'skills/')?.mexida).toBeUndefined()
+  })
+
+  test('a aba Codigo: a arvore com as pastas abertas, o filtro, o diff do arquivo aberto em pedacos e a sessao fora do git', async () => {
+    const aberta = corpo<Codigo>(com({ aba: 'codigo', soAlterados: false, pastas: ['skills/', 'skills/exemplo/'] }))
+    const arquivo = aberta.linhas.find(l => l.nome === 'arquivo-000.md')
+    expect(arquivo).toEqual({ caminho: 'skills/exemplo/arquivo-000.md', nome: 'arquivo-000.md', nivel: 2, pasta: false })
+    const filtrado = corpo<Codigo>(com({ aba: 'codigo', filtro: 'NUCLEO' }))
+    expect(filtrado.linhas.map(l => [l.nome, l.nivel])).toEqual([['hooks/painel/features/nucleo.ts', 0]])
+    expect(corpo<Codigo>(com({ aba: 'codigo', filtro: 'nada-casa' })).vazio).toBe('nenhum caminho casa com o filtro')
+    const c = 'hooks/painel/features/nucleo.ts'
+    const comDiff = corpo<Codigo>(com({ aba: 'codigo', aberto: c })).linhas.find(l => l.caminho === c)!
+    expect(comDiff.aberto).toBe(true)
+    expect(comDiff.diff).toEqual([base.codigo[3]!.diff])
+    expect(comDiff.semDiff).toBeUndefined()
+    // o binario abre sem pedacos, com o texto que o diz; os outros arquivos com diff ficam fechados
+    const binario = corpo<Codigo>(com({ aba: 'codigo', aberto: c, codigo: base.codigo.map(a => (a.caminho === c ? { ...a, diff: '' } : a)) })).linhas
+    expect(binario.find(l => l.caminho === c)?.diff).toEqual([])
+    expect(binario.find(l => l.caminho === c)?.semDiff).toBe('binário, sem diff de texto')
+    expect(binario.filter(l => l.aberto).length).toBe(1)
+    const fora = corpo<Codigo>(com({ aba: 'codigo', base: null, codigo: [], arvore: { arquivos: [], novos: [], mudados: [], semGit: true } }))
+    expect(fora).toMatchObject({ semGit: true, linhas: [], vazio: 'a sessão não está num repositório git, ou o git não rodou: não há com o que comparar' })
+    expect(corpo<Codigo>(com({ aba: 'codigo', arvore: null, codigo: [] })).vazio).toBe('lendo a árvore…')
+  })
+
+  test('a aba Uso: os tokens e o custo, a janela de 5 horas com o reinicio e o contexto, por modelo e por agente', async () => {
+    const u = corpo<Uso>(com({ aba: 'uso' }))
+    expect(u).toMatchObject({ tokens: '1,9M', tokensDesde: 'desde o início da leva', custo: { titulo: 'Custo da leva', valor: 'US$ 4,12', texto: '3 modelos · 6 agentes' } })
+    // a janela e o contexto trazem o nome de cada um, como no Resumo
+    expect(u.janela).toEqual({ nome: 'Janela de 5 h', texto: '62%', fracao: 0.62, reinicio: 'reseta em 2h14' })
+    expect(u.contexto).toEqual({ nome: 'Contexto', texto: '41%', fracao: 0.41 })
+    // o modelo vem curto, sem o claude-, nas duas tabelas
+    expect(u.modelos.map(m => [m.modelo, m.parte.texto, m.entrada, m.saida, m.cache])).toEqual([
+      ['fable-5-2', '58%', '38,2k', '21,6k', '1,1M'],
+      ['sonnet-5-5', '37%', '24,5k', '18,3k', '667,2k'],
+      ['haiku-5-5', '5%', '6,1k', '3,4k', '86,5k'],
+    ])
+    expect(u.agentes[0]).toEqual({ nome: 'sessão principal', modelo: 'fable-5-2', tokens: '1,1M' })
+    expect(u.agentes[5]).toEqual({ nome: 'Explore · API do herdr-app', modelo: 'haiku-5-5', tokens: '96,0k' })
+    // sem leva, o custo da sessao; sem turno, o vazio
+    const sessao = corpo<Uso>(com({ aba: 'uso', leva: null, uso: {} }))
+    expect(sessao).toMatchObject({ tokensDesde: 'desde o início da sessão', custo: { titulo: 'Custo da sessão', valor: 'US$ 5,12' }, vazio: 'nenhum turno terminou ainda', modelos: [], agentes: [] })
+  })
+
+  test('toda acao da visao leva a key, e cada exemplo produz uma visao serializavel', async () => {
+    for (const [nome, entrada] of Object.entries(EXEMPLOS)) {
+      const v = visao(entrada)
+      expect(v.v).toBe(1)
+      expect(JSON.parse(JSON.stringify(v))).toEqual(v)
+      // todo objeto com rotulo e uma acao, e toda acao tem key
+      const semKey: string[] = []
+      const andar = (o: unknown, onde: string) => {
+        if (!o || typeof o !== 'object') return
+        if ('rotulo' in o && !('key' in o)) semKey.push(onde)
+        for (const [k, filho] of Object.entries(o)) andar(filho, `${onde}.${k}`)
+      }
+      andar(v, nome)
+      expect(semKey).toEqual([])
+    }
+    // os exemplos cobrem cada aba e cada tipo de barra, o repouso, o grill sem leva e a leva fechada
+    const visoes = Object.values(EXEMPLOS).map(visao)
+    const distintos = (l: string[]) => [...new Set(l)].sort()
+    expect(distintos(visoes.map(v => v.corpo?.tipo ?? 'repouso'))).toEqual(distintos(['resumo', 'grill', 'execucao', 'codigo', 'uso', 'repouso']))
+    expect(distintos(visoes.map(v => v.barra?.tipo ?? 'nenhuma'))).toEqual(distintos(['prompt', 'diff', 'grill', 'alerta', 'cpv', 'nenhuma']))
+    // e a aba Grill com o grill em curso e a pagina da grill-tela aberta, a Execucao com itens das fases e a Codigo fora do git
+    expect(visoes.some(v => v.corpo?.tipo === 'grill' && v.corpo.grill?.estado === 'em-curso' && v.corpo.grill.tela != null)).toBe(true)
+    expect(visoes.some(v => v.corpo?.tipo === 'execucao' && v.corpo.fases.some(f => f.fase === 'revisao'))).toBe(true)
+    expect(visoes.some(v => v.corpo?.tipo === 'codigo' && v.corpo.semGit)).toBe(true)
+  })
+})

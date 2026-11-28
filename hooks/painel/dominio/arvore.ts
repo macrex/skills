@@ -1,10 +1,10 @@
-// A arvore do projeto na aba Arquivos: as linhas visiveis, sem efeito.
+// A arvore do projeto na aba Codigo: as linhas visiveis, sem efeito.
 
 export const semBarra = (c: string) => c.replace(/\\/g, '/').toLowerCase()
 
 // a pasta da arvore: cada nome leva a pasta de dentro, ou null no arquivo
 type No = Map<string, No | null>
-export type LinhaDaArvore = { caminho: string; nome: string; nivel: number; pasta: boolean; doFiltro?: boolean }
+type LinhaDaArvore = { caminho: string; nome: string; nivel: number; pasta: boolean }
 // As linhas visiveis da arvore: as pastas (com / no fim) antes dos arquivos, em ordem alfabetica,
 // e os filhos so das pastas abertas.
 export function linhasDaArvore(arquivos: string[], abertas: string[]) {

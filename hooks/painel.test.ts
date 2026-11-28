@@ -102,10 +102,11 @@ describe('painel da leva', () => {
     await marco({ marco: 'tickets', tickets: [...TICKETS, { id: '03', titulo: 'Ticket novo' }] })
     await relogio.advance(segundos(10))
     const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
     const q = await quadro(ui)
-    expect(q).toMatch(/01 {2}Mod do painel {2,}portão 3\/3 ✓ {2,}1m00s/)
-    expect(q).toMatch(/02 {2}Ferramenta faz_marco {2,}em curso ◐ {2,}40s/)
-    expect(q).toMatch(/03 {2}Ticket novo {2,}pendente/)
+    expect(q).toMatch(/01 \] {2}Mod do painel {2,}3\/3 testes ✓\n1m00s\n/)
+    expect(q).toMatch(/02 \] {2}Ferramenta faz_marco {2,}em curso ◐\n40s\n/)
+    expect(q).toMatch(/03 \] {2}Ticket novo {2,}pendente$/)
   })
   test('o marco tickets com as previsoes as mostra ao lado do tempo real, e o fechamento devolve a tabela dos tempos para a nota de evolucao', async ($, on) => {
     const { relogio, marco } = mundo($, on)
@@ -124,18 +125,16 @@ describe('painel da leva', () => {
     await relogio.advance(segundos(8 * 60))
     await marco({ marco: 'portao', ticket: '01', portao: 'verde' })
     const ui = await $.ui.mount(PANE)
-    // a Geral: o cartao Previsao da leva inteira e, na linha de cada ticket, a previsao dele
-    const q = await quadro(ui)
-    expect(q).toMatch(/Previsão\n *previsto 1h30m {3}real 8m00s {3}9% do previsto/)
-    expect(q).toMatch(/01 {2}Mod do painel {2,}portão ✓ {2}≈10m {2,}8m00s/)
-    expect(q).toMatch(/02 {2}Ferramenta faz_marco {2,}pendente {2}≈5m/)
-    expect(q).not.toMatch(/Ticket novo.*≈/)
-    // a Tickets: embaixo de cada ticket com previsao, o previsto, o real e quanto do previsto ele gastou
-    await ui.press({ key: 'aba:tickets' })
+    // o Resumo: no bloco Fases, a previsao da leva inteira contra o tempo da maquina
+    expect(await quadro(ui)).toMatch(/\n9% do previsto · 8m00s de ≈1h30m\n/)
+    // a Execucao: no topo, a mesma previsao da leva; embaixo de cada ticket, o tempo contra o previsto
+    // dele (o pendente, so o previsto; o que veio sem previsao, nada)
+    await ui.press({ key: 'aba:execucao' })
     const t = await quadro(ui)
-    expect(t).toMatch(/Mod do painel.*\n *previsto 10m {3}real 8m00s {3}80% do previsto\n/)
-    expect(t).toMatch(/Ferramenta faz_marco.*\n *previsto 5m\n/)
-    expect(t).toMatch(/Ticket novo.*\n *sem notas ainda/)
+    expect(t).toMatch(/\n1 de 3 tickets verdes\n9% do previsto · 8m00s de ≈1h30m\n/)
+    expect(t).toMatch(/01 \] {2}Mod do painel {2,}✓\n8m00s de ≈10m · 80%\n/)
+    expect(t).toMatch(/02 \] {2}Ferramenta faz_marco {2,}pendente\n≈5m\n/)
+    expect(t).toMatch(/03 \] {2}Ticket novo {2,}pendente$/)
 
     await relogio.advance(segundos(60))
     const r = await marco({ marco: 'fechamento' })
@@ -288,6 +287,8 @@ describe('painel da leva', () => {
     on('ui.panes', () => ({
       value: [...abertos].map(id => ({ id, title: id, isShown: true, isFocused: false, isPlaced: true })),
     }))
+    // o pane que abre le a arvore do projeto, para o Resumo
+    on('session.root', () => ({ value: 'D:/ws/a' }))
 
     await $.command.run({ command: 'painel-macrex' })
     expect([...abertos]).toEqual(['painel-macrex'])
@@ -296,8 +297,8 @@ describe('painel da leva', () => {
   })
 
   // a sessao num terminal do herdr-app: os arquivos da pasta que ela divide com o mod painel-macrex
-  // de la, e os herdr-app do que ela pede
-  function noHerdr(on: On) {
+  // de la, e os herdr-app do que ela pede; o `git` responde os comandos do git, quando o teste os conta
+  function noHerdr(on: On, git: (comando: string) => string = () => '') {
     const arquivos: Record<string, string> = {}
     const pedidos: string[] = []
     let select = 0
@@ -308,16 +309,23 @@ describe('painel da leva', () => {
     on('env.get', ($, e) => ({ value: env[e.name] ?? '' }))
     // o engine entrega o caminho com a barra do sistema e, fora do Windows, prefixa a pasta atual ao C:/ simulado
     const barra = (p: string) => p.replace(/\\/g, '/').replace(/^.*(?=[A-Z]:\/)/, '')
-    on('fs.write', ($, e) => { arquivos[barra(e.path)] = e.text; return { value: undefined } })
+    // os arquivos que a sessao gravou, na ordem (a vista e os pedidos, o teste poe direto)
+    const gravados: string[] = []
+    on('fs.write', ($, e) => { gravados.push(barra(e.path)); arquivos[barra(e.path)] = e.text; return { value: undefined } })
     on('fs.read', ($, e) => (barra(e.path) in arquivos ? { value: arquivos[barra(e.path)] } : { deny: 'ENOENT' }) as never)
     on('process.run', ($, e) => {
       if (e.argv[0] === 'herdr-app') pedidos.push(`${e.argv[2]} ${e.argv[3]}`)
       if (e.argv[0] === 'node') reparos.push(e.argv[1])
       const exitCode = e.argv[0] === 'node' ? reparo : e.argv[2] === 'layout.select' ? select : 0
-      return { value: { exitCode, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+      return { value: { exitCode, stdout: e.argv[0] === 'git' ? git(e.argv.join(' ')) : '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     })
     const dir = 'C:/Users/eu/.config/herdr-app/painel-macrex/t7'
-    return { arquivos, pedidos, reparos, dir, semBloco: () => { select = 1 }, reparando: (codigo: number) => { reparo = codigo } }
+    // o painel de la a vista: o mod grava a vista.json, e a sessao a le no tique seguinte
+    const tique = async (relogio: ReturnType<typeof mock.clock>) => {
+      arquivos[`${dir}/vista.json`] = JSON.stringify({ em: relogio.now(), colunas: 46, linhas: 40 })
+      await relogio.advance(segundos(1))
+    }
+    return { arquivos, gravados, pedidos, reparos, dir, tique, semBloco: () => { select = 1 }, reparando: (codigo: number) => { reparo = codigo } }
   }
 
   test('no herdr-app, o reparar.mjs do Faz roda no inicio da sessao e no /painel-macrex, que espera o bloco reposto', async ($, on) => {
@@ -373,31 +381,99 @@ describe('painel da leva', () => {
     // e o espelho anda: com a vista, a arvore vai ao painel
     herdr.arquivos[`${herdr.dir}/vista.json`] = JSON.stringify({ em: relogio.now(), colunas: 46, linhas: 40 })
     await relogio.advance(segundos(1))
-    expect(herdr.arquivos[`${herdr.dir}/arvore.json`]).toContain('Geral')
+    expect(herdr.arquivos[`${herdr.dir}/arvore.json`]).toContain('Resumo')
   })
 
-  test('no herdr-app, a arvore do pane vai ao painel de la so com ele a vista, e o clique dele volta como o do pane', async ($, on) => {
+  test('no herdr-app, a arvore do pane e a visao vao ao painel de la so com ele a vista, cada arquivo so quando muda, e o clique dele volta como o do pane', async ($, on) => {
+    const { relogio, sessao, marco } = mundo($, on)
+    const herdr = noHerdr(on)
+    const colados: string[] = []
+    on('prompt.fill', ($, e) => { colados.push(e.text); return { isFilled: true } })
+    await sessao()
+    // o grill concluido, com o Prompt: o estado nao anda com o relogio
+    await marco({ marco: 'grill', pedido: 'abas no painel' })
+    await marco({ marco: 'entendimento', documento: 'doc das abas' })
+    await marco({ marco: 'linha', linha: '/faz leva doc das abas até o fim' })
+    const arvore = () => herdr.arquivos[`${herdr.dir}/arvore.json`]
+    const dados = () => herdr.arquivos[`${herdr.dir}/dados.json`]
+    await relogio.advance(segundos(1))
+    expect([arvore(), dados()]).toEqual([undefined, undefined])
+    // o pedido que ja estava na fila quando a sessao comecou a ler nao roda de novo
+    herdr.arquivos[`${herdr.dir}/pedidos.json`] = JSON.stringify({ fila: [{ id: 1, key: 'aba:uso', tipo: 'press' }] })
+    await herdr.tique(relogio)
+    expect(arvore()).toContain('"label":"Resumo"')
+    // o dados.json e a propria visao, sem embrulho, do mesmo estado da arvore
+    const visao = JSON.parse(dados())
+    expect([visao.v, visao.aba, visao.barra.tipo, visao.corpo.tipo]).toEqual([1, 'resumo', 'prompt', 'resumo'])
+    // com o estado parado, os dados nao sao gravados de novo (a arvore do kit muda a cada desenho: o
+    // handle do press de cada botao e outro)
+    const deDados = () => herdr.gravados.filter(c => c === `${herdr.dir}/dados.json`).length
+    expect(deDados()).toBe(1)
+    await herdr.tique(relogio)
+    await herdr.tique(relogio)
+    expect(deDados()).toBe(1)
+    // a key de uma aba e a do Executar da barra de acao rodam o efeito, e os dois arquivos mudam
+    herdr.arquivos[`${herdr.dir}/pedidos.json`] = JSON.stringify({ fila: [{ id: 1, key: 'aba:uso', tipo: 'press' }, { id: 2, key: 'aba:execucao', tipo: 'press' }, { id: 3, key: 'grill:colar', tipo: 'press' }] })
+    await herdr.tique(relogio)
+    expect(colados).toEqual(['/faz leva doc das abas até o fim'])
+    expect(JSON.parse(dados()).aba).toBe('execucao')
+    expect(arvore()).toContain('nenhuma leva neste workspace')
+    expect(deDados()).toBe(2)
+    const ui = await $.ui.mount(PANE)
+    expect(await ui.find({ type: 'Text', text: /^nenhuma leva neste workspace/ })).toBeDefined()
+  })
+
+  test('no herdr-app, o clique no ticket volta pela key dele e abre as notas, na arvore e nos dados', async ($, on) => {
     const { relogio, sessao, marco } = mundo($, on)
     const herdr = noHerdr(on)
     await sessao()
     await marco({ marco: 'inicio', documento: 'doc' })
+    await marco({ marco: 'tickets', tickets: TICKETS })
+    await marco({ marco: 'ticket', ticket: '01' })
+    await marco({ marco: 'portao', ticket: '01', portao: 'verde', notas: 'Pane com abas.' })
+    const ticket = () => JSON.parse(herdr.arquivos[`${herdr.dir}/dados.json`]!).corpo.ondas[0].tickets[0]
+    await herdr.tique(relogio)
+    herdr.arquivos[`${herdr.dir}/pedidos.json`] = JSON.stringify({ fila: [{ id: 1, key: 'aba:execucao', tipo: 'press' }] })
+    await herdr.tique(relogio)
+    expect([ticket().key, ticket().aberto, ticket().notas]).toEqual(['ticket:01', false, undefined])
+    // o mod devolve so a key que a visao lhe deu: a arvore do pane tem o botao dela
+    herdr.arquivos[`${herdr.dir}/pedidos.json`] = JSON.stringify({ fila: [{ id: 1, key: 'aba:execucao', tipo: 'press' }, { id: 2, key: ticket().key, tipo: 'press' }] })
+    await herdr.tique(relogio)
+    expect([ticket().aberto, ticket().notas]).toEqual([true, 'Pane com abas.'])
+    expect(herdr.arquivos[`${herdr.dir}/arvore.json`]).toContain('Pane com abas.')
+  })
+
+  test('no herdr-app, o /clear com a aba Grill aberta nao manda o repouso ao painel de la: a arvore e os dados de antes ficam ate a sessao nova ter o estado de volta', async ($, on) => {
+    const novaSessao = estadoPorSessao(on)
+    const { relogio, sessao, marco, clear } = mundo($, on)
+    const herdr = noHerdr(on)
+    on('classic.SessionStart', () => ({}) as never)
+    await sessao()
+    await marco({ marco: 'grill', pedido: 'abas no painel' })
+    await marco({ marco: 'entendimento', documento: 'doc das abas' })
+    await marco({ marco: 'linha', linha: '/faz leva doc das abas até o fim' })
     const arvore = () => herdr.arquivos[`${herdr.dir}/arvore.json`]
-    await relogio.advance(segundos(1))
-    expect(arvore()).toBeUndefined()
-    herdr.arquivos[`${herdr.dir}/vista.json`] = JSON.stringify({ em: relogio.now(), colunas: 46, linhas: 40 })
-    // o pedido que ja estava na fila quando a sessao comecou a ler nao roda de novo
-    herdr.arquivos[`${herdr.dir}/pedidos.json`] = JSON.stringify({ fila: [{ id: 1, key: 'aba:tickets', tipo: 'press' }] })
-    await relogio.advance(segundos(1))
-    const geral = JSON.parse(arvore()).arvore
-    expect(JSON.stringify(geral)).toContain('"label":"Diff"')
-    expect(JSON.stringify(geral)).toContain('to-spec')
-    herdr.arquivos[`${herdr.dir}/pedidos.json`] = JSON.stringify({ fila: [{ id: 1, key: 'aba:tickets', tipo: 'press' }, { id: 2, key: 'aba:uso', tipo: 'press' }] })
-    herdr.arquivos[`${herdr.dir}/vista.json`] = JSON.stringify({ em: relogio.now(), colunas: 46, linhas: 40 })
-    await relogio.advance(segundos(1))
-    const ui = await $.ui.mount(PANE)
-    expect(await ui.find({ type: 'Text', text: /^Uso$/ })).toBeDefined()
-    expect(arvore()).toContain('Uso')
-    expect(arvore()).not.toContain('to-spec')
+    await herdr.tique(relogio)
+    herdr.arquivos[`${herdr.dir}/pedidos.json`] = JSON.stringify({ fila: [{ id: 1, key: 'aba:grill', tipo: 'press' }] })
+    await herdr.tique(relogio)
+    const dados = () => herdr.arquivos[`${herdr.dir}/dados.json`]
+    const antes = [arvore(), dados()]
+    // a aba Grill, com o Prompt na barra de acao
+    expect(antes[0]).toContain('grill:colar')
+    expect([JSON.parse(antes[1]!).aba, JSON.parse(antes[1]!).barra.tipo]).toEqual(['grill', 'prompt'])
+    await clear()
+    novaSessao()
+    await herdr.tique(relogio)
+    expect([arvore(), dados()]).toEqual(antes)
+    await $.classic.SessionStart({ source: 'clear' } as never)
+    await herdr.tique(relogio)
+    // a sessao nova tem o estado de volta: a mesma aba e o mesmo Prompt, e o espelho segue
+    expect(arvore()).toContain('grill:colar')
+    expect(dados()).toBe(antes[1])
+    herdr.arquivos[`${herdr.dir}/pedidos.json`] = JSON.stringify({ fila: [{ id: 1, key: 'aba:grill', tipo: 'press' }, { id: 2, key: 'aba:uso', tipo: 'press' }] })
+    await herdr.tique(relogio)
+    expect(JSON.parse(dados()!).aba).toBe('uso')
+    expect(arvore()).not.toBe(antes[0])
   })
 
   test('o repouso cabe no pane: frase e boneco no grande, so o boneco no estreito, o boneco menor no baixo', async ($, on) => {
@@ -443,7 +519,7 @@ describe('painel da leva', () => {
     expect([...vistos].some(q => /Z/.test(q))).toBe(true)
   })
 
-  test('na aba Geral o grill e a primeira fase, com o estado e o tempo, sem as perguntas; na leva que nasce dele, fica com ✓', async ($, on) => {
+  test('no Resumo o grill e a primeira fase do trilho, com o estado e o tempo, sem as perguntas; na leva que nasce dele, fica com ✓', async ($, on) => {
     const { marco, relogio } = mundo($, on)
     on('tool.call', { tool: 'AskUserQuestion' }, ($, e) => ({
       result: { questions: e.questions, answers: { 'Onde guardar o estado?': '$.store' } },
@@ -462,9 +538,10 @@ describe('painel da leva', () => {
 
     for (const surface of SURFACES) {
       const ui = await $.ui.mount({ ...PANE, surface })
-      expect(await ui.find({ text: /Grill · painel acompanha o grill/ })).toBeDefined()
-      expect(await quadro(ui)).toMatch(/\[ grill \] {2}1m20s ◐/)
-      expect((await ui.find({ type: 'Text', text: /^to-spec / }))?.text).toMatch(/—$/)
+      // o cabecalho e o do grill: o pedido, o tempo e a fase em curso
+      expect(await quadro(ui)).toMatch(/^Grill {2}1m20s\npainel acompanha o grill {2}grill · em curso\n/)
+      expect(await quadro(ui)).toMatch(/\n◐ grill 1m20s {2}· spec {2}· tickets {2}· implement {2}· revisão {2}· correções {2}· qualidade\n/)
+      expect(await quadro(ui)).toMatch(/\n\[ Grill \] {2}2\/2 respondidas · em curso há 1m20s\n\[ Execução \] {2}sem leva\n/)
       expect(await ui.find({ text: /Estado|Botão|Solto/ })).toBeUndefined()
       await ui.unmount()
     }
@@ -473,22 +550,22 @@ describe('painel da leva', () => {
     await marco({ marco: 'entendimento', documento: 'doc do grill' })
     await relogio.advance(segundos(30))
     const ui = await $.ui.mount(PANE)
-    expect(await quadro(ui)).toMatch(/\[ grill \] {2}1m20s ✓/)
+    expect(await quadro(ui)).toMatch(/\n✓ grill 1m20s {2}· spec /)
     expect(await ui.find({ text: /doc do grill$/ })).toBeUndefined()
 
-    // o grill da grade leva a aba Grill, com as perguntas dele e o entendimento; a solta fica fora
-    await ui.press({ key: 'fase:grill' })
+    // o bloco Grill do Resumo leva a aba Grill, com as perguntas dele e o entendimento; a solta fica fora
+    await ui.press({ key: 'resumo:grill' })
     expect(await ui.find({ type: 'Text', text: /^painel acompanha o grill$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^Onde guardar o estado\?$/ })).toBeDefined()
     expect(await ui.find({ text: /Solto/ })).toBeUndefined()
     expect(await ui.find({ type: 'Text', text: /^doc do grill$/ })).toBeDefined()
-    await ui.press({ key: 'aba:painel' })
+    await ui.press({ key: 'aba:resumo' })
 
     // a leva que nasce desse grill (o mesmo documento) mantem a fase dele; outra leva, nao
     await marco({ marco: 'inicio', documento: 'doc do grill' })
-    expect(await quadro(ui)).toMatch(/\[ grill \] {2}1m20s ✓/)
+    expect(await quadro(ui)).toMatch(/\n✓ grill 1m20s {2}◐ spec /)
     await marco({ marco: 'inicio', documento: 'outro doc' })
-    expect(await quadro(ui)).toMatch(/\[ grill \] {2}—/)
+    expect(await quadro(ui)).toMatch(/\n· grill {2}◐ spec /)
   })
 
   test('o grilling invocado pelo /faz abre o grill no painel mesmo sem o marco grill', async ($, on) => {
@@ -500,15 +577,15 @@ describe('painel da leva', () => {
 
     // o grilling solto, fora do /faz, nao vai ao pane
     await grilling('um grill qualquer')
-    expect(await ui.find({ text: /Grill ·/ })).toBeUndefined()
+    expect(await ui.find({ text: /um grill qualquer/ })).toBeUndefined()
 
     await $.skill.prompt({ skill: 'macrex-skills:faz', text: 'x' })
     await grilling('o datalake nao deve consultar sempre a delegacao de perfil, so se nao for usuario de servico')
-    expect(await ui.find({ text: /Grill · o datalake nao deve consultar sempre a delegacao de perfil,…/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^o datalake nao deve consultar sempre a delegacao de perfil,…$/ })).toBeDefined()
 
     // o marco grill que chega na mesma leva de chamadas so troca o pedido
     await marco({ marco: 'grill', pedido: 'delegacao so para SPE e SPF' })
-    expect(await ui.find({ text: /Grill · delegacao so para SPE e SPF/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^delegacao so para SPE e SPF$/ })).toBeDefined()
   })
 
   test('a aba Grill guarda cada pergunta com a resposta e a linha da leva num bloco de codigo, que o Executar leva exata a caixa de envio, mesmo depois do inicio', async ($, on) => {
@@ -525,7 +602,7 @@ describe('painel da leva', () => {
     const ui = await $.ui.mount(PANE)
 
     await ui.press({ key: 'aba:grill' })
-    expect(await ui.find({ type: 'Text', text: /^Nenhum grill neste workspace$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^nenhum grill neste workspace: / })).toBeDefined()
 
     await marco({ marco: 'grill', pedido: 'abas no painel' })
     await $.tool.call({ tool: 'AskUserQuestion', questions: [pergunta('Estado', 'Onde guardar o estado?'), pergunta('Botão', 'Botão ou atalho?')] } as never)
@@ -548,16 +625,16 @@ describe('painel da leva', () => {
     await ui.press({ key: 'grill:colar' })
     expect(toasts).toContain('Não deu para colar o prompt')
 
-    // numa sessao nova sem /clear, a aba Geral ainda mostra o grill
+    // numa sessao nova sem /clear, o Resumo ainda mostra o grill
     await sessao()
-    await ui.press({ key: 'aba:painel' })
+    await ui.press({ key: 'aba:resumo' })
     expect(await ui.find({ text: /abas no painel/ })).toBeDefined()
 
-    // o inicio da leva tira o grill da aba Geral; a aba Grill o guarda, inclusive numa sessao nova
+    // o inicio da leva tira o grill do Resumo; a aba Grill o guarda, inclusive numa sessao nova
     await marco({ marco: 'inicio', documento: 'doc das abas' })
     await sessao()
     expect(await ui.find({ text: /abas no painel/ })).toBeUndefined()
-    expect(await ui.find({ text: /Leva · doc das abas/ })).toBeDefined()
+    expect(await quadro(ui)).toMatch(/^Leva {2}0s\ndoc das abas {2}spec · em curso\n/)
     await ui.press({ key: 'aba:grill' })
     expect(await ui.find({ type: 'Text', text: /^Onde guardar o estado\?$/ })).toBeDefined()
     expect(await ui.find({ type: 'Code' })).toBeDefined()
@@ -584,24 +661,24 @@ describe('painel da leva', () => {
 
     for (let i = 0; i < 3; i++) {
       await rodada()
-      expect(await ui.find({ type: 'Text', text: /^Perguntas e respostas · 0\/0$/ })).toBeDefined()
+      expect(await ui.find({ type: 'Text', text: / · 0 de 0 respondidas$/ })).toBeDefined()
       // a sessao nova le o grill do store: a rodada tambem saiu de la
       await sessao()
-      expect(await ui.find({ type: 'Text', text: /^Perguntas e respostas · 0\/0$/ })).toBeDefined()
+      expect(await ui.find({ type: 'Text', text: / · 0 de 0 respondidas$/ })).toBeDefined()
     }
     await rodada()
-    expect(await ui.find({ type: 'Text', text: /^Perguntas e respostas · 2\/2$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: / · 2 de 2 respondidas$/ })).toBeDefined()
     expect(await ui.findAll({ type: 'Text', text: /^Onde guardar o estado\?$/ })).toHaveLength(1)
     expect(await ui.find({ type: 'Text', text: /sem resposta/ })).toBeUndefined()
     await sessao()
-    expect(await quadro(ui)).toMatch(/Perguntas e respostas · 2\/2\nEstado\nOnde guardar o estado\?\n✓ \$\.store\nBotão\nBotão ou atalho\?\n✓ Botão/)
+    expect(await quadro(ui)).toMatch(/ · 2 de 2 respondidas\nPerguntas e respostas\nEstado\nOnde guardar o estado\?\n✓ \$\.store\nBotão\nBotão ou atalho\?\n✓ Botão/)
   })
 
   test('a sessao nova le do store o grill do workspace', async ($, on) => {
     const { sessao } = mundo($, on, { 'grill:D:/ws/a': { pedido: 'grill do store', inicio: 0, perguntas: [] } })
     await sessao()
     const ui = await $.ui.mount(PANE)
-    expect(await ui.find({ text: /Grill · grill do store/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^grill do store$/ })).toBeDefined()
   })
 
   test('a sessao nova aberta numa subpasta carrega o grill, a leva e o historico gravados pela raiz', async ($, on) => {
@@ -636,25 +713,25 @@ describe('painel da leva', () => {
     expect(redesenhos).toBe(0)
   })
 
-  test('o /clear nao limpa o painel; so o Limpar da aba Geral, ao lado do titulo, tira o grill de todas as abas', async ($, on) => {
+  test('o /clear nao limpa o painel; so o Limpar painel do Resumo tira o grill de todas as abas', async ($, on) => {
     const { marco, clear, sessao } = mundo($, on)
     const ui = await $.ui.mount(PANE)
     await marco({ marco: 'grill', pedido: 'grill guardado' })
     await clear()
     await sessao()
-    expect(await quadro(ui)).toMatch(/\nGrill · grill guardado {2}\[ Limpar \]/)
+    expect(await quadro(ui)).toMatch(/^Grill {2}0s\ngrill guardado {2}grill · em curso\n[\s\S]*\n\[ Limpar painel \]$/)
     await ui.press({ key: 'aba:grill' })
     expect(await ui.find({ type: 'Text', text: /^grill guardado$/ })).toBeDefined()
     expect(await ui.find({ type: 'Button', text: /Limpar/ })).toBeUndefined()
 
-    await ui.press({ key: 'aba:painel' })
+    await ui.press({ key: 'aba:resumo' })
     await ui.press({ key: 'painel:limpar' })
     expect(await ui.find({ text: /▐▛███▜▌/ })).toBeDefined()
     await ui.press({ key: 'aba:grill' })
-    expect(await ui.find({ type: 'Text', text: /^Nenhum grill neste workspace$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^nenhum grill neste workspace: / })).toBeDefined()
     // limpo tambem no store: a sessao nova nao o traz de volta
     await sessao()
-    expect(await ui.find({ type: 'Text', text: /^Nenhum grill neste workspace$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^nenhum grill neste workspace: / })).toBeDefined()
   })
 
   test('a aba Grill acompanha a grill-tela: a rodada publicada entra aguardando e a resposta chega pelo estado da pagina', async ($, on) => {
@@ -700,7 +777,7 @@ describe('painel da leva', () => {
     await relogio.advance(segundos(1))
     expect(await ui.find({ type: 'Text', text: /^✓ Servidor local$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^✓ Só no fim \(e no meio também\)$/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /^Perguntas e respostas · 2\/2$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: / · 2 de 2 respondidas$/ })).toBeDefined()
 
     // o botao Voltar ao CLI da pagina encerra a consulta; o grill segue pelo AskUserQuestion, no fim da lista
     estado = { ...estado, fase: 'cli' }
@@ -846,7 +923,7 @@ describe('painel da leva', () => {
     expect(comandos.map(c => c.args)).toEqual([['registrar', URL, '-']])
     expect(nativas).toEqual(['Algo mais?'])
     expect(r3.result?.answers).toEqual({ 'Algo mais?': 'Não' })
-    expect(await quadro(ui)).toMatch(/Perguntas e respostas · 3\/3\n[\s\S]*Resto\nAlgo mais\?\n✓ Não/)
+    expect(await quadro(ui)).toMatch(/ · 3 de 3 respondidas\nPerguntas e respostas\n[\s\S]*Resto\nAlgo mais\?\n✓ Não/)
 
     // de volta ao CLI, o grill fica nele ate o fim: a pagina nao sobe de novo, so o historico grava
     comandos.length = 0
@@ -1333,11 +1410,11 @@ describe('painel da leva', () => {
     await $.tool.call({ tool: 'AskUserQuestion', questions: [{ header: 'Tema', question: 'Primeira?', multiSelect: false, options: [{ label: 'Sim', description: '' }, { label: 'Não', description: '' }] }] } as never)
     expect(comandos[0]).toEqual(['rodada', URL(2), '-'])
     const ui = await $.ui.mount(PANE)
-    expect(await quadro(ui)).toMatch(/Grill · segunda faz resumida/)
+    expect(await quadro(ui)).toMatch(/^Grill {2}[^\n]*\nsegunda faz resumida {2}grill · em curso\n/)
   })
 
-  test('o grill na tela ganha um cartao com a URL e o Abrir nas abas Geral e Grill, que fica depois do sim e do CLI; o Historico abre o historico', { options: { grill_canal: 'tela' } }, async ($, on) => {
-    const { relogio, sessao, toasts } = mundo($, on)
+  test('o Grill na tela abre a pagina do grill: durante o grill, ao lado do Historico na aba Grill; com o Prompt, na barra de acao; fica depois do sim e do CLI, e o Historico abre o historico', { options: { grill_canal: 'tela' } }, async ($, on) => {
+    const { relogio, sessao, marco, toasts } = mundo($, on)
     const URL = 'http://127.0.0.1:47110/g/a/20261009-142524?t=abc123'
     const comandos: string[][] = []
     let consultas = 0
@@ -1365,32 +1442,40 @@ describe('painel da leva', () => {
 
     // sem grill, a aba Grill ja tem o Historico
     await ui.press({ key: 'aba:grill' })
-    expect(await quadro(ui)).toMatch(/^Nenhum grill neste workspace {2}\[ Histórico \]/m)
+    expect(await quadro(ui)).toMatch(/^nenhum grill neste workspace: o \/faz <pedido> abre um\n\[ Histórico \]/m)
     await ui.press({ key: 'grill:historico' })
     expect(comandos.at(-1)).toEqual(['historico'])
     expect(toasts.at(-1)).toBe('Histórico de grills: http://127.0.0.1:47110/?t=abc123')
 
     await $.skill.prompt({ skill: 'macrex-skills:faz', text: 'x' })
     await $.tool.call({ tool: 'Skill', skill: 'mattpocock-skills:grilling', args: 'cartao da tela' } as never)
-    await ui.press({ key: 'aba:painel' })
-    expect(await quadro(ui)).toMatch(new RegExp(`Grill na tela {2}\\[ Abrir \\]\\n${URL.replace(/[.?]/g, '\\$&')}\\n`))
+    // com o grill em curso, o Grill na tela fica no topo da aba Grill, ao lado do Historico, e abre a pagina
+    expect(await quadro(ui)).toMatch(/\ncartao da tela {2}\[ Histórico \] {2}\[ Grill na tela \]\n/)
     await ui.press({ key: 'tela:abrir' })
     expect(comandos.at(-1)).toEqual(['abrir', URL])
-    await ui.press({ key: 'aba:grill' })
-    expect(await quadro(ui)).toMatch(/Grill na tela {2}\[ Abrir \]/)
 
-    // o grill volta ao CLI pela pagina: o cartao fica, e a consulta da pagina para
+    // o grill volta ao CLI pela pagina: o botao fica, e a consulta da pagina para
     await $.tool.call({ tool: 'AskUserQuestion', questions: [{ header: 'Tema', question: 'Primeira?', multiSelect: false, options: [{ label: 'Sim', description: '' }, { label: 'Não', description: '' }] }] } as never)
     await relogio.advance(segundos(1))
-    expect(await quadro(ui)).toMatch(/Grill na tela {2}\[ Abrir \]/)
-    expect(await ui.find({ type: 'Code', text: URL })).toBeDefined()
+    expect(await quadro(ui)).toMatch(/\[ Histórico \] {2}\[ Grill na tela \]\n/)
     await relogio.advance(segundos(1))
     const feitas = consultas
     await relogio.advance(segundos(3))
     expect(consultas).toBe(feitas)
+
+    // com o Prompt do fim do grill, o Grill na tela passa a barra de acao: a key entra uma vez so na arvore
+    await marco({ marco: 'entendimento', documento: 'doc' })
+    await marco({ marco: 'linha', linha: '/faz leva doc' })
+    expect(await quadro(ui)).toMatch(/\nPrompt {2}\[ Clear \] {2}\[ Executar \] {2}\[ Grill na tela \]\n\/faz leva doc\ncartao da tela {2}\[ Histórico \]\n/)
+    expect((await ui.findAll({ type: 'Button' })).filter(b => b.key === 'tela:abrir')).toHaveLength(1)
+    await ui.press({ key: 'tela:abrir' })
+    expect(comandos.at(-1)).toEqual(['abrir', URL])
+    // e a barra o traz em qualquer aba
+    await ui.press({ key: 'aba:resumo' })
+    expect(await quadro(ui)).toMatch(/\[ Executar \] {2}\[ Grill na tela \]\n/)
   })
 
-  test('o cartao do grill na tela fica depois do sim, e a consulta da pagina para', async ($, on) => {
+  test('o Grill na tela fica depois do sim, e a consulta da pagina para', async ($, on) => {
     const { marco, relogio, sessao } = mundo($, on)
     const URL = 'http://127.0.0.1:47110/g/a/20261009-142524?t=abc123'
     let consultas = 0
@@ -1405,9 +1490,13 @@ describe('painel da leva', () => {
     const feitas = consultas
     await relogio.advance(segundos(3))
     expect(consultas).toBe(feitas)
+    // a pagina segue no grill depois de concluida: o Grill na tela fica na aba Grill e, com o Prompt, na barra
     const ui = await $.ui.mount(PANE)
-    expect(await quadro(ui)).toMatch(/Grill na tela {2}\[ Abrir \]/)
-    expect(await ui.find({ type: 'Code', text: URL })).toBeDefined()
+    await ui.press({ key: 'aba:grill' })
+    expect(await quadro(ui)).toMatch(/\ngrill do sim {2}\[ Histórico \] {2}\[ Grill na tela \]\n/)
+    await marco({ marco: 'entendimento', documento: 'doc' })
+    await marco({ marco: 'linha', linha: '/faz leva doc' })
+    expect(await quadro(ui)).toMatch(/\[ Executar \] {2}\[ Grill na tela \]\n\/faz leva doc\ngrill do sim {2}\[ Histórico \]\n/)
   })
 
   test('fora do canal tela, o grilling da /faz nao sobe a grill-tela', async ($, on) => {
@@ -1430,7 +1519,7 @@ describe('painel da leva', () => {
     let estado: Record<string, any> = { fase: 'inicio', historico: [] }
     on('http.fetch', () => ({ value: { status: 200, ok: true, headers: {}, text: JSON.stringify(estado) } }))
     on('process.run', ($, e) => {
-      // o git da base da aba Diff, no inicio da sessao, fica fora
+      // o git da base do diff da sessao, no inicio dela, fica fora
       if (e.argv[0] === 'git') return { value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
       const sub = e.argv[2]
       comandos.push(sub)
@@ -1486,7 +1575,7 @@ describe('painel da leva', () => {
     const { marco, sessao, clear, relogio } = mundo($, on)
     on('classic.SessionStart', () => ({}) as never)
     on('tool.call', { tool: 'AskUserQuestion' }, ($, e) => ({ result: { questions: e.questions, answers: { [e.questions[0].question]: 'Sim' } } }) as never)
-    const titulo = async () => { await ui.redraw(); return /\nGrill · ([^\n]+?) {2}\[ Limpar \]/.exec(await quadro(ui))?.[1] }
+    const titulo = async () => { await ui.redraw(); return /^Grill {2}[^\n]*\n([^\n]+?) {2}grill · /.exec(await quadro(ui))?.[1] }
     const ui = await $.ui.mount(PANE)
 
     await sessao()
@@ -1505,7 +1594,7 @@ describe('painel da leva', () => {
     await ui.press({ key: 'aba:grill' })
     await ui.redraw()
     expect(await quadro(ui)).toMatch(/Da A\?\n✓ Sim/)
-    await ui.press({ key: 'aba:painel' })
+    await ui.press({ key: 'aba:resumo' })
     // o /clear na A traz o grill dela, nao o mais recente (o da B)
     await clear()
     janela = 'A2'
@@ -1523,7 +1612,7 @@ describe('painel da leva', () => {
     const { sessao } = mundo($, on, { 'grill:D:/ws/a': { pedido: 'grill antigo', inicio: 0, perguntas: [] } })
     await sessao()
     const ui = await $.ui.mount(PANE)
-    expect(await quadro(ui)).toMatch(/\nGrill · grill antigo {2}\[ Limpar \]/)
+    expect(await quadro(ui)).toMatch(/^Grill {2}[^\n]*\ngrill antigo {2}grill · em curso\n/)
     // o Limpar o apaga de vez: a chave antiga nao o traz de volta
     await ui.press({ key: 'painel:limpar' })
     await sessao()
@@ -1538,7 +1627,7 @@ describe('painel da leva', () => {
     const { marco, sessao, clear, relogio } = mundo($, on, outros)
     on('classic.SessionStart', () => ({}) as never)
     const ui = await $.ui.mount(PANE)
-    const titulo = async () => { await ui.redraw(); return /\nGrill · ([^\n]+?) {2}\[ Limpar \]/.exec(await quadro(ui))?.[1] }
+    const titulo = async () => { await ui.redraw(); return /^Grill {2}[^\n]*\n([^\n]+?) {2}grill · /.exec(await quadro(ui))?.[1] }
     await sessao()
     await marco({ marco: 'grill', pedido: 'grill da A' })
     janela = 'B'
@@ -1588,13 +1677,13 @@ describe('painel da leva', () => {
 
     // a sessao nova abre na mesma aba, com os tokens, a leva e o grill de antes (o estado simulado
     // nao avisa quem le, entao o teste redesenha depois de cada troca)
-    expect(await quadro(ui)).toMatch(/\nUso {2}tokens\ndoc {2}1,5k\n/)
-    await ui.press({ key: 'aba:painel' })
+    expect(await quadro(ui)).toMatch(/\n━━━\nTokens desde o início da leva +1,5k\n/)
+    await ui.press({ key: 'aba:resumo' })
     await ui.redraw()
-    expect(await quadro(ui)).toMatch(/\nLeva · doc {2}\[ Limpar \] {2}0s\n[\s\S]*\[ grill \] {2}0s ✓/)
+    expect(await quadro(ui)).toMatch(/^Leva {2}0s\ndoc {2}spec · em curso\n[\s\S]*\n✓ grill 0s {2}◐ spec 0s/)
     await ui.press({ key: 'aba:grill' })
     await ui.redraw()
-    expect(await quadro(ui)).toMatch(/\nGrill {2}concluído\ngrill de antes {2}\[ Histórico \] {2}0s\n/)
+    expect(await quadro(ui)).toMatch(/\ngrill de antes {2}\[ Histórico \]\nconcluído · 0s · 0 de 0 respondidas\n/)
   })
 
   test('o /clear depois de um cd no shell traz o grill e a leva de volta, e o Limpar os apaga: o store e da raiz do projeto', async ($, on) => {
@@ -1613,13 +1702,13 @@ describe('painel da leva', () => {
     await marco({ marco: 'grill', pedido: 'grill com cd' })
     cd('D:/ws/a')
     await depoisDoClear()
-    expect(await quadro(ui)).toMatch(/Grill · grill com cd/)
+    expect(await quadro(ui)).toMatch(/\ngrill com cd {2}grill · em curso\n/)
 
     await marco({ marco: 'entendimento', documento: 'doc' })
     await marco({ marco: 'inicio', documento: 'doc' })
     cd('D:/ws/a/outra')
     await depoisDoClear()
-    expect(await quadro(ui)).toMatch(/Leva · doc/)
+    expect(await quadro(ui)).toMatch(/\ndoc {2}spec · em curso\n/)
 
     await ui.press({ key: 'painel:limpar' })
     cd('D:/ws/a')
@@ -1697,12 +1786,12 @@ describe('painel da leva', () => {
     expect(sugeridas).toEqual([grill.linha])
   })
 
-  test('o Limpar fica sempre ao lado do titulo e tira o grill e a leva, aberta ou fechada', async ($, on) => {
+  test('o Limpar painel fica sempre no Resumo e tira o grill e a leva, aberta ou fechada', async ($, on) => {
     const { marco, sessao } = mundo($, on)
     const ui = await $.ui.mount(PANE)
 
     await marco({ marco: 'grill', pedido: 'grill largado' })
-    expect(await quadro(ui)).toMatch(/\nGrill · grill largado {2}\[ Limpar \]/)
+    expect(await quadro(ui)).toMatch(/\ngrill largado {2}grill · em curso\n[\s\S]*\n\[ Limpar painel \]$/)
     await ui.press({ key: 'painel:limpar' })
     expect(await ui.find({ text: /grill largado/ })).toBeUndefined()
     expect(await ui.find({ text: /▐▛███▜▌/ })).toBeDefined()
@@ -1710,7 +1799,7 @@ describe('painel da leva', () => {
     // a aberta tambem sai, do store inclusive: a sessao nova nao a traz e o inicio nao a retoma
     await marco({ marco: 'inicio', documento: 'aberta' })
     await marco({ marco: 'fase', fase: 'spec' })
-    expect(await quadro(ui)).toMatch(/\nLeva · aberta {2}\[ Limpar \]/)
+    expect(await quadro(ui)).toMatch(/\naberta {2}spec · em curso\n[\s\S]*\n\[ Limpar painel \]$/)
     await ui.press({ key: 'painel:limpar' })
     expect(await ui.find({ text: /aberta/ })).toBeUndefined()
     await sessao()
@@ -1718,7 +1807,7 @@ describe('painel da leva', () => {
     expect((await marco({ marco: 'inicio', documento: 'aberta' })).result).not.toMatch(/retomada/)
 
     await marco({ marco: 'fechamento' })
-    expect(await quadro(ui)).toMatch(/\nLeva · aberta {2}\[ Limpar \]/)
+    expect(await quadro(ui)).toMatch(/\naberta {2}leva fechada\n[\s\S]*\n\[ Limpar painel \]$/)
     await ui.press({ key: 'painel:limpar' })
     expect(await ui.find({ text: /aberta/ })).toBeUndefined()
     expect(await ui.find({ text: /▐▛███▜▌/ })).toBeDefined()
@@ -1734,12 +1823,12 @@ describe('painel da leva', () => {
     } as never)
     const ui = await $.ui.mount(PANE)
     await ui.press({ key: 'aba:uso' })
-    expect(await ui.find({ type: 'Text', text: /^claude-opus-5-5 / })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^opus-5-5 / })).toBeDefined()
 
-    await ui.press({ key: 'aba:painel' })
+    await ui.press({ key: 'aba:resumo' })
     await ui.press({ key: 'painel:limpar' })
     await ui.press({ key: 'aba:uso' })
-    expect(await ui.find({ type: 'Text', text: /^claude-opus-5-5 / })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /^opus-5-5 / })).toBeUndefined()
   })
 
   test('o prompt que o localizador gera vai para a aba Grill mesmo sem o marco linha', async ($, on) => {
@@ -1759,22 +1848,23 @@ describe('painel da leva', () => {
     expect((await ui.find({ type: 'Code' }))?.props.source).toBe(PROMPT)
   })
 
-  // ponytail: o kit nao implementa o ui.scroll (a chamada rejeita "no implementation", e um
-  // on('ui.scroll') do teste nao a atende); o teste cobre a troca de aba, a key do alvo e o hook que
-  // segue de pe com o scroll recusado, nao a rolagem nem a nova tentativa
-  test('o prompt que chega no fim do grill leva o painel a aba Grill, ao cartao Prompt com a key do scroll; outro comando nao', async ($, on) => {
+  // o kit nao implementa o ui.scroll (a chamada rejeita "no implementation", e um on('ui.scroll') do
+  // teste nao a atende): o teste cobre a aba que nao muda e a barra, nao a rolagem que deixou de ser pedida
+  test('o prompt que chega no fim do grill nao troca de aba: a barra de acao o mostra na aba aberta, com o Clear e o Executar; outro comando nao', async ($, on) => {
     const { marco } = mundo($, on)
     const PROMPT = 'rode /macrex-skills:faz leva doc até o fim.\n/mattpocock-skills:to-spec expandiu esse documento in-place;'
     on('tool.call', { tool: 'Bash' }, ($, e) => ({ result: { stdout: /--linha/.test(e.command) ? `${PROMPT}\n` : 'outro\n', stderr: '' } }) as never)
     const ui = await $.ui.mount(PANE)
     await marco({ marco: 'grill', pedido: 'csv' })
+    await ui.press({ key: 'aba:uso' })
     await $.tool.call({ tool: 'Bash', command: 'git status' } as never)
-    expect(await ui.find({ type: 'Text', text: /^Grill · csv$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Code' })).toBeUndefined()
 
     const r = await $.tool.call({ tool: 'Bash', command: 'node "D:/ws/skills/faz/scripts/skills-do-matt.js" --linha "doc" "da sessão" "da sessão"' } as never)
     expect((r as any).result?.stdout).toBe(`${PROMPT}\n`)
-    expect(await ui.find({ type: 'Text', text: /^Grill$/ })).toBeDefined()
-    expect(await ui.find({ type: 'Box', key: 'grill:prompt' })).toBeDefined()
+    // a aba segue a Uso (o sublinhado da largura do nome dela), e a barra vem logo abaixo das abas
+    expect(await quadro(ui)).toMatch(/\[ Uso \]\n━━━\nPrompt {2}\[ Clear \] {2}\[ Executar \]\nrode \/macrex-skills:faz leva doc até o fim\.\n/)
+    expect(await ui.find({ type: 'Box', key: 'grill:prompt' })).toBeUndefined()
     expect((await ui.find({ type: 'Code' }))?.props.source).toBe(PROMPT)
   })
 
@@ -1798,7 +1888,7 @@ describe('painel da leva', () => {
     await $.tool.call({ tool: 'Bash', command: localizador } as never)
     expect((await ui.find({ type: 'Code' }))?.props.source).toBe(PROMPT)
 
-    // a leva comecou: o grill saiu da aba Geral, e o localizador rodado de novo nao mexe nele
+    // a leva comecou: o grill saiu do Resumo, e o localizador rodado de novo nao mexe nele
     await marco({ marco: 'inicio', documento: 'doc' })
     stdout = 'rode /macrex-skills:faz leva outro doc até o fim.'
     await $.tool.call({ tool: 'Bash', command: localizador } as never)
@@ -1821,11 +1911,10 @@ describe('painel da leva', () => {
     await relogio.advance(segundos(80))
     await localizador('"doc do comando"')
     await relogio.advance(segundos(30))
-    // o prompt leva o painel a aba Grill; na Geral, o grill fica com ✓
-    await ui.press({ key: 'aba:painel' })
-    expect(await quadro(ui)).toMatch(/\[ grill \] {2}1m20s ✓/)
+    // o painel fica no Resumo, onde o grill ganha o ✓
+    expect(await quadro(ui)).toMatch(/\n✓ grill 1m20s {2}· spec /)
     await ui.press({ key: 'aba:grill' })
-    expect(await quadro(ui)).toMatch(/concluído\ngrill sem entendimento {2}\[ Histórico \] {2}1m20s\n/)
+    expect(await quadro(ui)).toMatch(/\ngrill sem entendimento {2}\[ Histórico \]\nconcluído · 1m20s · 0 de 0 respondidas\n/)
     expect(await ui.find({ type: 'Text', text: /^doc do comando$/ })).toBeDefined()
 
     // o documento entre aspas simples (PowerShell), sem aspas ou numa variavel do shell fecha igual
@@ -1838,10 +1927,10 @@ describe('painel da leva', () => {
     // o documento em branco nao fecha o grill, e o prompt entra mesmo assim
     await marco({ marco: 'grill', pedido: 'grill em branco' })
     await localizador('" "')
-    expect(await quadro(ui)).not.toMatch(/concluído\ngrill em branco/)
+    expect(await quadro(ui)).toMatch(/\ngrill em branco {2}\[ Histórico \]\nem curso · /)
     expect((await ui.find({ type: 'Code' }))?.props.source).toBe('rode /macrex-skills:faz leva   até o fim.\nO documento é o entendimento')
 
-    // o grill que a leva ja tirou da aba Geral nao e fechado pelo comando
+    // o grill que a leva ja tirou do Resumo nao e fechado pelo comando
     await marco({ marco: 'grill', pedido: 'grill fora' })
     await marco({ marco: 'inicio', documento: 'leva sem entendimento' })
     await localizador('"doc fora"')
@@ -1853,7 +1942,7 @@ describe('painel da leva', () => {
     await marco({ marco: 'entendimento', documento: 'doc do marco' })
     await relogio.advance(segundos(5))
     await localizador('"doc do comando"')
-    expect(await quadro(ui)).toMatch(/concluído\ngrill com entendimento {2}\[ Histórico \] {2}10s\n/)
+    expect(await quadro(ui)).toMatch(/\ngrill com entendimento {2}\[ Histórico \]\nconcluído · 10s · /)
     expect(await ui.find({ type: 'Text', text: /^doc do marco$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^doc do comando$/ })).toBeUndefined()
   })
@@ -1863,6 +1952,7 @@ describe('painel da leva', () => {
     let stdout = ''
     on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout, stderr: '' } }) as never)
     const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:grill' })
     for (const [fim, doc] of [['\n', 'doc lf'], ['\r\n', 'doc crlf']]) {
       await marco({ marco: 'grill', pedido: `grill ${doc}` })
       const prompt = [`rode /macrex-skills:faz leva ${doc}`, '/mattpocock-skills:to-spec', '/mattpocock-skills:to-tickets', '/mattpocock-skills:implement-spec']
@@ -1892,7 +1982,7 @@ describe('painel da leva', () => {
 
     // um inicio novo volta a registrar
     expect((await marco({ marco: 'inicio', documento: 'nova' })).result).toMatch(/^marco registrado/)
-    expect(await ui.find({ text: /Leva · nova/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^nova$/ })).toBeDefined()
   })
 
   test('a consulta da grill-tela nao desfaz o entendimento que chega enquanto ela espera a pagina', async ($, on) => {
@@ -1916,14 +2006,14 @@ describe('painel da leva', () => {
     expect(await ui.find({ type: 'Text', text: /^doc da tela$/ })).toBeDefined()
   })
 
-  test('o grill que saiu da aba Geral, sem leva, volta a ela com o Limpar', async ($, on) => {
+  test('o grill que saiu do Resumo, sem leva, volta a ele, onde o Limpar painel o alcanca', async ($, on) => {
     const { sessao } = mundo($, on, { 'grill:D:/ws/a': { pedido: 'grill velho', inicio: 0, fim: 1000, documento: 'doc', perguntas: [], fora: true } })
     await sessao()
     const ui = await $.ui.mount(PANE)
-    expect(await quadro(ui)).toMatch(/\nGrill · grill velho {2}\[ Limpar \]/)
+    expect(await quadro(ui)).toMatch(/\ngrill velho {2}grill · [^\n]*\n[\s\S]*\n\[ Limpar painel \]$/)
     await ui.press({ key: 'painel:limpar' })
     await ui.press({ key: 'aba:grill' })
-    expect(await ui.find({ type: 'Text', text: /^Nenhum grill neste workspace$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^nenhum grill neste workspace: / })).toBeDefined()
   })
 
   test('o /clear deixa a leva fechada na tela; o Limpar a tira e guarda o historico', async ($, on) => {
@@ -1934,7 +2024,7 @@ describe('painel da leva', () => {
       await marco({ marco: 'fechamento' })
       await clear()
       const ui = await $.ui.mount({ ...PANE, surface })
-      expect(await ui.find({ text: /Leva · velha/ })).toBeDefined()
+      expect(await ui.find({ type: 'Text', text: /^velha$/ })).toBeDefined()
       await ui.press({ key: 'painel:limpar' })
       expect(await ui.find({ text: /velha/ })).toBeUndefined()
       expect(await ui.find({ text: /▐▛███▜▌/ })).toBeDefined()
@@ -1965,16 +2055,18 @@ describe('painel da leva', () => {
     for (const surface of SURFACES) {
       const ui = await $.ui.mount({ ...PANE, surface })
       expect(await ui.find({ text: /2026-10-03 Painel da leva/ })).toBeDefined()
-      expect((await ui.find({ type: 'Text', text: /^implement\b/ }))?.props.bold).toBe(true)
-      expect((await ui.find({ type: 'Text', text: /^to-tickets\b/ }))?.props.color).toBe('#c0caf5')
-      expect((await ui.find({ type: 'Text', text: /^code-review\b/ }))?.props.color).toBe('#8b93b8')
-      expect((await ui.find({ type: 'Text', text: /^01 / }))?.text).toMatch(/portão 3\/4 ✓ · 1 reparo\s+\d/)
-      expect((await ui.find({ type: 'Text', text: /^02 / }))?.text).toMatch(/em curso ◐/)
+      expect((await ui.find({ type: 'Text', text: /^. implement\b/ }))?.props.bold).toBe(true)
+      expect((await ui.find({ type: 'Text', text: /^. tickets\b/ }))?.props.color).toBe('#9ece6a')
+      expect((await ui.find({ type: 'Text', text: /^. revisão/ }))?.props.color).toBe('#8b93b8')
+      await ui.press({ key: 'aba:execucao' })
+      expect((await ui.find({ type: 'Text', text: /^Mod do painel / }))?.text).toMatch(/1 reparo {2}3\/4 testes ✓$/)
+      expect((await ui.find({ type: 'Text', text: /^Ferramenta faz_marco / }))?.text).toMatch(/em curso ◐$/)
+      await ui.press({ key: 'aba:resumo' })
       await ui.unmount()
     }
   })
 
-  test('a grade das fases: as passadas com ✓ verde, a atual com ◐, as que faltam com —; o fechamento nao vira chip', async ($, on) => {
+  test('o trilho das fases: as cumpridas com ✓ verde, a em curso com ◐, as que faltam com ·; o fechamento nao entra', async ($, on) => {
     const { marco } = mundo($, on)
 
     await marco({ marco: 'inicio', documento: 'doc' })
@@ -1982,29 +2074,32 @@ describe('painel da leva', () => {
     await marco({ marco: 'fase', fase: 'implement' })
     const ui = await $.ui.mount(PANE)
     expect(await ui.find({ type: 'Text', text: /^Fases$/ })).toBeDefined()
-    expect((await ui.find({ type: 'Text', text: /^to-spec\b/ }))?.text).toMatch(/^to-spec( !)?\s+0s ✓$/)
-    expect((await ui.find({ type: 'Text', text: /^0s ✓$/ }))?.props.color).toBe('#9ece6a')
-    expect((await ui.find({ type: 'Text', text: /^implement\b/ }))?.text).toMatch(/^implement( !)?\s+0s ◐$/)
-    expect((await ui.find({ type: 'Text', text: /^code-review\b/ }))?.text).toMatch(/^code-review( !)?\s+—$/)
-    expect(await ui.find({ type: 'Text', text: /^fechamento\b/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /^fase 4 de 7 · implement há 0s$/ })).toBeDefined()
+    const spec = await ui.find({ type: 'Text', text: /^. spec\b/ })
+    expect(spec?.text).toMatch(/^✓ spec 0s( !)?$/)
+    expect(spec?.props.color).toBe('#9ece6a')
+    expect((await ui.find({ type: 'Text', text: /^. implement\b/ }))?.text).toMatch(/^◐ implement 0s( !)?$/)
+    expect((await ui.find({ type: 'Text', text: /^. revisão/ }))?.text).toBe('· revisão')
+    expect(await ui.find({ type: 'Text', text: /^. fechamento\b/ })).toBeUndefined()
 
     await marco({ marco: 'fechamento' })
-    expect((await ui.find({ type: 'Text', text: /^implement\b/ }))?.text).toMatch(/✓$/)
-    expect((await ui.find({ type: 'Text', text: /^code-review\b/ }))?.text).toMatch(/—$/)
-    expect(await ui.find({ type: 'Text', text: /^fechamento\b/ })).toBeUndefined()
+    expect((await ui.find({ type: 'Text', text: /^. implement\b/ }))?.text).toMatch(/^✓ implement 0s/)
+    expect((await ui.find({ type: 'Text', text: /^. revisão/ }))?.text).toBe('· revisão')
+    expect(await ui.find({ type: 'Text', text: /^. fechamento\b/ })).toBeUndefined()
   })
 
-  test('a largura do pane decide os chips por linha e encolhe o titulo que nao cabe', async ($, on) => {
+  test('a largura do pane encolhe o titulo do ticket que nao cabe', async ($, on) => {
     const { marco } = mundo($, on)
     await marco({ marco: 'inicio', documento: 'doc' })
     await marco({ marco: 'tickets', tickets: [{ id: 'T1', titulo: 'um titulo comprido demais para caber na linha do ticket' }] })
-    // 80 colunas: 72 por dentro do cartao, tres chips de 23 (21 de texto); 50: dois de 20 (18)
+    // 80 colunas: 72 por dentro do cartao, e 66 ao lado do botao do ticket (▸ T1); 50: 42, e 36
     const ui = await $.ui.mount({ ...PANE, viewport: { columns: 200, rows: 60 }, props: { bodyColumns: 80, scroll: { bodyRows: 40 } } } as never)
-    expect((await ui.find({ type: 'Text', text: /^to-spec\b/ }))?.text.length).toBe(21)
-    expect((await ui.find({ type: 'Text', text: /^T1 / }))?.text.length).toBe(72)
+    await ui.press({ key: 'aba:execucao' })
+    expect((await ui.find({ type: 'Text', text: /^um titulo/ }))?.text).toMatch(/^um titulo comprido demais para caber na linha do ticket {3}pendente$/)
     await ui.redraw({ bodyColumns: 50, scroll: { bodyRows: 40 } } as never)
-    expect((await ui.find({ type: 'Text', text: /^to-spec\b/ }))?.text.length).toBe(18)
-    expect((await ui.find({ type: 'Text', text: /^T1 / }))?.text).toMatch(/^T1 {2}um titulo.*… pendente {8}$/)
+    const estreito = (await ui.find({ type: 'Text', text: /^um titulo/ }))?.text
+    expect(estreito).toMatch(/^um titulo.*… pendente$/)
+    expect(estreito?.length).toBe(36)
   })
 
   test('os itens da revisao, das correcoes e da qualidade aparecem num cartao por fase', async ($, on) => {
@@ -2022,6 +2117,7 @@ describe('painel da leva', () => {
     await marco({ marco: 'item', item: 'claude plugin test .', portao: 'vermelho', detalhe: '15/16' })
 
     const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
     expect((await ui.find({ type: 'Text', text: /^claude plugin test \./ }))?.text).toMatch(/15\/16 ✗\s+30s$/)
     expect(await ui.find({ type: 'Text', text: /^Revisão$/ })).toBeDefined()
     const standards = await ui.find({ type: 'Text', text: /Standards/ })
@@ -2040,7 +2136,7 @@ describe('painel da leva', () => {
     expect((await marco({ marco: 'item', item: 'Qualidade', portao: 'verde' })).deny).toMatch(/titulo do cartao/)
   })
 
-  test('o item Conciliacao da fase implement aparece no cartao Implementacao da aba Geral e embaixo dos tickets na aba Tickets', async ($, on) => {
+  test('o item Conciliacao da fase implement aparece embaixo dos tickets na aba Execucao, sem cartao proprio', async ($, on) => {
     const { marco } = mundo($, on)
     await marco({ marco: 'inicio', documento: 'doc' })
     await marco({ marco: 'tickets', tickets: TICKETS })
@@ -2050,15 +2146,15 @@ describe('painel da leva', () => {
     expect((await marco({ marco: 'item', item: 'Implementação' })).deny).toMatch(/titulo do cartao/)
 
     const ui = await $.ui.mount(PANE)
-    expect(await ui.find({ type: 'Text', text: /^Implementação$/ })).toBeDefined()
-    expect((await ui.find({ type: 'Text', text: /^Conciliação 1\b/ }))?.text).toMatch(/2\/2 ✓/)
-    await ui.press({ key: 'aba:tickets' })
+    await ui.press({ key: 'aba:execucao' })
+    expect(await ui.find({ type: 'Text', text: /^Implementação$/ })).toBeUndefined()
     expect(await quadro(ui)).toMatch(/Ferramenta faz_marco[\s\S]*\nConciliação 1\s+2\/2 ✓/)
   })
 
   test('o item em espera para o proprio relogio ate o marco seguinte, e o tempo dele e so o trabalhado', async ($, on) => {
     const { relogio, marco } = mundo($, on)
     await marco({ marco: 'inicio', documento: 'doc' })
+    await marco({ marco: 'tickets', tickets: TICKETS })
     await marco({ marco: 'fase', fase: 'implement' })
     await marco({ marco: 'item', item: 'Conciliação 1' })
     await relogio.advance(segundos(60))
@@ -2066,6 +2162,7 @@ describe('painel da leva', () => {
     await relogio.advance(segundos(600))
 
     const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
     expect((await ui.find({ type: 'Text', text: /^Conciliação 1\b/ }))?.text).toMatch(/esperando 02 aguardando ◌\s+1m00s$/)
     expect((await ui.find({ type: 'Text', text: /^esperando 02 aguardando ◌$/ }))?.props.color).toBe('#e0af68')
 
@@ -2081,11 +2178,11 @@ describe('painel da leva', () => {
     await sessao()
     await marco({ marco: 'inicio', documento: 'doc' })
     const ui = await $.ui.mount(PANE)
-    expect((await ui.find({ type: 'Text', text: /^to-spec\b/ }))?.text).toMatch(/^to-spec( !)?\s+0s ◐$/)
+    expect((await ui.find({ type: 'Text', text: /^. spec\b/ }))?.text).toMatch(/^◐ spec 0s( !)?$/)
     await relogio.advance(segundos(1))
-    expect((await ui.find({ type: 'Text', text: /^to-spec\b/ }))?.text).toMatch(/^to-spec( !)?\s+1s ◐$/)
+    expect((await ui.find({ type: 'Text', text: /^. spec\b/ }))?.text).toMatch(/^◐ spec 1s( !)?$/)
     await relogio.advance(segundos(29))
-    expect((await ui.find({ type: 'Text', text: /^to-spec\b/ }))?.text).toMatch(/^to-spec( !)?\s+30s ◐$/)
+    expect((await ui.find({ type: 'Text', text: /^. spec\b/ }))?.text).toMatch(/^◐ spec 30s( !)?$/)
   })
 
   test('marco invalido volta como erro com o motivo e nao mexe no estado', async ($, on) => {
@@ -2108,8 +2205,9 @@ describe('painel da leva', () => {
     expect((await marco({ marco: 'portao', ticket: '01', portao: 'verde', notas: 'x'.repeat(501) })).deny).toMatch(/notas/)
 
     const ui = await $.ui.mount(PANE)
-    expect((await ui.find({ type: 'Text', text: /^to-spec\b/ }))?.props.bold).toBe(true)
-    expect((await ui.find({ type: 'Text', text: /^01 / }))?.text).toMatch(/pendente/)
+    expect((await ui.find({ type: 'Text', text: /^. spec\b/ }))?.props.bold).toBe(true)
+    await ui.press({ key: 'aba:execucao' })
+    expect((await ui.find({ type: 'Text', text: /^Mod do painel / }))?.text).toMatch(/pendente$/)
 
     // no limite, aceita: notas de 500 caracteres e o modo na fase implement
     expect((await marco({ marco: 'portao', ticket: '01', portao: 'verde', notas: 'x'.repeat(500) })).deny).toBeUndefined()
@@ -2128,16 +2226,19 @@ describe('painel da leva', () => {
     await marco({ marco: 'tickets', tickets: TICKETS })
     await marco({ marco: 'fechamento' })
     const ui = await $.ui.mount(PANE)
+    // o aviso fica na barra de acao, em qualquer aba; os tickets, na Execucao
+    await ui.press({ key: 'aba:execucao' })
+    expect(await ui.find({ key: 'ticket:01' })).toBeDefined()
     expect(await ui.find({ text: /leva fechada, falta o \/cpv/ })).toBeDefined()
 
     // fechada, nem o mesmo documento retoma: comeca do zero
     expect((await marco({ marco: 'inicio', documento: 'velha' })).result).toMatch(/^marco registrado; fase spec\b/)
-    expect(await ui.find({ type: 'Text', text: /^01 / })).toBeUndefined()
+    expect(await ui.find({ key: 'ticket:01' })).toBeUndefined()
 
     await marco({ marco: 'tickets', tickets: TICKETS })
     await marco({ marco: 'inicio', documento: 'nova' })
     expect(await ui.find({ text: /velha/ })).toBeUndefined()
-    expect(await ui.find({ type: 'Text', text: /^01 / })).toBeUndefined()
+    expect(await ui.find({ key: 'ticket:01' })).toBeUndefined()
     expect(await ui.find({ text: /nova/ })).toBeDefined()
   })
 
@@ -2151,14 +2252,17 @@ describe('painel da leva', () => {
     await marco({ marco: 'fechamento' })
     const ui = await $.ui.mount(PANE)
     expect(await ui.find({ text: /falta o \/cpv/ })).toBeDefined()
+    expect(await quadro(ui)).toMatch(/\ndoc {2}leva fechada\n/)
 
     await $.skill.prompt({ skill: 'macrex-skills:cpv', text: 'x' })
+    // a barra some, e o cabecalho passa a dizer que o /cpv rodou
     expect(await ui.find({ text: /falta o \/cpv/ })).toBeUndefined()
-    expect(await ui.find({ text: /\/cpv rodou/ })).toBeDefined()
+    expect(await quadro(ui)).toMatch(/\ndoc {2}leva fechada · \/cpv rodou\n/)
 
     // uma sessao nova le a leva do store: o /cpv tem de estar gravado la
     await sessao()
-    expect(await ui.find({ text: /\/cpv rodou/ })).toBeDefined()
+    expect(await ui.find({ text: /falta o \/cpv/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /^leva fechada · \/cpv rodou$/ })).toBeDefined()
   })
 
   test('o inicio com o "até o fim" da linha colado no documento guarda o tempo do grill e retoma a mesma leva', async ($, on) => {
@@ -2169,8 +2273,8 @@ describe('painel da leva', () => {
 
     await marco({ marco: 'inicio', documento: 'doc do grill até o fim.' })
     const ui = await $.ui.mount(PANE)
-    expect(await ui.find({ text: /^Leva · doc do grill$/ })).toBeDefined()
-    expect(await quadro(ui)).toMatch(/\[ grill \] {2}1m20s ✓/)
+    expect(await ui.find({ type: 'Text', text: /^doc do grill$/ })).toBeDefined()
+    expect(await quadro(ui)).toMatch(/\n✓ grill 1m20s {2}/)
     // com ou sem o ponto, e sem o trecho, e a mesma leva
     await marco({ marco: 'fase', fase: 'tickets' })
     expect(String((await marco({ marco: 'inicio', documento: 'doc do grill até o fim' })).result)).toMatch(/^marco registrado; retomada na fase tickets/)
@@ -2202,10 +2306,11 @@ describe('painel da leva', () => {
     })
 
     const ui = await $.ui.mount(PANE)
-    expect((await ui.find({ type: 'Text', text: /^implement\b/ }))?.props.bold).toBe(true)
-    expect(await ui.find({ type: 'Text', text: /^to-spec( !)?\s+1m00s ✓/ })).toBeDefined()
-    expect((await ui.find({ type: 'Text', text: /^01 / }))?.text).toMatch(/portão ✓/)
+    expect((await ui.find({ type: 'Text', text: /^. implement\b/ }))?.props.bold).toBe(true)
+    expect(await ui.find({ type: 'Text', text: /^✓ spec 1m00s/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^1m30s$/ })).toBeDefined()
+    await ui.press({ key: 'aba:execucao' })
+    expect((await ui.find({ type: 'Text', text: /^Mod do painel / }))?.text).toMatch(/✓$/)
   })
 
   test('o marco fase implement guarda o branch da leva e a retomada o devolve; o branch fora do implement e recusado', async ($, on) => {
@@ -2286,27 +2391,27 @@ describe('painel da leva', () => {
     expect((await marco({ marco: 'fase', fase: 'correcoes' })).result).toBe('marco registrado; fase correcoes')
 
     const ui = await $.ui.mount(PANE)
-    expect((await ui.find({ type: 'Text', text: /^to-spec\b/ }))?.text).not.toMatch(/!/)
-    expect((await ui.find({ type: 'Text', text: /^to-tickets\b/ }))?.text).not.toMatch(/!/)
-    expect((await ui.find({ type: 'Text', text: /^implement\b/ }))?.text).toMatch(/!/)
-    expect((await ui.find({ type: 'Text', text: /^code-review\b/ }))?.text).toMatch(/!/)
-    expect((await ui.find({ type: 'Text', text: /^correções\b/ }))?.text).not.toMatch(/!/)
-    expect((await ui.find({ type: 'Text', text: /^qualidade\b/ }))?.text).not.toMatch(/!/)
+    expect((await ui.find({ type: 'Text', text: /^. spec\b/ }))?.text).not.toMatch(/!/)
+    expect((await ui.find({ type: 'Text', text: /^. tickets\b/ }))?.text).not.toMatch(/!/)
+    expect((await ui.find({ type: 'Text', text: /^. implement\b/ }))?.text).toMatch(/!/)
+    expect((await ui.find({ type: 'Text', text: /^. revisão/ }))?.text).toMatch(/!/)
+    expect((await ui.find({ type: 'Text', text: /^. correções/ }))?.text).not.toMatch(/!/)
+    expect((await ui.find({ type: 'Text', text: /^. qualidade\b/ }))?.text).not.toMatch(/!/)
 
     // skill fora das quatro nao conta: a fase implement segue sem a sua
     await skill('implementar')
     expect((await marco({ marco: 'fase', fase: 'implement' })).result).toBe('marco registrado; fase implement sem /implement-spec invocada')
 
     await skill('mattpocock-skills:code-review')
-    expect((await ui.find({ type: 'Text', text: /^code-review\b/ }))?.text).not.toMatch(/!/)
+    expect((await ui.find({ type: 'Text', text: /^. revisão/ }))?.text).not.toMatch(/!/)
 
     // o fechamento nunca tem !, e zera as skills: a leva seguinte confere do zero
     expect((await marco({ marco: 'fechamento' })).result).toMatch(/^marco registrado; fase fechamento\n/)
-    expect(await ui.find({ type: 'Text', text: /^fechamento\b/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /^. fechamento\b/ })).toBeUndefined()
     expect((await marco({ marco: 'inicio', documento: 'seguinte' })).result).toBe('marco registrado; fase spec sem /to-spec invocada')
     expect((await marco({ marco: 'fase', fase: 'revisao' })).result).toBe('marco registrado; fase revisao sem /code-review invocada')
-    expect((await ui.find({ type: 'Text', text: /^to-spec\b/ }))?.text).toMatch(/!/)
-    expect((await ui.find({ type: 'Text', text: /^code-review\b/ }))?.text).toMatch(/!/)
+    expect((await ui.find({ type: 'Text', text: /^. spec\b/ }))?.text).toMatch(/!/)
+    expect((await ui.find({ type: 'Text', text: /^. revisão/ }))?.text).toMatch(/!/)
   })
 
   test('na retomada numa sessao nova as skills invocadas recomecam vazias', async ($, on) => {
@@ -2316,8 +2421,8 @@ describe('painel da leva', () => {
     await sessao()
     await marco({ marco: 'inicio', documento: 'doc' })
     const ui = await $.ui.mount(PANE)
-    expect((await ui.find({ type: 'Text', text: /^to-spec\b/ }))?.text).toMatch(/!/)
-    expect((await ui.find({ type: 'Text', text: /^to-tickets\b/ }))?.text).toMatch(/!/)
+    expect((await ui.find({ type: 'Text', text: /^. spec\b/ }))?.text).toMatch(/!/)
+    expect((await ui.find({ type: 'Text', text: /^. tickets\b/ }))?.text).toMatch(/!/)
   })
 
   test('o fechamento guarda a leva no historico, que fica com as 5 ultimas e aparece abaixo da fechada', async ($, on) => {
@@ -2367,7 +2472,7 @@ describe('painel da leva', () => {
     const ui = await $.ui.mount(PANE)
     expect(await ui.find({ text: /gravada antes/ })).toBeDefined()
     expect(await ui.find({ text: /de outro workspace/ })).toBeUndefined()
-    expect((await ui.find({ type: 'Text', text: /^code-review\b/ }))?.props.bold).toBe(true)
+    expect((await ui.find({ type: 'Text', text: /^. revisão/ }))?.props.bold).toBe(true)
   })
 
   test('o pane mostra o tempo de cada fase, de cada ticket e o total', async ($, on) => {
@@ -2386,12 +2491,13 @@ describe('painel da leva', () => {
     await relogio.advance(segundos(10))
 
     const ui = await $.ui.mount(PANE)
-    expect(await ui.find({ type: 'Text', text: /^to-spec( !)?\s+1m30s ✓/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /^to-tickets( !)?\s+30s ✓/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /^implement( !)?\s+1m15s ◐/ })).toBeDefined()
-    expect((await ui.find({ type: 'Text', text: /^01 / }))?.text).toMatch(/1m05s$/)
-    expect((await ui.find({ type: 'Text', text: /^02 / }))?.text).toMatch(/10s$/)
+    expect(await ui.find({ type: 'Text', text: /^✓ spec 1m30s/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^✓ tickets 30s/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^◐ implement 1m15s/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^3m15s$/ })).toBeDefined()
+    await ui.press({ key: 'aba:execucao' })
+    expect(await quadro(ui)).toMatch(/Mod do painel {2,}✓\n1m05s\n/)
+    expect(await quadro(ui)).toMatch(/Ferramenta faz_marco {2,}em curso ◐\n10s$/)
 
     // fechada, o total para no fim: desenhado de novo dez minutos depois, segue o mesmo
     await marco({ marco: 'fechamento' })
@@ -2420,8 +2526,10 @@ describe('painel da leva', () => {
     await relogio.advance(segundos(40))
 
     const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
     expect(await ui.find({ type: 'Text', text: /fora-da-leva/ })).toBeUndefined()
-    expect((await ui.find({ type: 'Text', text: /opus-sincrono/ }))?.text).toMatch(/claude-opus-5-5\s+concluído\s+2m05s$/)
+    // o modelo sem o prefixo claude-, como na aba Uso
+    expect((await ui.find({ type: 'Text', text: /opus-sincrono/ }))?.text).toMatch(/ {2}opus-5-5 {2}concluído\s+2m05s$/)
     expect((await ui.find({ type: 'Text', text: /sonnet-fundo/ }))?.text).toMatch(/sonnet\s+rodando\s+40s$/)
     expect((await ui.find({ type: 'Text', text: /workflow tickets/ }))?.text).toMatch(/rodando\s+40s$/)
 
@@ -2431,7 +2539,7 @@ describe('painel da leva', () => {
     } as never)
     // o fim do workflow chega pela notificacao da tarefa (session.append), que o kit nao deixa
     // um teste responder: esse caminho so se verifica numa sessao real
-    expect((await ui.find({ type: 'Text', text: /sonnet-fundo/ }))?.text).toMatch(/claude-sonnet-5-5\s+concluído\s+40s$/)
+    expect((await ui.find({ type: 'Text', text: /sonnet-fundo/ }))?.text).toMatch(/ {2}sonnet-5-5 {2}concluído\s+40s$/)
     expect(await ui.find({ type: 'Text', text: /Read|Bash/ })).toBeUndefined()
   })
 
@@ -2447,6 +2555,7 @@ describe('painel da leva', () => {
     await relogio.advance(segundos(60))
 
     const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
     expect((await ui.find({ type: 'Text', text: /haiku-conta-hooks/ }))?.text).toMatch(/concluído\s+25s$/)
   })
 
@@ -2469,7 +2578,9 @@ describe('painel da leva', () => {
     await relogio.advance(segundos(1))
 
     const ui = await $.ui.mount(PANE)
-    const linha = async (nome: string) => (await ui.find({ type: 'Text', text: new RegExp(nome) }))?.text
+    await ui.press({ key: 'aba:execucao' })
+    // a linha do agente no cartao, que fecha com o tempo; o alerta dele na barra de acao nao
+    const linha = async (nome: string) => (await ui.find({ type: 'Text', text: new RegExp(`${nome}.*\\ds$`) }))?.text
     expect(await linha('sonnet-espera')).toMatch(/aguardando\s+30s$/)
     expect(await linha('haiku-time')).toMatch(/aguardando\s+30s$/)
     expect(await linha('sonnet-feito')).toMatch(/concluído\s+30s$/)
@@ -2505,6 +2616,8 @@ describe('painel da leva', () => {
     await relogio.advance(segundos(1))
 
     const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
+    await ui.redraw()
     expect((await ui.find({ type: 'Text', text: /opus-herdado/ }))?.text).toMatch(/parado\s+10s$/)
     expect(await quadro(ui)).not.toMatch(/\[ Parar \]/)
   })
@@ -2523,6 +2636,7 @@ describe('painel da leva', () => {
     // o workflow nao ganha o aviso: as ferramentas dele trazem o agentId dos sub-agentes de dentro
     await $.tool.call({ tool: 'Workflow', script: 'x' } as never)
     const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
     await relogio.advance(segundos(100))
     // a ferramenta chamada dentro do sub-agente traz o agentId dele
     await $.tool.call({ tool: 'Read', file_path: 'a.md', agentId: 'a1' } as never)
@@ -2531,7 +2645,11 @@ describe('painel da leva', () => {
     expect(prompts).toEqual([])
     await relogio.advance(segundos(70))
     expect(await ui.find({ type: 'Text', text: /^sem saída há 11 min$/ })).toBeDefined()
-    expect((await quadro(ui)).match(/sem saída/g)).toHaveLength(1)
+    // o alerta vai tambem a barra de acao, com o Parar dele: a key entra uma vez so na arvore, e o
+    // cartao fica com o tempo sem saida, sem o botao
+    expect(await quadro(ui)).toMatch(/\nsonnet-lento sem saída há 11 min {2}\[ Parar \]\n/)
+    expect((await quadro(ui)).match(/sem saída/g)).toHaveLength(2)
+    expect((await ui.findAll({ type: 'Button' })).filter(b => b.key === 'agente:parar:a1')).toHaveLength(1)
     // a pergunta vai ao laco da leva uma vez por silencio, com o name para o SendMessage
     await relogio.advance(segundos(60))
     expect(prompts).toHaveLength(1)
@@ -2561,6 +2679,7 @@ describe('painel da leva', () => {
     await $.tool.call({ tool: 'Agent', name: 'sonnet-parar', description: 'd', prompt: 'p' } as never)
     await $.tool.call({ tool: 'Workflow', script: 'x' } as never)
     const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
     await relogio.advance(segundos(20))
 
     await ui.press({ key: 'agente:parar:a1' } as never)
@@ -2584,32 +2703,31 @@ describe('painel da leva', () => {
     expect(await quadro(ui)).not.toMatch(/\[ Parar \]/)
   })
 
-  test('toda aba abre com o cabecalho: o nome dela em laranja, sem marca e sem caixa alta, e o titulo embaixo, com e sem leva', async ($, on) => {
+  test('toda aba abre com o cabecalho, acima da barra de abas: a linha de cima em laranja e o titulo embaixo, o da sessao sem leva e o da leva com ela', async ($, on) => {
     const { marco } = mundo($, on)
     const ui = await $.ui.mount(PANE)
-    const conferir = async (semLeva: boolean) => {
-      // as abas saem dos botoes desenhados: a aba nova entra no teste sozinha
+    const conferir = async (sobre: string, titulo: string) => {
+      // as abas saem dos botoes desenhados
       const abas = (await ui.findAll({ type: 'Button' })).filter(b => String(b.key).startsWith('aba:'))
-      expect(abas.length).toBeGreaterThan(1)
+      expect(abas.map(b => b.key)).toEqual(['aba:resumo', 'aba:grill', 'aba:execucao', 'aba:codigo', 'aba:uso'])
       for (const aba of abas) {
         await ui.press({ key: String(aba.key) })
-        // a aba Geral sem leva nem grill e o repouso, o Claude dormindo, sem cabecalho de proposito
-        if (semLeva && aba.key === 'aba:painel') continue
-        const nome = String(aba.props.label).replace(/ \(\d+\)$/, '')
-        // a linha 1 e a das abas, a 2 o sublinhado da ativa; a 3 abre com o nome da aba, como no
-        // botao, a 4 com o titulo; a marca do repositorio fica so na pagina da grill-tela
-        expect(await quadro(ui)).toMatch(new RegExp(`^.*\\n━+\\n${nome}(  .*)?\\n\\S`))
+        // as linhas 1 e 2 sao as do cabecalho, a 3 a das abas e a 4 o sublinhado da ativa; a marca do
+        // repositorio fica so na pagina da grill-tela
+        expect(await quadro(ui)).toMatch(new RegExp(`^${sobre}(  .*)?\\n${titulo}(  .*)?\\n\\[ Resumo \\]  \\[ Grill \\].*\\n━+\\n`))
         expect(await quadro(ui)).not.toMatch(/❯▁/)
-        expect((await ui.find({ type: 'Text', text: new RegExp(`^${nome}$`) }))?.props.color).toBe('#d77757')
+        expect((await ui.find({ type: 'Text', text: new RegExp(`^${sobre}$`) }))?.props.color).toBe('#d77757')
       }
     }
-    await conferir(true)
+    // sem leva nem grill, o cabecalho e o da sessao, com o nome do projeto, tambem no repouso
+    await conferir('Sessão', 'a')
     await marco({ marco: 'inicio', documento: 'doc' })
-    await conferir(false)
+    await conferir('Leva', 'doc')
+    expect(await quadro(ui)).toMatch(/^Leva {2}0s\ndoc {2}spec · em curso\n/)
   })
 
-  test('a barra de abas: os nomes sem moldura e sem numero, as inativas apagadas e a ativa sublinhada em laranja, com o Diff (3)', async ($, on) => {
-    const { sessao } = mundo($, on)
+  test('a barra de abas: os nomes sem moldura e sem numero, as inativas apagadas e a ativa sublinhada em laranja, com os selos da Execucao e da Codigo', async ($, on) => {
+    const { sessao, marco } = mundo($, on)
     on('process.run', ($, e) => {
       const a = e.argv.join(' ')
       const stdout = /rev-parse --show-toplevel/.test(a) ? 'D:/ws/a\n'
@@ -2632,20 +2750,69 @@ describe('painel da leva', () => {
       expect(linhas[0].props.color).toBe('#d77757')
       expect(linhas[0].text.length).toBe(rotulo.length)
     }
-    await conferir('painel', 'Geral')
-    // a aba Diff aberta le o que a sessao mudou: a contagem vai no nome, sem parenteses
+    await conferir('resumo', 'Resumo')
+    // a aba Codigo aberta le o que a sessao mudou: a contagem vai ao lado do nome
     await ui.press({ key: 'aba:codigo' })
-    await conferir('codigo', 'Diff (3)')
-    expect(await quadro(ui)).toMatch(/^\[ Geral \] {2}\[ Diff \(3\) \]/)
+    await conferir('codigo', 'Código 3')
+    // os verdes de total da leva, ao lado da Execucao
+    await marco({ marco: 'inicio', documento: 'doc' })
+    await marco({ marco: 'tickets', tickets: TICKETS })
+    await marco({ marco: 'ticket', ticket: '01' })
+    await marco({ marco: 'portao', ticket: '01', portao: 'verde' })
+    expect(await quadro(ui)).toMatch(/\n\[ Resumo \] {2}\[ Grill \] {2}\[ Execução 1\/2 \] {2}\[ Código 3 \] {2}\[ Uso \]\n/)
     await ui.press({ key: 'aba:grill' })
     await conferir('grill', 'Grill')
   })
 
-  test('a aba Tickets mostra cada ticket com o portao, os testes, os reparos e as notas do que entregou', async ($, on) => {
+  test('a barra de acao fica logo abaixo das abas: o grill aguardando leva a aba Grill, o alerta conta os demais e, sem nada a pedir, ela nao ocupa linha', async ($, on) => {
+    const { marco, sessao } = mundo($, on, { 'grill:D:/ws/a:g1': { id: 'g1', pedido: 'grill parado', inicio: 0, perguntas: [{ id: 'q1', pergunta: 'Onde guardar o estado?', tema: 'Estado' }] } })
+    on('classic.PermissionRequest', () => ({}) as never)
+    await sessao()
+    const ui = await $.ui.mount(PANE)
+    // a linha logo abaixo do sublinhado da aba ativa
+    const abaixoDasAbas = async () => /\n━+\n([^\n]*)/.exec(await quadro(ui))?.[1]
+    // o grill com pergunta aguardando, fora da aba Grill: a barra diz o tema e leva a ela, onde nao aparece
+    expect(await abaixoDasAbas()).toBe('o grill aguarda a sua resposta · Estado  [ Abrir Grill ]')
+    await ui.press({ key: 'barra:grill' })
+    expect(await abaixoDasAbas()).toBe('grill parado  [ Histórico ]')
+    // a leva tira o grill da tela: sem nada a pedir, as abas dao direto no corpo
+    await marco({ marco: 'inicio', documento: 'doc' })
+    await ui.press({ key: 'aba:resumo' })
+    expect(await abaixoDasAbas()).toBe('Fases')
+    // o primeiro alerta, em vermelho, e quantos mais ha
+    await marco({ marco: 'tickets', tickets: TICKETS })
+    await marco({ marco: 'ticket', ticket: '01' })
+    await marco({ marco: 'portao', ticket: '01', portao: 'vermelho' })
+    await $.classic.PermissionRequest({ tool_name: 'Bash' } as never)
+    expect(await abaixoDasAbas()).toBe('ticket 01 com portão vermelho · mais 1')
+    expect((await ui.find({ type: 'Text', text: /^ticket 01 com portão vermelho/ }))?.props.color).toBe('#f7768e')
+  })
+
+  test('a aba que o estado guarda de antes das cinco (a tickets, a arquivos, a painel) cai na Resumo', async ($, on) => {
+    // o $.state com a aba que a sessao de antes da atualizacao deixou
+    let antiga = ''
+    const valores = new Map<string, { value: unknown; version: number }>()
+    on('state.get', ($, e) => ({ value: e.key === 'aba' ? { value: antiga, version: 1 } : (valores.get(e.key) ?? { value: undefined, version: 0 }) }) as never)
+    on('state.set', ($, e) => {
+      const version = (valores.get(e.key)?.version ?? 0) + 1
+      valores.set(e.key, { value: e.value, version })
+      return { value: { isSet: true, version } } as never
+    })
+    const { marco } = mundo($, on)
+    await marco({ marco: 'inicio', documento: 'doc' })
+    const ui = await $.ui.mount(PANE)
+    for (antiga of ['tickets', 'arquivos', 'painel']) {
+      await ui.redraw()
+      expect((await ui.findAll({ type: 'Button' })).filter(b => String(b.key).startsWith('aba:') && !b.props.dimColor).map(b => b.key)).toEqual(['aba:resumo'])
+      expect(await ui.find({ type: 'Text', text: /^Fases$/ })).toBeDefined()
+    }
+  })
+
+  test('a aba Execucao mostra cada ticket com o portao, os testes e os reparos; o ticket abre e fecha no clique e, aberto, mostra as notas do que entregou', async ($, on) => {
     const { relogio, marco } = mundo($, on)
     const ui = await $.ui.mount(PANE)
-    await ui.press({ key: 'aba:tickets' })
-    expect(await ui.find({ type: 'Text', text: /^Nenhuma leva neste workspace$/ })).toBeDefined()
+    await ui.press({ key: 'aba:execucao' })
+    expect(await ui.find({ type: 'Text', text: /^nenhuma leva neste workspace: os tickets aparecem quando o to-tickets publica$/ })).toBeDefined()
 
     await marco({ marco: 'inicio', documento: 'doc' })
     await marco({ marco: 'tickets', tickets: TICKETS })
@@ -2654,11 +2821,100 @@ describe('painel da leva', () => {
     await marco({ marco: 'portao', ticket: '01', portao: 'verde', reparos: 1, testes: '3/4', notas: 'Pane com abas; o Code desenha o diff.' })
     await marco({ marco: 'ticket', ticket: '02' })
 
-    expect(await ui.find({ type: 'Text', text: /^1\/2$/ })).toBeDefined()
-    expect((await ui.find({ type: 'Text', text: /^01 / }))?.text).toMatch(/^01 +Mod do painel\s+portão 3\/4 ✓ · 1 reparo\s+30s$/)
-    expect(await ui.find({ type: 'Text', text: /^Pane com abas; o Code desenha o diff\.$/ })).toBeDefined()
-    expect((await ui.find({ type: 'Text', text: /^02 / }))?.text).toMatch(/^02 +Ferramenta faz_marco\s+em curso ◐/)
+    expect(await ui.find({ type: 'Text', text: /^1 de 2 tickets verdes$/ })).toBeDefined()
+    // sem onda nos tickets, um grupo so
+    expect(await ui.find({ type: 'Text', text: /^Tickets$/ })).toBeDefined()
+    expect((await ui.find({ type: 'Text', text: /^Mod do painel / }))?.text).toMatch(/^Mod do painel {2,}1 reparo {2}3\/4 testes ✓$/)
+    expect((await ui.find({ type: 'Text', text: /^1 reparo$/ }))?.props.color).toBe('#e0af68')
+    expect((await ui.find({ type: 'Text', text: /^3\/4 testes ✓$/ }))?.props.color).toBe('#9ece6a')
+    expect((await ui.find({ type: 'Text', text: /^Ferramenta faz_marco / }))?.text).toMatch(/^Ferramenta faz_marco {2,}em curso ◐$/)
+    // fechado, o ticket nao mostra as notas: o botao dele, com a marca e o id, o abre e o fecha
+    expect((await ui.find({ key: 'ticket:01' }))?.props.label).toBe('▸ 01')
+    expect(await ui.find({ text: /Pane com abas/ })).toBeUndefined()
+    await ui.press({ key: 'ticket:01' })
+    expect((await ui.find({ key: 'ticket:01' }))?.props.label).toBe('▾ 01')
+    expect(await quadro(ui)).toMatch(/Mod do painel {2,}1 reparo {2}3\/4 testes ✓\n30s\nPane com abas; o Code desenha o diff\.\n/)
+    // dois abertos de uma vez, e o que ainda nao tem notas o diz
+    await ui.press({ key: 'ticket:02' })
     expect(await ui.find({ type: 'Text', text: /^sem notas ainda$/ })).toBeDefined()
+    await ui.press({ key: 'ticket:01' })
+    expect((await ui.find({ key: 'ticket:01' }))?.props.label).toBe('▸ 01')
+    expect(await ui.find({ text: /Pane com abas/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /^sem notas ainda$/ })).toBeDefined()
+  })
+
+  test('a aba Execucao junta os tickets por onda, cada um com o agente dele (o modelo e, vivo, o estado e o Parar), o tempo contra o previsto e o custo, e a conciliacao embaixo dos tickets da onda', async ($, on) => {
+    const { relogio, marco } = mundo($, on)
+    const ids: Record<string, string> = { 'sonnet-01': 'a1', 'sonnet-02': 'a2' }
+    on('tool.call', { tool: 'Agent' }, ($, e) => ({ result: { status: 'async_launched', agentId: ids[e.name] } }) as never)
+    on('turn.complete', () => ({ text: '' }))
+    const agente = (name: string) => $.tool.call({ tool: 'Agent', name, description: 'd', prompt: 'p', model: 'sonnet' } as never)
+    // o agente de cada ticket marca o proprio ticket, de dentro dele
+    const doAgente = (agentId: string, input: Record<string, unknown>) => $.tool.call({ tool: MARCO, agentId, ...input } as never)
+    await marco({ marco: 'inicio', documento: 'doc' })
+    await marco({ marco: 'tickets', modo: 'sub-agents', previsao: 30, tickets: [{ id: '01', titulo: 'Mod do painel', previsao: 2, perfil: 'unidade', onda: 1 }, { id: '02', titulo: 'Ferramenta faz_marco', previsao: 1, perfil: 'unidade', onda: 2 }] })
+    await marco({ marco: 'fase', fase: 'implement', modo: 'sub-agents' })
+    await agente('sonnet-01')
+    await doAgente('a1', { marco: 'ticket', ticket: '01' })
+    await relogio.advance(segundos(90))
+    await doAgente('a1', { marco: 'portao', ticket: '01', portao: 'verde', testes: '3/3' })
+    // Sonnet 5.5: 20k de saida a US$ 10, 0,5M lido a US$ 0,20 e 40k escritos no cache a 1,25 x US$ 2
+    await $.turn.complete({
+      answer: '', durationMs: 1, isAborted: false, turnId: 't', reason: 'answer', agentId: 'a1',
+      usage: { model: 'claude-sonnet-5-5', input_tokens: 0, output_tokens: 20_000, cache_read_input_tokens: 500_000, cache_creation_input_tokens: 40_000 },
+    } as never)
+    await marco({ marco: 'item', item: 'Conciliação 1' })
+    await relogio.advance(segundos(20))
+    await marco({ marco: 'item', item: 'Conciliação 1', portao: 'verde', detalhe: '1/1' })
+    await agente('sonnet-02')
+    await doAgente('a2', { marco: 'ticket', ticket: '02' })
+    await relogio.advance(segundos(90))
+
+    const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
+    const q = await quadro(ui)
+    // o topo: os verdes e a previsao da leva
+    expect(q).toMatch(/\n1 de 2 tickets verdes\n11% do previsto · 3m20s de ≈30m\n/)
+    // a onda 1: o ticket verde, com o modelo do agente que o fechou, o tempo contra o previsto e o custo; a conciliacao dela embaixo
+    expect(q).toMatch(/\nOnda 1\n\[ ▸ 01 \] {2}Mod do painel {2,}3\/3 testes ✓\nsonnet-5-5 {2}1m30s de ≈2m · 75% {2}US\$ 0,40\nConciliação 1 {2,}1\/1 ✓ {2,}20s\nOnda 2\n/)
+    // a onda 2: o ticket em curso, com o agente vivo dele: o estado, o tempo que ja passou do previsto, em amarelo, e o Parar
+    expect(q).toMatch(/\nOnda 2\n\[ ▸ 02 \] {2}Ferramenta faz_marco {2,}em curso ◐\nsonnet {2}rodando {2}1m30s de ≈1m · 150% {2}\[ Parar \]$/)
+    expect((await ui.find({ type: 'Text', text: /^1m30s de ≈1m · 150%$/ }))?.props.color).toBe('#e0af68')
+    expect((await ui.find({ type: 'Text', text: /^1m30s de ≈2m · 75%$/ }))?.props.color).toBe('#c0caf5')
+    expect((await ui.findAll({ type: 'Button' })).filter(b => b.key === 'agente:parar:a2')).toHaveLength(1)
+    // os agentes dos tickets nao se repetem fora deles
+    expect(await ui.find({ type: 'Text', text: /^Fora dos tickets$/ })).toBeUndefined()
+  })
+
+  test('os tickets abertos na aba Execucao atravessam o /clear e o /resume', async ($, on) => {
+    const novaSessao = estadoPorSessao(on)
+    const { marco, sessao, clear } = mundo($, on)
+    on('classic.SessionStart', () => ({}) as never)
+    await sessao()
+    await marco({ marco: 'inicio', documento: 'doc' })
+    await marco({ marco: 'tickets', tickets: TICKETS })
+    await marco({ marco: 'ticket', ticket: '01' })
+    await marco({ marco: 'portao', ticket: '01', portao: 'verde', notas: 'Pane com abas.' })
+    const ui = await $.ui.mount(PANE)
+    // o estado simulado nao avisa quem le: o teste redesenha depois de cada troca
+    await ui.press({ key: 'aba:execucao' })
+    await ui.redraw()
+    await ui.press({ key: 'ticket:01' })
+    await ui.redraw()
+    const antes = await quadro(ui)
+    expect(antes).toMatch(/\[ ▾ 01 \][\s\S]*\nPane com abas\.\n\[ ▸ 02 \]/)
+
+    await clear()
+    novaSessao()
+    await $.classic.SessionStart({ source: 'clear' } as never)
+    await ui.redraw()
+    expect(await quadro(ui)).toBe(antes)
+
+    await $.session.end({ reason: 'resume', sessionId: 's', resume: { id: 's' } } as never)
+    novaSessao()
+    await $.classic.SessionStart({ source: 'resume' } as never)
+    await ui.redraw()
+    expect(await quadro(ui)).toBe(antes)
   })
 
   test('a aba Uso soma os tokens de cada turno por modelo e por agente, desde o inicio da leva', async ($, on) => {
@@ -2685,10 +2941,10 @@ describe('painel da leva', () => {
     await ui.press({ key: 'aba:uso' })
     expect(await ui.find({ type: 'Text', text: /^doc$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^37,0k$/ })).toBeDefined()
-    expect((await ui.find({ type: 'Text', text: /^claude-opus-5-5 / }))?.text).toMatch(/^claude-opus-5-5\s+1,5k\s+500\s+31,5k$/)
-    expect((await ui.find({ type: 'Text', text: /^claude-sonnet-5-5 / }))?.text).toMatch(/^claude-sonnet-5-5\s+2,5k\s+1,0k\s+0$/)
-    expect((await ui.find({ type: 'Text', text: /^sessão principal/ }))?.text).toMatch(/claude-opus-5-5\s+33,5k$/)
-    expect((await ui.find({ type: 'Text', text: /^sonnet-review/ }))?.text).toMatch(/claude-sonnet-5-5\s+3,5k$/)
+    expect((await ui.find({ type: 'Text', text: /^opus-5-5 / }))?.text).toMatch(/^opus-5-5\s+91%\s+1,5k\s+500\s+31,5k$/)
+    expect((await ui.find({ type: 'Text', text: /^sonnet-5-5 / }))?.text).toMatch(/^sonnet-5-5\s+9%\s+2,5k\s+1,0k\s+0$/)
+    expect((await ui.find({ type: 'Text', text: /^sessão principal/ }))?.text).toMatch(/\sopus-5-5\s+33,5k$/)
+    expect((await ui.find({ type: 'Text', text: /^sonnet-review/ }))?.text).toMatch(/\ssonnet-5-5\s+3,5k$/)
   })
 
   test('a aba Uso mostra o custo medido da leva, a janela de 5 h e o contexto; o historico guarda o custo', async ($, on) => {
@@ -2703,18 +2959,18 @@ describe('painel da leva', () => {
     usar({ cost: { usd: 1.5 } })
     await marco({ marco: 'inicio', documento: 'doc' })
     await medir(2.75, [cincoHoras(62), { kind: 'seven_day', percentUsed: 10 }])
-    expect((await ui.find({ type: 'Text', text: /^custo da leva/ }))?.text).toMatch(/^custo da leva\s+US\$ 1,25$/)
-    expect(await ui.find({ type: 'Text', text: /^5h 62% · reseta em 1h40 · contexto 45%$/ })).toBeDefined()
+    expect((await ui.find({ type: 'Text', text: /^Custo da leva / }))?.text).toMatch(/^Custo da leva 0 modelos · 0 agentes\s+US\$ 1,25$/)
+    expect(await ui.find({ type: 'Text', text: /^Janela de 5 h 62% · reseta em 1h40 · Contexto 45%$/ })).toBeDefined()
 
     // chave de API: sem janela, so o contexto
     await medir(2.75, [], 50)
-    expect(await ui.find({ type: 'Text', text: /^contexto 50%$/ })).toBeDefined()
-    expect(await ui.find({ text: /5h/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /^Contexto 50%$/ })).toBeDefined()
+    expect(await ui.find({ text: /5 h/ })).toBeUndefined()
 
     // o fechamento le o custo de agora e a linha do historico o mostra
     usar({ cost: { usd: 3 } })
     await marco({ marco: 'fechamento' })
-    await ui.press({ key: 'aba:painel' })
+    await ui.press({ key: 'aba:resumo' })
     expect((await ui.find({ type: 'Text', text: /^doc · / }))?.text).toMatch(/ · US\$ 1,50 · /)
   })
 
@@ -2738,11 +2994,12 @@ describe('painel da leva', () => {
     await relogio.advance(segundos(30))
     await marco({ marco: 'portao', ticket: '02', portao: 'verde', reparos: 1 })
     const ui = await $.ui.mount(PANE)
-    expect(await quadro(ui)).toMatch(/01 {2}Mod do painel {2,}portão 4\/4 ✓ {2,}1m00s/)
-    expect(await quadro(ui)).toMatch(/02 {2}Ferramenta faz_marco {2,}portão ✓ · 1 reparo {2,}1m00s/)
+    await ui.press({ key: 'aba:execucao' })
+    expect(await quadro(ui)).toMatch(/01 \] {2}Mod do painel {2,}4\/4 testes ✓\n1m00s\n/)
+    expect(await quadro(ui)).toMatch(/02 \] {2}Ferramenta faz_marco {2,}1 reparo {2}✓\n1m00s$/)
   })
 
-  test('no inline, o ticket mostra antes do tempo o custo da sessao entre o marco ticket e o portao, nas abas Geral e Tickets; nos modos paralelos, nada', async ($, on) => {
+  test('no inline, o ticket mostra ao lado do tempo o custo da sessao entre o marco ticket e o portao; nos modos paralelos, nada', async ($, on) => {
     const { marco, usar, relogio } = mundo($, on)
     usar({ cost: { usd: 1 } })
     await marco({ marco: 'inicio', documento: 'doc' })
@@ -2760,10 +3017,9 @@ describe('painel da leva', () => {
     await marco({ marco: 'portao', ticket: '01', portao: 'verde', reparos: 1 })
     await marco({ marco: 'ticket', ticket: '02' })
     const ui = await $.ui.mount(PANE)
-    expect(await quadro(ui)).toMatch(/01 {2}Mod do painel {2,}portão ✓ · 1 reparo {2}US\$ 0,42 {2,}1m00s/)
-    expect(await quadro(ui)).toMatch(/02 {2}Ferramenta faz_marco {2,}em curso ◐ {2,}0s/)
-    await ui.press({ key: 'aba:tickets' })
-    expect(await quadro(ui)).toMatch(/01 {2}Mod do painel {2,}portão ✓ · 1 reparo {2}US\$ 0,42 {2,}1m00s/)
+    await ui.press({ key: 'aba:execucao' })
+    expect(await quadro(ui)).toMatch(/01 \] {2}Mod do painel {2,}1 reparo {2}✓\n1m00s {2}US\$ 0,42\n/)
+    expect(await quadro(ui)).toMatch(/02 \] {2}Ferramenta faz_marco {2,}em curso ◐\n0s$/)
 
     // nos modos paralelos os tickets correm juntos: nenhum custo
     await marco({ marco: 'inicio', documento: 'outra' })
@@ -2800,8 +3056,9 @@ describe('painel da leva', () => {
     await turno('claude-opus-5-5', 1_000_000, 0, 0, 0)
     await turno('modelo-sem-preco', 1_000_000, 0, 0, 0, 'a1')
     const ui = await $.ui.mount(PANE)
-    expect(await quadro(ui)).toMatch(/01 {2}Mod do painel {2,}portão ✓ {2}US\$ 0,80 {2,}1m00s/)
-    expect(await quadro(ui)).toMatch(/02 {2}Ferramenta faz_marco {2,}portão ✓ {2}US\$ 0,40 {2,}1m00s/)
+    await ui.press({ key: 'aba:execucao' })
+    expect(await quadro(ui)).toMatch(/01 \] {2}Mod do painel {2,}✓\n1m00s {2}US\$ 0,80\n/)
+    expect(await quadro(ui)).toMatch(/02 \] {2}Ferramenta faz_marco {2,}✓\n1m00s {2}US\$ 0,40$/)
   })
 
   test('o item da revisao, das correcoes e da qualidade que rodou sozinho mostra o custo antes do tempo, e o titulo do cartao o total da fase; os que se cruzam, so o total', async ($, on) => {
@@ -2834,6 +3091,7 @@ describe('painel da leva', () => {
     await marco({ marco: 'item', item: 'Build', portao: 'verde' })
 
     const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
     expect(await ui.find({ type: 'Text', text: /^Revisão · US\$ 0,80$/ })).toBeDefined()
     expect((await ui.find({ type: 'Text', text: /^Standards/ }))?.text).toMatch(/^Standards\s+6 achados ✓\s+1m00s$/)
     expect((await ui.find({ type: 'Text', text: /^Spec\b/ }))?.text).toMatch(/^Spec\s+2 achados ✓\s+1m00s$/)
@@ -2862,8 +3120,9 @@ describe('painel da leva', () => {
     usar({ cost: { usd: 0.05 } })
     await marco({ marco: 'portao', ticket: '01', portao: 'verde' })
     const ui = await $.ui.mount(PANE)
-    expect(await quadro(ui)).toMatch(/01 {2}Mod do painel {2,}portão ✓ {2,}\d+s/)
-    expect((await ui.find({ type: 'Text', text: /Mod do painel/ }))?.text).not.toMatch(/US\$/)
+    await ui.press({ key: 'aba:execucao' })
+    expect(await quadro(ui)).toMatch(/01 \] {2}Mod do painel {2,}✓\n\d+s\n/)
+    expect(await quadro(ui)).not.toMatch(/US\$/)
   })
 
   test('a retomada numa sessao nova leva o custo dos itens para a base nova: o fechado guarda o dele, o em curso nao sai negativo', async ($, on) => {
@@ -2888,6 +3147,7 @@ describe('painel da leva', () => {
     usar({ cost: { usd: 0.05 } })
     await marco({ marco: 'item', item: 'Spec', portao: 'verde' })
     const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
     expect(await quadro(ui)).not.toMatch(/US\$ -/)
     expect(await quadro(ui)).toMatch(/Standards {2,}✓ {2}US\$ 0,30/)
     expect(await quadro(ui)).toMatch(/Spec {2,}✓ {2}US\$ 0,15/)
@@ -2906,11 +3166,11 @@ describe('painel da leva', () => {
     const ui = await $.ui.mount(PANE)
     await ui.press({ key: 'aba:uso' })
     await medir(0.05)
-    expect((await ui.find({ type: 'Text', text: /^custo da leva/ }))?.text).toMatch(/US\$ 1,05$/)
+    expect((await ui.find({ type: 'Text', text: /^Custo da leva / }))?.text).toMatch(/US\$ 1,05$/)
     usar({ cost: { usd: 0.2 } })
     await marco({ marco: 'inicio', documento: 'doc' })
     await medir(0.5)
-    expect((await ui.find({ type: 'Text', text: /^custo da leva/ }))?.text).toMatch(/US\$ 1,50$/)
+    expect((await ui.find({ type: 'Text', text: /^Custo da leva / }))?.text).toMatch(/US\$ 1,50$/)
   })
 
   test('com a janela de 5 h em 90% ou mais, o implement com sub-agentes, a revisao ou as correcoes avisam uma vez por leva', async ($, on) => {
@@ -2939,9 +3199,9 @@ describe('painel da leva', () => {
     expect(avisos()).toBe(2)
   })
 
-  test('a aba Codigo lista o que a sessao mudou desde o inicio e abre o diff de cada arquivo', async ($, on) => {
+  test('a aba Codigo abre mostrando o que a sessao mudou desde o inicio: o topo com o repositorio, alterados de total e as linhas, o So alterados ligado e um diff aberto por vez, embaixo do arquivo', async ($, on) => {
     const { sessao } = mundo($, on)
-    // o git do repositorio: o velho.txt ja estava solto no inicio e fica fora da lista
+    // o git do repositorio: o velho.txt ja estava solto no inicio e fica fora dos alterados
     const git = {
       diff: [
         'diff --git a/hooks/register.js b/hooks/register.js',
@@ -2964,8 +3224,10 @@ describe('painel da leva', () => {
       const a = e.argv.join(' ')
       const saida = /rev-parse --show-toplevel/.test(a) ? 'D:/ws/a\n'
         : /stash create/.test(a) ? 'abc123\n'
-        : /ls-files/.test(a) ? [...git.soltos, ...(linhasDoNovo ? ['novo.md'] : [])].map(c => `${c}\0`).join('')
+        : /ls-files --cached/.test(a) ? 'hooks/register.js\0'
+        : /ls-files --others/.test(a) ? [...git.soltos, ...(linhasDoNovo ? ['novo.md'] : [])].map(c => `${c}\0`).join('')
         : /--no-index/.test(a) ? novo(linhasDoNovo)
+        : /diff --name-only -z abc123/.test(a) ? 'hooks/register.js\0'
         : /diff .*abc123/.test(a) ? git.diff
         : ''
       return { value: { exitCode: /--no-index/.test(a) ? 1 : 0, stdout: saida, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -2974,30 +3236,42 @@ describe('painel da leva', () => {
     await sessao()
 
     const ui = await $.ui.mount(PANE)
-    expect(await ui.find({ type: 'Button', text: /^Geral$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Button', text: /^Resumo$/ })).toBeDefined()
     await ui.press({ key: 'aba:codigo' })
     expect(await ui.find({ text: /▐▛███▜▌/ })).toBeUndefined()
-    expect(await ui.find({ type: 'Text', text: /^a$/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /^1 arquivo alterado$/ })).toBeDefined()
-    expect(await ui.find({ type: 'Button', text: /› hooks\/register\.js/ })).toBeDefined()
-    expect(await ui.find({ text: /velho/ })).toBeUndefined()
+    // o selo da aba e o topo contam o arquivo mudado, com as linhas dele; a sessao ja mudou um
+    // arquivo, entao o So alterados vem ligado: so ele, na pasta aberta, com as linhas e a marca M
+    expect(await ui.find({ type: 'Button', text: /^Código 1$/ })).toBeDefined()
+    expect(await quadro(ui)).toMatch(/\na {2}1 alterado de 2 arquivos {2}\+2 -1\n\[ ✓ Só alterados \]\n {2}▾ hooks\/\n {6}\[ › register\.js \] {2}\+2 -1 {2}M$/)
+    // ali a pasta vem sempre aberta e e so texto: nao ha clique que a feche
+    expect(await ui.find({ key: 'no:hooks/' })).toBeUndefined()
     expect(await ui.find({ type: 'Code' })).toBeUndefined()
+    // o velho.txt, solto desde antes, nao e alterado: so a arvore inteira o mostra, sem marca
+    await ui.press({ key: 'arvore:alterados' })
+    expect(await quadro(ui)).toMatch(/\n\[ Só alterados \]\n\[ {3}▸ hooks\/ \] {2}•\n {4}velho\.txt$/)
+    expect(await ui.find({ key: 'no:hooks/' })).toBeDefined()
+    await ui.press({ key: 'arvore:alterados' })
+    expect(await ui.find({ text: /velho/ })).toBeUndefined()
 
-    // clicar no arquivo abre o diff dele, no Code de diff, com o cabecalho do hunk
-    await ui.press({ key: 'arquivo:0' })
+    // clicar no arquivo abre o diff dele embaixo, no Code de diff, com o cabecalho do hunk, e a barra de acao fala dele
+    await ui.press({ key: 'no:hooks/register.js' })
+    expect(await quadro(ui)).toMatch(/\nhooks\/register\.js {2}\+2 -1 {2}\[ Copiar diff \] {2}\[ Descartar \]\n/)
     const code = await ui.find({ type: 'Code' })
     expect(code?.props.format).toBe('diff')
     expect(code?.props.source).toMatch(/^@@ -10,3 \+10,4 @@ export function register/)
-    expect(await ui.find({ type: 'Button', text: /⌄ hooks\/register\.js/ })).toBeDefined()
+    expect(await quadro(ui)).toMatch(/\[ ⌄ register\.js \] {2}\+2 -1 {2}M\n@@ -10,3 \+10,4 @@/)
 
-    // a ferramenta que muda arquivo refaz a lista; o arquivo novo e grande vira varios Code,
-    // cada um no limite do Code e com o cabecalho recontado
+    // a ferramenta que muda arquivo refaz a aba: o topo soma o novo; abrir o novo fecha o diff de
+    // antes, e o arquivo novo e grande vira varios Code, cada um no limite do Code e com o
+    // cabecalho recontado
     linhasDoNovo = 2000
     await $.tool.call({ tool: 'Write', file_path: 'D:/ws/a/novo.md', content: 'x' } as never)
-    expect(await ui.find({ type: 'Text', text: /^2 arquivos alterados$/ })).toBeDefined()
-    expect((await ui.find({ type: 'Text', text: /^\+2002 -1$/ }))).toBeDefined()
-    await ui.press({ key: 'arquivo:1' })
-    const doNovo = (await ui.findAll({ type: 'Code' })).slice(1)
+    expect(await ui.find({ type: 'Button', text: /^Código 2$/ })).toBeDefined()
+    expect(await quadro(ui)).toMatch(/\na {2}2 alterados de 3 arquivos {2}\+2002 -1\n/)
+    await ui.press({ key: 'no:novo.md' })
+    expect(await ui.find({ type: 'Button', text: /› register\.js/ })).toBeDefined()
+    expect(await quadro(ui)).toMatch(/\nnovo\.md {2}\+2000 -0 {2}\[ Copiar diff \] {2}\[ Descartar \]\n[\s\S]*\[ ⌄ novo\.md \] {2}\+2000 -0 {2}N\n@@ -0,0 /)
+    const doNovo = await ui.findAll({ type: 'Code' })
     expect(doNovo.length).toBeGreaterThan(1)
     expect(doNovo.every(c => String(c.props.source).length <= 10000)).toBe(true)
     expect(doNovo[0].props.source).toMatch(/^@@ -0,0 \+1,\d+ @@\n\+linha 0\n/)
@@ -3039,21 +3313,24 @@ describe('painel da leva', () => {
     return { git }
   }
 
-  // as cores do nome do arquivo: o que nao mudou, o alterado e o novo
+  // as cores: o nome do arquivo, a marca M do alterado e a N do novo
   const COR = { igual: '#c0caf5', mudado: '#e0af68', novo: '#9ece6a' }
   const corDe = async (ui: { find: (m: object) => Promise<{ props: Record<string, unknown> } | undefined> }, nome: RegExp) =>
     (await ui.find({ type: 'Text', text: nome }))?.props.color
+  // as marcas da arvore, na ordem, cada uma com a cor
+  const marcasDe = async (ui: { findAll: (m: object) => Promise<{ text: string; props: Record<string, unknown> }[]> }) =>
+    (await ui.findAll({ type: 'Text', text: /^[NM]$/ })).map(m => [m.text, m.props.color])
 
-  test('a aba Arquivos mostra a arvore do projeto e abre e fecha as pastas; o arquivo e so texto', async ($, on) => {
+  test('a aba Codigo mostra a arvore do projeto e abre e fecha as pastas; o arquivo sem mudanca e so texto, o novo leva a marca N e o alterado a M', async ($, on) => {
     const { sessao } = mundo($, on)
     const { git } = repo(on)
     await sessao()
     const ui = await $.ui.mount(PANE)
 
-    // a sexta aba: as pastas fechadas antes dos arquivos, o cabecalho com a raiz e o total
-    await ui.press({ key: 'aba:arquivos' })
-    expect(await quadro(ui)).toMatch(/Arquivos {2}arquivos\na {2}5\n/)
-    expect(await quadro(ui)).toMatch(/\[ {3}▸ hooks\/ \]\n\[ {3}▸ skills\/ \]\n {4}README\.md\n {4}velho\.txt$/)
+    // sem nada mudado, o So alterados vem desligado: o topo com o repositorio e o total, e a arvore
+    // inteira, as pastas fechadas antes dos arquivos
+    await ui.press({ key: 'aba:codigo' })
+    expect(await quadro(ui)).toMatch(/\na {2}0 alterados de 5 arquivos {2}\+0 -0\n\[ Só alterados \]\n\[ {3}▸ hooks\/ \]\n\[ {3}▸ skills\/ \]\n {4}README\.md\n {4}velho\.txt$/)
     // o arquivo nao e botao, e nada manda caminho ao prompt
     expect(await ui.find({ type: 'Button', text: /README/ })).toBeUndefined()
     expect(await ui.find({ text: /Enviar/ })).toBeUndefined()
@@ -3061,20 +3338,20 @@ describe('painel da leva', () => {
     await ui.press({ key: 'no:hooks/' })
     expect(await quadro(ui)).toMatch(/\[ {3}▾ hooks\/ \]\n {6}painel\.test\.ts\n {6}register\.js\n\[ {3}▸ skills\/ \]/)
 
-    // o arquivo criado na sessao aparece depois da ferramenta, com o nome em verde
+    // o arquivo criado na sessao aparece depois da ferramenta, com a marca N em verde
     git.soltos = [...git.soltos, 'docs/novo.md']
     await $.tool.call({ tool: 'Write', file_path: 'D:/ws/a/docs/novo.md', content: 'x' } as never)
     await ui.press({ key: 'no:docs/' })
-    expect(await quadro(ui)).toMatch(/\[ {3}▾ docs\/ \]\n {6}novo\.md\n/)
-    expect(await corDe(ui, /novo\.md$/)).toBe(COR.novo)
+    expect(await quadro(ui)).toMatch(/\[ {3}▾ docs\/ \]\n {6}novo\.md {2}N\n/)
+    expect(await marcasDe(ui)).toEqual([['N', COR.novo]])
 
-    // o editado so muda de cor: a arvore em si nao mexe
+    // o editado so ganha a marca M, em amarelo: a arvore em si nao mexe, e o nome segue na cor do texto
     const antes = await quadro(ui)
-    expect(await corDe(ui, /README\.md$/)).toBe(COR.igual)
     git.mudados = ['README.md']
     await $.tool.call({ tool: 'Edit', file_path: 'D:/ws/a/README.md', old_string: 'a', new_string: 'b' } as never)
-    expect(await quadro(ui)).toBe(antes)
-    expect(await corDe(ui, /README\.md$/)).toBe(COR.mudado)
+    expect(await quadro(ui)).toBe(antes.replace(/\n( {4}README\.md)\n/, '\n$1  M\n'))
+    expect(await marcasDe(ui)).toEqual([['N', COR.novo], ['M', COR.mudado]])
+    expect(await corDe(ui, /README\.md$/)).toBe(COR.igual)
 
     // o apagado do working tree sai; clicar de novo na pasta a fecha
     git.apagados = ['README.md']
@@ -3084,27 +3361,26 @@ describe('painel da leva', () => {
     expect(await ui.find({ text: /register\.js/ })).toBeUndefined()
   })
 
-  test('o nome do arquivo alterado fica amarelo e o do novo verde, sem rotulo; a pasta fechada com algum deles leva o ponto', async ($, on) => {
+  test('o arquivo alterado leva a marca M em amarelo e o novo a N em verde, a direita; a pasta fechada com algum deles leva o ponto', async ($, on) => {
     const { sessao } = mundo($, on)
     const { git } = repo(on)
     git.mudados = ['hooks/register.js']
     await sessao()
     git.soltos = [...git.soltos, 'docs/novo.md']
     const ui = await $.ui.mount(PANE)
-    await ui.press({ key: 'aba:arquivos' })
+    await ui.press({ key: 'aba:codigo' })
     expect(await quadro(ui)).toMatch(/\[ {3}▸ docs\/ \] {2}•\n\[ {3}▸ hooks\/ \] {2}•\n\[ {3}▸ skills\/ \]\n/)
+    expect(await marcasDe(ui)).toEqual([])
 
-    // aberta, a pasta perde o ponto: a cor esta no nome dos filhos
+    // aberta, a pasta perde o ponto: a marca esta nos filhos
     await ui.press({ key: 'no:hooks/' })
     await ui.press({ key: 'no:docs/' })
-    expect(await quadro(ui)).toMatch(/\[ {3}▾ docs\/ \]\n {6}novo\.md\n\[ {3}▾ hooks\/ \]\n {6}painel\.test\.ts\n {6}register\.js\n/)
-    expect(await corDe(ui, /register\.js$/)).toBe(COR.mudado)
-    expect(await corDe(ui, /novo\.md$/)).toBe(COR.novo)
+    expect(await quadro(ui)).toMatch(/\[ {3}▾ docs\/ \]\n {6}novo\.md {2}N\n\[ {3}▾ hooks\/ \]\n {6}painel\.test\.ts\n {6}register\.js {2}M\n/)
+    expect(await marcasDe(ui)).toEqual([['N', COR.novo], ['M', COR.mudado]])
     expect(await corDe(ui, /painel\.test\.ts$/)).toBe(COR.igual)
-    expect(await ui.find({ type: 'Text', text: /^(novo|mudou)$/ })).toBeUndefined()
   })
 
-  test('o clique no nome do arquivo alterado abre embaixo o diff dele, o mesmo da aba Diff; o ponto marca novo e alterado; o arquivo sem mudanca nao abre nada', async ($, on) => {
+  test('o clique no nome do arquivo alterado abre embaixo o diff dele, e a barra de acao fala dele; as linhas e a marca N ou M ficam a direita; abrir outro fecha o anterior; o arquivo sem mudanca nao abre nada', async ($, on) => {
     const { sessao } = mundo($, on)
     const { git } = repo(on)
     git.mudados = ['hooks/register.js']
@@ -3123,39 +3399,51 @@ describe('painel da leva', () => {
     git.soltos = [...git.soltos, 'hooks/novo.js']
     git.novos['hooks/novo.js'] = ['diff --git a/hooks/novo.js b/hooks/novo.js', 'new file mode 100644', '--- /dev/null', '+++ b/hooks/novo.js', '@@ -0,0 +1,1 @@', '+x', ''].join('\n')
     const ui = await $.ui.mount(PANE)
-    await ui.press({ key: 'aba:arquivos' })
+    await ui.press({ key: 'aba:codigo' })
+    // a arvore inteira, para o arquivo sem mudanca aparecer ao lado dos dois
+    await ui.press({ key: 'arvore:alterados' })
     await ui.press({ key: 'no:hooks/' })
     expect(await ui.find({ type: 'Code' })).toBeUndefined()
-    // o arquivo com diff e o proprio botao, com o nome; o ponto a esquerda, verde no novo e amarelo
-    // no alterado; o sem mudanca segue texto
-    expect(await quadro(ui)).toMatch(/\n.*• .*\[ › novo\.js \]\n {6}painel\.test\.ts\n.*• .*\[ › register\.js \]\n/)
-    const pontos = await ui.findAll({ type: 'Text', text: /^• $/ })
-    expect(pontos.map(p => p.props.color)).toEqual([COR.novo, COR.mudado])
+    // o arquivo com diff e o proprio botao, com o nome; a direita, as linhas somadas e tiradas e a
+    // marca, N verde no novo e M amarela no alterado; o sem mudanca segue texto
+    expect(await quadro(ui)).toMatch(/\n {6}\[ › novo\.js \] {2}\+1 -0 {2}N\n {6}painel\.test\.ts\n {6}\[ › register\.js \] {2}\+1 -1 {2}M\n/)
+    expect(await marcasDe(ui)).toEqual([['N', COR.novo], ['M', COR.mudado]])
     expect(await corDe(ui, /painel\.test\.ts$/)).toBe(COR.igual)
 
     await ui.press({ key: 'no:hooks/register.js' })
     const code = await ui.find({ type: 'Code' })
     expect(code?.props.format).toBe('diff')
     expect(code?.props.source).toBe('@@ -10,1 +10,1 @@ export function register(on) {\n-const b = 2\n+const b = 3')
-    expect(await quadro(ui)).toMatch(/\[ ⌄ register\.js \]\n\[ Copiar diff \]  \[ Descartar \]\n@@ -10,1/)
+    // o Copiar diff e o Descartar ficam so na barra de acao, logo abaixo das abas, com o caminho e as linhas
+    expect(await quadro(ui)).toMatch(/\[ ⌄ register\.js \] {2}\+1 -1 {2}M\n@@ -10,1/)
+    expect(await quadro(ui)).toMatch(/\n━+\nhooks\/register\.js {2}\+1 -1 {2}\[ Copiar diff \] {2}\[ Descartar \]\n/)
 
-    await ui.press({ key: 'no:hooks/register.js' })
+    // um diff aberto por vez: abrir o novo fecha o do register.js, e a barra passa a falar do novo
+    await ui.press({ key: 'no:hooks/novo.js' })
+    expect((await ui.findAll({ type: 'Code' })).map(c => c.props.source)).toEqual(['@@ -0,0 +1,1 @@\n+x'])
+    expect(await quadro(ui)).toMatch(/\n━+\nhooks\/novo\.js {2}\+1 -0 {2}\[ Copiar diff \] {2}\[ Descartar \]\n[\s\S]*\[ ⌄ novo\.js \] {2}\+1 -0 {2}N\n@@ -0,0[\s\S]*\[ › register\.js \]/)
+
+    await ui.press({ key: 'no:hooks/novo.js' })
     expect(await ui.find({ type: 'Code' })).toBeUndefined()
+    expect(await ui.find({ type: 'Button', text: /Copiar diff|Descartar/ })).toBeUndefined()
   })
 
-  test('na raiz da arvore, o ponto do arquivo com diff cabe a esquerda e o nome dele alinha com o do irmao sem diff', async ($, on) => {
+  test('na raiz da arvore, o nome do arquivo com diff alinha com o do irmao sem diff', async ($, on) => {
     const { sessao } = mundo($, on)
     const { git } = repo(on)
     git.mudados = ['README.md']
     git.diff = ['diff --git a/README.md b/README.md', '--- a/README.md', '+++ b/README.md', '@@ -1,1 +1,1 @@', '-a', '+b', ''].join('\n')
     await sessao()
     const ui = await $.ui.mount(PANE)
-    await ui.press({ key: 'aba:arquivos' })
-    // o ponto (2) e o › (2) ocupam o recuo de 4 do irmao
-    expect(await quadro(ui)).toMatch(/\n• +\[ › README\.md \]\n {4}velho\.txt$/)
+    await ui.press({ key: 'aba:codigo' })
+    await ui.press({ key: 'arvore:alterados' })
+    // o recuo (2) e o › (2) ocupam o recuo de 4 do irmao; no quadro, a fila junta o recuo e o botao com mais 2
+    expect(await quadro(ui)).toMatch(/\n {4}\[ › README\.md \] {2}\+1 -1 {2}M\n {4}velho\.txt$/)
+    expect((await ui.find({ type: 'Button', text: /README/ }))?.props.label).toBe('› README.md')
+    expect(await ui.find({ type: 'Text', text: /^ {2}$/ })).toBeDefined()
   })
 
-  test('o diff aberto tem Copiar diff e Descartar no cabecalho, nas abas Diff e Arquivos; o Descartar confirma e volta o arquivo a base da sessao', async ($, on) => {
+  test('o arquivo com o diff aberto tem o Copiar diff e o Descartar na barra de acao, so na aba Codigo; o Descartar confirma e volta o arquivo a base da sessao', async ($, on) => {
     const { sessao, toasts } = mundo($, on)
     const { git } = repo(on)
     git.mudados = ['hooks/register.js']
@@ -3174,10 +3462,13 @@ describe('painel da leva', () => {
     git.novos['hooks/novo.js'] = ['diff --git a/hooks/novo.js b/hooks/novo.js', 'new file mode 100644', '--- /dev/null', '+++ b/hooks/novo.js', '@@ -0,0 +1,1 @@', '+x', ''].join('\n')
     const ui = await $.ui.mount(PANE)
     await ui.press({ key: 'aba:codigo' })
-    // so o diff aberto tem as acoes
+    // so o diff aberto tem as acoes, e so na aba Codigo
     expect(await ui.find({ type: 'Button', text: /Copiar diff|Descartar/ })).toBeUndefined()
-    await ui.press({ key: 'arquivo:0' })
-    expect(await quadro(ui)).toMatch(/\[ ⌄ hooks\/register\.js \].*\n\[ Copiar diff \]  \[ Descartar \]\n@@ -10,1/)
+    await ui.press({ key: 'no:hooks/register.js' })
+    expect(await quadro(ui)).toMatch(/\nhooks\/register\.js {2}\+1 -1 {2}\[ Copiar diff \] {2}\[ Descartar \]\n[\s\S]*\[ ⌄ register\.js \] {2}\+1 -1 {2}M\n@@ -10,1/)
+    await ui.press({ key: 'aba:uso' })
+    expect(await ui.find({ type: 'Button', text: /Copiar diff|Descartar/ })).toBeUndefined()
+    await ui.press({ key: 'aba:codigo' })
 
     // o Copiar leva o patch inteiro do arquivo; a copia que nao pega avisa
     await ui.press({ key: 'diff:copiar:hooks/register.js' })
@@ -3190,26 +3481,28 @@ describe('painel da leva', () => {
     await ui.press({ key: 'diff:descartar:hooks/register.js' })
     expect(perguntas).toEqual(['Descartar a mudança em hooks/register.js?'])
     expect(git.rodados).toEqual([])
-    // Descartar volta o alterado ao commit da base, so no working tree, e o Diff se refaz sem ele
+    // Descartar volta o alterado ao commit da base, so no working tree, e a aba se refaz sem ele: o
+    // topo e o selo ficam com o novo, e a barra de acao sai com o diff
     escolha = 'Descartar'
     git.diff = ''
+    git.mudados = []
     await ui.press({ key: 'diff:descartar:hooks/register.js' })
     expect(git.rodados).toEqual(['git -c core.quotePath=false restore --source=abc123 --worktree -- hooks/register.js'])
-    expect(await ui.find({ type: 'Button', text: /register\.js/ })).toBeUndefined()
-    expect(await ui.find({ type: 'Text', text: /^1 arquivo alterado$/ })).toBeDefined()
+    expect(await ui.find({ text: /register\.js/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Button', text: /Copiar diff|Descartar/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Button', text: /^Código 1$/ })).toBeDefined()
+    expect(await quadro(ui)).toMatch(/\na {2}1 alterado de 6 arquivos {2}\+1 -0\n/)
 
-    // na aba Arquivos o diff aberto tem as mesmas acoes; o novo da sessao sai pelo clean, e a falha avisa
-    await ui.press({ key: 'aba:arquivos' })
-    await ui.press({ key: 'no:hooks/' })
+    // o novo da sessao sai pelo clean, e a falha avisa
     await ui.press({ key: 'no:hooks/novo.js' })
-    expect(await quadro(ui)).toMatch(/\[ ⌄ novo\.js \]\n.*\[ Copiar diff \]  \[ Descartar \]\n@@ -0,0/)
+    expect(await quadro(ui)).toMatch(/\nhooks\/novo\.js {2}\+1 -0 {2}\[ Copiar diff \] {2}\[ Descartar \]\n[\s\S]*\[ ⌄ novo\.js \] {2}\+1 -0 {2}N\n@@ -0,0/)
     git.falha = true
     await ui.press({ key: 'diff:descartar:hooks/novo.js' })
     expect(git.rodados.at(-1)).toBe('git -c core.quotePath=false clean -f -- hooks/novo.js')
     expect(toasts).toContain('Não deu para descartar hooks/novo.js')
   })
 
-  test('com o branch da leva no git, na fase implement, as abas Diff e Arquivos seguem a ponta dele, sem o Descartar; com o branch sumido ou depois do implement, voltam a working tree', async ($, on) => {
+  test('com o branch da leva no git, na fase implement, a aba Codigo segue a ponta dele, sem o Descartar; com o branch sumido ou depois do implement, volta a working tree', async ($, on) => {
     const { sessao, marco, toasts } = mundo($, on)
     const { git } = repo(on)
     git.mudados = ['README.md']
@@ -3229,46 +3522,41 @@ describe('painel da leva', () => {
     git.ponta = 'def456\n'
     const ui = await $.ui.mount(PANE)
 
-    // o Diff e o da base contra a ponta do branch: o README da working tree fica fora
+    // a arvore e a do branch e o diff e o da base contra a ponta dele, com o novo e o mudado contra
+    // a base: o README da working tree fica fora do diff
     await ui.press({ key: 'aba:codigo' })
-    expect(await ui.find({ type: 'Text', text: /^2 arquivos alterados$/ })).toBeDefined()
-    expect(await ui.find({ type: 'Button', text: /› hooks\/conciliado\.js/ })).toBeDefined()
+    expect(await ui.find({ type: 'Button', text: /^Código 2$/ })).toBeDefined()
+    expect(await quadro(ui)).toMatch(/\na {2}2 alterados de 3 arquivos {2}\+2 -1\n\[ ✓ Só alterados \]\n {2}▾ hooks\/\n {6}\[ › conciliado\.js \] {2}\+1 -0 {2}N\n {6}\[ › register\.js \] {2}\+1 -1 {2}M$/)
+    expect(await marcasDe(ui)).toEqual([['N', COR.novo], ['M', COR.mudado]])
+    // na arvore inteira, a do branch, o README sem mudanca e so texto
+    await ui.press({ key: 'arvore:alterados' })
+    expect(await quadro(ui)).toMatch(/\[ {3}▸ hooks\/ \] {2}•\n {4}README\.md$/)
     expect(await ui.find({ type: 'Button', text: /README/ })).toBeUndefined()
-    await ui.press({ key: 'arquivo:0' })
+    await ui.press({ key: 'arvore:alterados' })
+    await ui.press({ key: 'no:hooks/register.js' })
     await ui.press({ key: 'diff:descartar:hooks/register.js' })
     expect(git.rodados).toEqual([])
     expect(toasts).toContain('O Descartar não age sobre o branch da leva')
 
-    // a Arquivos e a arvore do branch, com o novo e o mudado contra a base
-    await ui.press({ key: 'aba:arquivos' })
-    expect(await quadro(ui)).toMatch(/\[ {3}▸ hooks\/ \] {2}•\n {4}README\.md$/)
-    await ui.press({ key: 'no:hooks/' })
-    expect((await ui.findAll({ type: 'Text', text: /^• $/ })).map(p => p.props.color)).toEqual([COR.novo, COR.mudado])
-
-    // o branch apagado depois do squash: as duas voltam a working tree
+    // o branch apagado depois do squash: a aba volta a working tree, com o alterado dela
+    const daWorkingTree = /\na {2}1 alterado de 5 arquivos {2}\+1 -1\n\[ ✓ Só alterados \]\n {4}\[ › README\.md \] {2}\+1 -1 {2}M$/
     git.ponta = ''
     await $.tool.call({ tool: 'Write', file_path: 'D:/ws/a/README.md', content: 'x' } as never)
-    expect(await quadro(ui)).toMatch(/velho\.txt/)
-    expect(await ui.find({ text: /conciliado/ })).toBeUndefined()
-    await ui.press({ key: 'aba:codigo' })
-    expect(await ui.find({ type: 'Text', text: /^1 arquivo alterado$/ })).toBeDefined()
-    expect(await ui.find({ type: 'Button', text: /› README\.md/ })).toBeDefined()
+    expect(await quadro(ui)).toMatch(daWorkingTree)
+    expect(await ui.find({ type: 'Button', text: /^Código 1$/ })).toBeDefined()
 
-    // depois do implement o squash pos a leva na working tree: com o branch vivo, as duas seguem nela
-    await ui.press({ key: 'aba:arquivos' })
+    // depois do implement o squash pos a leva na working tree: com o branch vivo, a aba segue nela
     git.ponta = 'def456\n'
     await marco({ marco: 'fase', fase: 'revisao' })
     await $.tool.call({ tool: 'Write', file_path: 'D:/ws/a/README.md', content: 'x' } as never)
-    expect(await quadro(ui)).toMatch(/velho\.txt/)
-    expect(await ui.find({ text: /conciliado/ })).toBeUndefined()
-    await ui.press({ key: 'aba:codigo' })
-    expect(await ui.find({ type: 'Text', text: /^1 arquivo alterado$/ })).toBeDefined()
-    expect(await ui.find({ type: 'Button', text: /› README\.md/ })).toBeDefined()
+    expect(await quadro(ui)).toMatch(daWorkingTree)
+    expect(await ui.find({ type: 'Button', text: /^Código 1$/ })).toBeDefined()
   })
 
   test('o Copiar diff de um arquivo CRLF leva o patch cru, com o \\r que o git apply pede; o diff desenhado segue sem ele', async ($, on) => {
     const { sessao } = mundo($, on)
     const { git } = repo(on)
+    git.rastreados = [...git.rastreados, 'win.txt']
     git.mudados = ['win.txt']
     git.diff = ['diff --git a/win.txt b/win.txt', '--- a/win.txt', '+++ b/win.txt', '@@ -1,1 +1,1 @@', '-a\r', '+b\r', ''].join('\n')
     const copias: string[] = []
@@ -3276,27 +3564,59 @@ describe('painel da leva', () => {
     await sessao()
     const ui = await $.ui.mount(PANE)
     await ui.press({ key: 'aba:codigo' })
-    await ui.press({ key: 'arquivo:0' })
+    await ui.press({ key: 'no:win.txt' })
     expect((await ui.find({ type: 'Code' }))?.props.source).toBe('@@ -1,1 +1,1 @@\n-a\n+b')
     await ui.press({ key: 'diff:copiar:win.txt' })
     expect(copias).toEqual([git.diff])
   })
 
-  test('o filtro da aba Arquivos casa trecho do caminho sem diferenciar maiusculas e, vazio, volta a arvore', async ($, on) => {
+  test('o arquivo binario alterado abre sem diff de texto, com o aviso no lugar dele', async ($, on) => {
+    const { sessao } = mundo($, on)
+    const { git } = repo(on)
+    git.rastreados = [...git.rastreados, 'logo.png']
+    git.mudados = ['logo.png']
+    git.diff = ['diff --git a/logo.png b/logo.png', 'index 1111111..2222222 100644', 'Binary files a/logo.png and b/logo.png differ', ''].join('\n')
+    await sessao()
+    const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:codigo' })
+    await ui.press({ key: 'no:logo.png' })
+    expect(await quadro(ui)).toMatch(/\nlogo\.png {2}\+0 -0 {2}\[ Copiar diff \] {2}\[ Descartar \]\n[\s\S]*\[ ⌄ logo\.png \] {2}\+0 -0 {2}M\n {2}binário, sem diff de texto$/)
+    expect(await ui.find({ type: 'Code' })).toBeUndefined()
+  })
+
+  test('o arquivo que a sessao apagou sai da arvore inteira, mas o So alterados o lista e o diff dele abre', async ($, on) => {
+    const { sessao } = mundo($, on)
+    const { git } = repo(on)
+    git.apagados = ['README.md']
+    git.mudados = ['README.md']
+    git.diff = ['diff --git a/README.md b/README.md', 'deleted file mode 100644', '--- a/README.md', '+++ /dev/null', '@@ -1,1 +0,0 @@', '-a', ''].join('\n')
+    await sessao()
+    const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:codigo' })
+    expect(await quadro(ui)).toMatch(/\na {2}1 alterado de 4 arquivos {2}\+0 -1\n\[ ✓ Só alterados \]\n {4}\[ › README\.md \] {2}\+0 -1 {2}M$/)
+    await ui.press({ key: 'no:README.md' })
+    expect((await ui.find({ type: 'Code' }))?.props.source).toBe('@@ -1,1 +0,0 @@\n-a')
+    // a arvore inteira e a do projeto, onde ele nao esta mais
+    await ui.press({ key: 'arvore:alterados' })
+    expect(await ui.find({ type: 'Button', text: /README/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Code' })).toBeUndefined()
+  })
+
+  test('o filtro da aba Codigo casa trecho do caminho sem diferenciar maiusculas e, vazio, volta a arvore', async ($, on) => {
     const { sessao } = mundo($, on)
     const { git } = repo(on)
     git.mudados = ['hooks/register.js']
     await sessao()
     const ui = await $.ui.mount(PANE)
-    await ui.press({ key: 'aba:arquivos' })
+    await ui.press({ key: 'aba:codigo' })
     await ui.press({ key: 'no:hooks/' })
     const arvore = await quadro(ui)
 
-    // com texto, a lista plana dos caminhos que casam, com a mesma cor da arvore
+    // com texto, a lista plana dos caminhos que casam, com a mesma marca da arvore
     await ui.input({ key: 'arvore:filtro', text: 'REGISTER', kind: 'change' })
-    expect(await quadro(ui)).toMatch(/\nhooks\/register\.js$/)
+    expect(await quadro(ui)).toMatch(/\n {4}hooks\/register\.js {2}M$/)
     expect(await ui.find({ text: /README|painel\.test/ })).toBeUndefined()
-    expect(await corDe(ui, /^hooks\/register\.js$/)).toBe(COR.mudado)
+    expect(await marcasDe(ui)).toEqual([['M', COR.mudado]])
 
     // sem caso, o aviso; vazio, a arvore volta com as pastas abertas de antes
     await ui.input({ key: 'arvore:filtro', text: 'zzz', kind: 'change' })
@@ -3305,26 +3625,27 @@ describe('painel da leva', () => {
     expect(await quadro(ui)).toBe(arvore)
   })
 
-  test('a aba Arquivos fora de um repositorio git diz que nao ha arvore', async ($, on) => {
+  test('a aba Codigo fora de um repositorio git diz que nao ha com o que comparar, sem o topo, o filtro nem a arvore', async ($, on) => {
     const { sessao } = mundo($, on)
     on('process.run', () => ({ value: { exitCode: 128, stdout: '', stderr: 'fatal: not a git repository', isStdoutTruncated: false, isStderrTruncated: false } }))
     await sessao()
     const ui = await $.ui.mount(PANE)
-    await ui.press({ key: 'aba:arquivos' })
-    expect(await ui.find({ type: 'Text', text: /não está num repositório git/ })).toBeDefined()
+    await ui.press({ key: 'aba:codigo' })
+    expect(await quadro(ui)).toMatch(/\n━+\na sessão não está num repositório git, ou o git não rodou: não há com o que comparar$/)
+    expect(await ui.find({ type: 'Input' })).toBeUndefined()
   })
 
-  test('a aba Arquivos sem o git instalado diz que nao ha arvore, em vez de ler para sempre', async ($, on) => {
+  test('a aba Codigo sem o git instalado diz que o git nao rodou, em vez de ler para sempre', async ($, on) => {
     const { sessao } = mundo($, on)
     on('process.run', () => { throw new Error('spawn git ENOENT') })
     await sessao()
     const ui = await $.ui.mount(PANE)
-    await ui.press({ key: 'aba:arquivos' })
+    await ui.press({ key: 'aba:codigo' })
     expect(await ui.find({ type: 'Text', text: /lendo a árvore/ })).toBeUndefined()
     expect(await ui.find({ type: 'Text', text: /o git não rodou/ })).toBeDefined()
   })
 
-  test('o /clear guarda a aba Arquivos com as pastas abertas', async ($, on) => {
+  test('o /clear guarda a aba Codigo com as pastas abertas', async ($, on) => {
     const novaSessao = estadoPorSessao(on)
     const { sessao, clear } = mundo($, on)
     repo(on)
@@ -3332,7 +3653,7 @@ describe('painel da leva', () => {
     await sessao()
     const ui = await $.ui.mount(PANE)
     // o estado simulado nao avisa quem le: o teste redesenha depois de cada troca
-    await ui.press({ key: 'aba:arquivos' })
+    await ui.press({ key: 'aba:codigo' })
     await ui.redraw()
     await ui.press({ key: 'no:hooks/' })
     await ui.redraw()
@@ -3346,7 +3667,60 @@ describe('painel da leva', () => {
     expect(await quadro(ui)).toBe(antes)
   })
 
-  test('o /clear depois do commit tira a base de novo: o Diff e a Arquivos voltam limpos', async ($, on) => {
+  // o diff do register.js com uma linha trocada
+  const REGISTER = ['diff --git a/hooks/register.js b/hooks/register.js', '--- a/hooks/register.js', '+++ b/hooks/register.js', '@@ -10,1 +10,1 @@', '-const b = 2', '+const b = 3', ''].join('\n')
+
+  test('sem escolha, o So alterados liga sozinho quando a sessao muda um arquivo; a escolha do usuario e da sessao e atravessa o /clear e o /resume, com o diff aberto', async ($, on) => {
+    const novaSessao = estadoPorSessao(on)
+    const { sessao, clear } = mundo($, on)
+    const { git } = repo(on)
+    on('classic.SessionStart', () => ({}) as never)
+    await sessao()
+    const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:codigo' })
+    await ui.redraw()
+    // sem nada mudado, desligado: a arvore inteira
+    expect(await quadro(ui)).toMatch(/\n\[ Só alterados \]\n\[ {3}▸ hooks\/ \]\n/)
+    // a sessao muda um arquivo: ele liga sozinho, e a arvore fica so com o alterado, na pasta aberta
+    git.mudados = ['hooks/register.js']
+    git.diff = REGISTER
+    await $.tool.call({ tool: 'Edit', file_path: 'D:/ws/a/hooks/register.js', old_string: 'a', new_string: 'b' } as never)
+    await ui.redraw()
+    expect(await quadro(ui)).toMatch(/\n\[ ✓ Só alterados \]\n {2}▾ hooks\/\n {6}\[ › register\.js \] {2}\+1 -1 {2}M$/)
+
+    // desligado a mao, com o diff aberto na arvore inteira: a escolha e o aberto atravessam o /clear e o /resume
+    await ui.press({ key: 'no:hooks/register.js' })
+    await ui.redraw()
+    await ui.press({ key: 'arvore:alterados' })
+    await ui.redraw()
+    await ui.press({ key: 'no:hooks/' })
+    await ui.redraw()
+    const antes = await quadro(ui)
+    expect(antes).toMatch(/\nhooks\/register\.js {2}\+1 -1 {2}\[ Copiar diff \] {2}\[ Descartar \]\n[\s\S]*\n\[ Só alterados \]\n\[ {3}▾ hooks\/ \]\n {6}painel\.test\.ts\n {6}\[ ⌄ register\.js \] {2}\+1 -1 {2}M\n@@ -10,1 \+10,1 @@\n[\s\S]*\n {4}velho\.txt$/)
+    await clear()
+    novaSessao()
+    await $.classic.SessionStart({ source: 'clear' } as never)
+    await ui.redraw()
+    expect(await quadro(ui)).toBe(antes)
+    await $.session.end({ reason: 'resume', sessionId: 's', resume: { id: 's' } } as never)
+    novaSessao()
+    await $.classic.SessionStart({ source: 'resume' } as never)
+    await ui.redraw()
+    expect(await quadro(ui)).toBe(antes)
+
+    // ligado a mao, segue ligado mesmo sem nada mudado, e a arvore diz que nao ha alterado
+    await ui.press({ key: 'arvore:alterados' })
+    await ui.redraw()
+    git.mudados = []
+    git.diff = ''
+    await clear()
+    novaSessao()
+    await $.classic.SessionStart({ source: 'clear' } as never)
+    await ui.redraw()
+    expect(await quadro(ui)).toMatch(/\na {2}0 alterados de 5 arquivos {2}\+0 -0\n\[ ✓ Só alterados \]\nnenhum arquivo alterado nesta sessão$/)
+  })
+
+  test('o /clear depois do commit tira a base de novo: a aba Codigo volta limpa', async ($, on) => {
     const novaSessao = estadoPorSessao(on)
     const { sessao, clear } = mundo($, on)
     // antes do commit, a base abc123 e o register.js mudado; depois, o tree limpo no HEAD def456
@@ -3366,23 +3740,152 @@ describe('painel da leva', () => {
     on('classic.SessionStart', () => ({}) as never)
     await sessao()
     const ui = await $.ui.mount(PANE)
-    await ui.press({ key: 'aba:arquivos' })
+    await ui.press({ key: 'aba:codigo' })
     await ui.redraw()
-    await ui.press({ key: 'no:hooks/' })
-    await ui.redraw()
-    // com diff, o nome e o botao, e o ponto amarelo marca o alterado
-    expect((await ui.find({ type: 'Text', text: /^• $/ }))?.props.color).toBe(COR.mudado)
+    // com diff, o nome e o botao, e a marca M amarela diz que e alterado
+    expect(await quadro(ui)).toMatch(/\na {2}1 alterado de 2 arquivos {2}\+1 -1\n\[ ✓ Só alterados \]\n {2}▾ hooks\/\n {6}\[ › register\.js \] {2}\+1 -1 {2}M$/)
+    expect(await marcasDe(ui)).toEqual([['M', COR.mudado]])
 
     commitado = true
     await clear()
     novaSessao()
     await $.classic.SessionStart({ source: 'clear' } as never)
     await ui.redraw()
-    expect(await corDe(ui, /register\.js$/)).toBe(COR.igual)
-    expect(await quadro(ui)).toMatch(/\[ {3}▾ hooks\/ \]/)
-    await ui.press({ key: 'aba:codigo' })
+    // sem diff depois do commit: o So alterados se desliga sozinho e a arvore inteira volta, com a
+    // pasta fechada, que ali abre no clique; o arquivo e so texto, sem marca, e a aba fica sem o selo
+    expect(await quadro(ui)).toMatch(/\na {2}0 alterados de 2 arquivos {2}\+0 -0\n\[ Só alterados \]\n\[ {3}▸ hooks\/ \]\n {4}README\.md$/)
+    await ui.press({ key: 'no:hooks/' })
     await ui.redraw()
-    expect(await ui.find({ type: 'Text', text: /nenhum arquivo alterado nesta sessão/ })).toBeDefined()
+    expect(await quadro(ui)).toMatch(/\n\[ Só alterados \]\n\[ {3}▾ hooks\/ \]\n {6}register\.js\n {4}README\.md$/)
+    expect(await marcasDe(ui)).toEqual([])
+    expect(await corDe(ui, /register\.js$/)).toBe(COR.igual)
+    expect(await ui.find({ type: 'Button', text: /register\.js/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Button', text: /^Código$/ })).toBeDefined()
+    // ligado a mao, ele diz que a sessao nao alterou nada
+    await ui.press({ key: 'arvore:alterados' })
+    await ui.redraw()
+    expect(await quadro(ui)).toMatch(/\n\[ ✓ Só alterados \]\nnenhum arquivo alterado nesta sessão$/)
+  })
+
+  // O Resumo conta o diff e a arvore no bloco Codigo e no selo da aba, sem a aba Codigo ter sido
+  // aberta, mas so com o painel a vista. O pane aberto e o que o ui.open pos na lista do ui.panes.
+  function comPane(on: On) {
+    const abertos = new Set<string>()
+    on('ui.open', ($, e) => { abertos.add(e.id); return { value: { isPlaced: true } } })
+    on('ui.panes', () => ({ value: [...abertos].map(id => ({ id, title: id, isShown: true, isFocused: false, isPlaced: true })) }))
+    return abertos
+  }
+
+  test('com o pane aberto e a aba Resumo, o bloco Codigo e o selo da aba contam o que a sessao mudou sem a aba Codigo ter sido aberta: quando o comando abre o pane e depois da ferramenta que muda arquivo, que refaz o selo tambem com outra aba aberta', async ($, on) => {
+    const { sessao, marco } = mundo($, on)
+    const { git } = repo(on)
+    comPane(on)
+    git.mudados = ['hooks/register.js']
+    git.diff = REGISTER
+    await sessao()
+    await marco({ marco: 'inicio', documento: 'doc' })
+    // o comando abre o pane: o Resumo, a aba inicial, ja conta o alterado e o total do projeto
+    await $.command.run({ command: 'painel-macrex' })
+    const ui = await $.ui.mount(PANE)
+    expect(await ui.find({ type: 'Button', text: /^Código 1$/ })).toBeDefined()
+    expect(await quadro(ui)).toMatch(/\n\[ Código \] {2}1 arquivo alterado \+1 -1 · de 5 no projeto\n/)
+
+    // a ferramenta que muda arquivo refaz os dois, com a aba Resumo aberta
+    git.soltos = [...git.soltos, 'docs/novo.md']
+    git.novos['docs/novo.md'] = ['diff --git a/docs/novo.md b/docs/novo.md', 'new file mode 100644', '--- /dev/null', '+++ b/docs/novo.md', '@@ -0,0 +1,1 @@', '+x', ''].join('\n')
+    await $.tool.call({ tool: 'Write', file_path: 'D:/ws/a/docs/novo.md', content: 'x' } as never)
+    expect(await ui.find({ type: 'Button', text: /^Código 2$/ })).toBeDefined()
+    expect(await quadro(ui)).toMatch(/\n\[ Código \] {2}2 arquivos alterados \+2 -1 · de 6 no projeto\n/)
+
+    // o selo da aba Codigo aparece em toda aba: com outra aberta e o pane a vista, a ferramenta o refaz
+    await ui.press({ key: 'aba:execucao' })
+    git.mudados = []
+    git.diff = ''
+    await $.tool.call({ tool: 'Bash', command: 'git restore hooks/register.js' } as never)
+    expect(await ui.find({ type: 'Button', text: /^Código 1$/ })).toBeDefined()
+    await ui.press({ key: 'aba:resumo' })
+    expect(await quadro(ui)).toMatch(/\n\[ Código \] {2}1 arquivo alterado \+1 -0 · de 6 no projeto\n/)
+  })
+
+  test('o Abrir painel da faixa tambem abre o pane com o bloco Codigo do Resumo e o selo ja contados', async ($, on) => {
+    const { sessao, marco } = mundo($, on)
+    const { git } = repo(on)
+    const abertos = comPane(on)
+    on('ui.render', { component: 'AbovePrompt' }, ($, e) => h($.ui.resolve(e).Box, {}))
+    git.mudados = ['hooks/register.js']
+    git.diff = REGISTER
+    await sessao()
+    await marco({ marco: 'inicio', documento: 'doc' })
+    const faixa = await $.ui.mount({ plugin: 'macrex-skills', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 }, view: {} } } as never)
+    await faixa.press({ key: 'faixa:abrir' })
+    expect([...abertos]).toEqual(['painel-macrex'])
+    const ui = await $.ui.mount(PANE)
+    expect(await ui.find({ type: 'Button', text: /^Código 1$/ })).toBeDefined()
+    expect(await quadro(ui)).toMatch(/\n\[ Código \] {2}1 arquivo alterado \+1 -1 · de 5 no projeto\n/)
+  })
+
+  test('com o pane fechado e a aba Resumo, a ferramenta que muda arquivo nao roda git nenhum; com ele aberto, roda', async ($, on) => {
+    const { sessao, marco } = mundo($, on)
+    const rodados: string[] = []
+    on('process.run', ($, e) => {
+      const a = e.argv.join(' ')
+      rodados.push(a)
+      const stdout = /rev-parse --show-toplevel/.test(a) ? 'D:/ws/a\n' : /stash create/.test(a) ? 'abc123\n' : ''
+      return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    })
+    for (const tool of ['Write', 'Bash']) on('tool.call', { tool }, () => ({ result: {} }) as never)
+    let aberto = false
+    on('ui.panes', () => ({ value: aberto ? [{ id: 'painel-macrex', title: 'Leva', isShown: true, isFocused: false, isPlaced: true }] : [] }))
+    await sessao()
+    await marco({ marco: 'inicio', documento: 'doc' })
+    // o inicio da sessao tirou a base pelo git; dai em diante, com o pane fechado, nenhum comando
+    expect(rodados.length).toBeGreaterThan(0)
+    rodados.length = 0
+    await $.tool.call({ tool: 'Write', file_path: 'D:/ws/a/novo.md', content: 'x' } as never)
+    await $.tool.call({ tool: 'Bash', command: 'rm velho.txt' } as never)
+    expect(rodados).toEqual([])
+    // a guarda e so o painel a vista: aberto, a mesma ferramenta refaz o diff e a arvore
+    aberto = true
+    await $.tool.call({ tool: 'Write', file_path: 'D:/ws/a/novo.md', content: 'x' } as never)
+    expect(rodados.some(a => / diff --no-color --no-ext-diff abc123$/.test(a))).toBe(true)
+    expect(rodados.some(a => / ls-files --cached -z$/.test(a))).toBe(true)
+  })
+
+  test('no herdr-app, o painel de la que passa a aparecer refaz o diff e a arvore para o Resumo, e a ferramenta que muda arquivo tambem; fora da vista, nenhum git roda', async ($, on) => {
+    const { relogio, sessao, marco } = mundo($, on)
+    const rodados: string[] = []
+    let diff = REGISTER
+    const herdr = noHerdr(on, a => {
+      rodados.push(a)
+      return /rev-parse --show-toplevel/.test(a) ? 'D:/ws/a\n'
+        : /stash create/.test(a) ? 'abc123\n'
+        : /ls-files --cached/.test(a) ? 'hooks/outro.js\0hooks/register.js\0'
+        : /diff --no-color --no-ext-diff abc123/.test(a) ? diff
+        : ''
+    })
+    on('tool.call', { tool: 'Write' }, () => ({ result: {} }) as never)
+    await sessao()
+    await marco({ marco: 'inicio', documento: 'doc' })
+    const dados = () => JSON.parse(herdr.arquivos[`${herdr.dir}/dados.json`]!)
+    // fora da vista, a ferramenta que muda arquivo nao roda git nenhum
+    rodados.length = 0
+    await $.tool.call({ tool: 'Write', file_path: 'D:/ws/a/hooks/register.js', content: 'x' } as never)
+    await relogio.advance(segundos(1))
+    expect(rodados).toEqual([])
+
+    // o painel aparece: o Resumo ja traz o selo e o bloco Codigo, sem a aba Codigo
+    await herdr.tique(relogio)
+    expect([dados().aba, dados().abas.find((a: { id: string }) => a.id === 'codigo').selo, dados().corpo.codigo.numero, dados().corpo.codigo.rotulo]).toEqual(['resumo', '1', '1', 'arquivo alterado'])
+    // so na passagem: a vista e sem nada mudar, o git nao roda de novo
+    rodados.length = 0
+    await herdr.tique(relogio)
+    expect(rodados).toEqual([])
+
+    // a ferramenta que muda arquivo, com o painel a vista
+    diff = `${REGISTER}${REGISTER.replaceAll('register.js', 'outro.js')}`
+    await $.tool.call({ tool: 'Write', file_path: 'D:/ws/a/hooks/outro.js', content: 'x' } as never)
+    await herdr.tique(relogio)
+    expect([dados().abas.find((a: { id: string }) => a.id === 'codigo').selo, dados().corpo.codigo.numero, dados().corpo.codigo.rotulo]).toEqual(['2', '2', 'arquivos alterados'])
   })
 })
 
@@ -3538,7 +4041,7 @@ describe('faixa da leva', () => {
     expect(await quadro(ui)).toMatch(/^Leva · implement · ticket 1\/2 · 0s {2}\[ Abrir painel \]\nticket 01 com portão vermelho/)
   })
 
-  test('sem leva, o agente aguardando e o sem saida acendem o alerta na faixa e num toast, e somem com a causa; a Geral segue quieta', { timeoutMs: 30000 }, async ($, on) => {
+  test('sem leva, o agente aguardando e o sem saida acendem o alerta na faixa e num toast, e somem com a causa; o Resumo segue no repouso', { timeoutMs: 30000 }, async ($, on) => {
     const { relogio, sessao, toasts } = mundo($, on)
     on('ui.render', { component: 'AbovePrompt' }, ($, e) => h($.ui.resolve(e).Box, {}))
     on('ui.panes', () => ({ value: [] }))
@@ -3583,13 +4086,13 @@ describe('faixa da leva', () => {
     await relogio.advance(segundos(1))
     expect(await alerta()).toBeUndefined()
 
-    // sem leva, a aba Geral segue no repouso, sem os agentes
+    // sem leva, o Resumo segue no repouso, sem os agentes
     const pane = await $.ui.mount(PANE)
     expect(await pane.find({ text: /sonnet/ })).toBeUndefined()
     expect(await pane.find({ text: /▐▛███▜▌/ })).toBeDefined()
   })
 
-  test('o inicio da leva guarda o agente vivo de fora dela: o alerta dele segue, e o cartao Sub-agentes nao o mostra', async ($, on) => {
+  test('o inicio da leva guarda o agente vivo de fora dela: o alerta dele segue, e o cartao Fora dos tickets nao o mostra', async ($, on) => {
     const { marco, relogio, sessao } = mundo($, on)
     on('ui.render', { component: 'AbovePrompt' }, ($, e) => h($.ui.resolve(e).Box, {}))
     on('ui.panes', () => ({ value: [] }))
@@ -3603,8 +4106,12 @@ describe('faixa da leva', () => {
     await relogio.advance(segundos(1))
     await faixa.redraw(PROPS_DA_FAIXA as never)
     expect((await faixa.find({ type: 'Text', text: /aguardando/ }))?.text).toBe('sonnet-antes aguardando')
+    // no pane, o alerta dele vai a barra de acao, com o Parar; a Execucao nao ganha o cartao
     const pane = await $.ui.mount(PANE)
-    expect(await pane.find({ text: /sonnet-antes/ })).toBeUndefined()
+    await pane.press({ key: 'aba:execucao' })
+    expect(await quadro(pane)).toMatch(/\nsonnet-antes aguardando {2}\[ Parar \]\n/)
+    expect(await pane.find({ type: 'Text', text: /^Fora dos tickets$/ })).toBeUndefined()
+    expect(await pane.findAll({ type: 'Text', text: /sonnet-antes/ })).toHaveLength(1)
   })
 
   test('a permissao pendente acende o alerta, sem decidir nada; o fim da ferramenta ou do turno o apaga', async ($, on) => {
@@ -3670,6 +4177,7 @@ describe('faixa da leva', () => {
     await marco({ marco: 'fechamento' })
     await $.tool.call({ tool: 'Agent', name: 'opus-depois', description: 'd', prompt: 'p' } as never)
     const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
     expect(await ui.find({ type: 'Text', text: /opus-da-leva/ })).toBeDefined()
     expect(await ui.find({ text: /opus-depois/ })).toBeUndefined()
   })

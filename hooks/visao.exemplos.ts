@@ -1,0 +1,180 @@
+// Estados de exemplo do painel, um por aba com a leva em implement e um por estado da barra de acao,
+// o repouso, o grill sem leva, o grill em curso com a pagina da grill-tela, a Execucao com os itens das
+// fases, a aba Codigo fora de um repositorio git e a leva fechada sem o /cpv: o
+// scripts/exemplos-da-visao.ts grava a visao de cada um para o mod do herdr-app ter o que desenhar, e
+// o hooks/visao.test.ts parte deles e confere que cada um produz uma.
+
+import type { Grill, Leva, LevaAgente } from '../types/index.d.ts'
+import type { EntradaDaVisao } from './painel/dominio/visao.ts'
+
+const AGORA = Date.UTC(2026, 10, 28, 15, 0, 0)
+const min = (n: number) => AGORA - n * 60000
+const DOC = '2026-11-26 Painel da leva no herdr-app - entendimento do grill'
+
+const grill: Grill = {
+  id: 'g1',
+  pedido: 'Levar o painel da leva ao herdr-app',
+  inicio: min(17),
+  fim: min(14),
+  documento: DOC,
+  linha: `/macrex-skills:faz ${DOC}`,
+  fora: true,
+  perguntas: [
+    { id: 'p1', tema: 'Canal', pergunta: 'O painel aparece no lugar do pane ou ao lado dele?', resposta: 'No lugar do pane, na coluna da direita' },
+    { id: 'p2', tema: 'Sem o bloco', pergunta: 'E quando o layout do herdr-app não tem o bloco Faz?', resposta: 'Cai no pane de sempre' },
+    { id: 'p3', tema: 'Cliques', pergunta: 'Como os cliques do painel voltam para a sessão?', resposta: 'Pela mesma tabela de elementos, com o efeito de cada botão guardado pela key' },
+    { id: 'p4', tema: 'Máquina remota', pergunta: 'Terminais de uma máquina remota entram nesta leva?', resposta: 'sem resposta' },
+    { id: 'p5', tema: 'Modo', pergunta: 'Inline, sub-agents ou workflow?', resposta: 'Sub-agents, uma onda por dependência' },
+  ],
+}
+
+const leva: Leva = {
+  documento: DOC,
+  fase: 'implement',
+  fases: ['spec', 'tickets', 'implement'],
+  entradas: { spec: min(14), tickets: min(12), implement: min(10) },
+  inicio: min(14),
+  previsao: 25,
+  modo: 'sub-agents',
+  branch: 'leva/painel-herdr-app',
+  fechada: false,
+  custoInicio: 1,
+  custo: 4.12,
+  tickets: [
+    { id: 'T1', titulo: 'Espelho da árvore em JSON', estado: 'verde', onda: 1, previsao: 4, testes: '14/14', reparos: 0, inicioEm: min(10), fimEm: min(6.8), custo: 0.38, agentes: ['a1'], notas: 'A árvore do pane vai ao arvore.json a cada 400 ms.' },
+    { id: 'T2', titulo: 'Cliques devolvidos pela key', estado: 'verde', onda: 1, previsao: 5, testes: '9/9', reparos: 1, inicioEm: min(10), fimEm: min(3.9), custo: 0.71, agentes: ['a2'], notas: 'Os cliques voltam pela key de cada Button e Input. O reparo: a key do campo do filtro não entrava na tabela.' },
+    { id: 'T3', titulo: 'layout.select e layout.show', estado: 'verde', onda: 1, previsao: 3, testes: '6/6', reparos: 0, inicioEm: min(10), fimEm: min(7.5), custo: 0.29, agentes: ['a3'] },
+    { id: 'T4', titulo: 'Queda para o pane sem o bloco', estado: 'em-curso', onda: 2, previsao: 4, inicioEm: min(2.8), agentes: ['a4'] },
+    { id: 'T5', titulo: 'Teste e2e contra o golden', estado: 'pendente', onda: 3, previsao: 6 },
+  ],
+  itens: [{ fase: 'implement', titulo: 'Conciliação 1', estado: 'verde', detalhe: '3/3', inicioEm: min(3.6), fimEm: min(2.8) }],
+}
+
+const agente = (id: string, nome: string, estado: LevaAgente['estado'], inicio: number, extra: Partial<LevaAgente> = {}): LevaAgente => ({
+  id,
+  agentId: id,
+  tipo: 'agente',
+  nome,
+  modelo: 'claude-sonnet-5-5',
+  estado,
+  inicio: min(inicio),
+  ...extra,
+})
+const agentes: LevaAgente[] = [
+  agente('a1', 'T1 · espelho da árvore', 'concluido', 10, { duracao: 192000 }),
+  agente('a2', 'T2 · cliques pela key', 'concluido', 10, { duracao: 365000 }),
+  agente('a3', 'T3 · layout.select', 'concluido', 10, { duracao: 151000 }),
+  agente('a4', 'T4 · queda para o pane', 'rodando', 2.8, { atividade: min(0.2) }),
+  agente('a5', 'Explore · API do herdr-app', 'rodando', 12, { modelo: 'claude-haiku-5-5', atividade: min(11.3) }),
+]
+
+const arquivo = (caminho: string, mais: number, menos: number) => ({
+  caminho,
+  mais,
+  menos,
+  diff: `@@ -112,5 +112,7 @@ registrarNucleo(on, ctx)\n   const desenhar = () => {\n-    $.ui.render(pane, desenharPane(estado))\n+    const arvore = desenharPane(estado)\n+    $.ui.render(pane, arvore)\n+    if (noHerdr) espelhar(arvore)\n   }`,
+  patch: `diff --git a/${caminho} b/${caminho}\n`,
+})
+const codigo = [
+  arquivo('.claude-plugin/plugin.json', 1, 1),
+  arquivo('hooks/painel/desenho/espelho.ts', 86, 0),
+  arquivo('hooks/painel/features/fora-do-pane.ts', 41, 12),
+  arquivo('hooks/painel/features/nucleo.ts', 3, 1),
+  arquivo('hooks/painel/estado.ts', 9, 2),
+  arquivo('hooks/painel.test.ts', 44, 18),
+]
+const outros = Array.from({ length: 208 }, (_, i) => `skills/exemplo/arquivo-${String(i).padStart(3, '0')}.md`)
+
+const base: EntradaDaVisao = {
+  aba: 'resumo',
+  leva,
+  grill,
+  agentes,
+  skills: ['to-spec', 'to-tickets'],
+  historico: [],
+  base: { raiz: 'D:/ws/skills-publico', commit: 'a724478', soltos: [] },
+  codigo,
+  arvore: { arquivos: [...codigo.map(a => a.caminho), ...outros], novos: ['hooks/painel/desenho/espelho.ts'], mudados: codigo.map(a => a.caminho).filter(c => !c.endsWith('espelho.ts')) },
+  pastas: [],
+  aberto: null,
+  filtro: '',
+  soAlterados: null,
+  ticketsAbertos: [],
+  uso: {
+    sessao: { modelo: 'claude-fable-5-2', input_tokens: 38200, output_tokens: 21600, cache_read_input_tokens: 1000000, cache_creation_input_tokens: 60000 },
+    a1: { modelo: 'claude-sonnet-5-5', input_tokens: 6000, output_tokens: 4000, cache_read_input_tokens: 190000, cache_creation_input_tokens: 4000 },
+    a2: { modelo: 'claude-sonnet-5-5', input_tokens: 8000, output_tokens: 6000, cache_read_input_tokens: 250000, cache_creation_input_tokens: 4000 },
+    a3: { modelo: 'claude-sonnet-5-5', input_tokens: 5000, output_tokens: 4000, cache_read_input_tokens: 130000, cache_creation_input_tokens: 3000 },
+    a4: { modelo: 'claude-sonnet-5-5', input_tokens: 5500, output_tokens: 4300, cache_read_input_tokens: 84000, cache_creation_input_tokens: 2200 },
+    a5: { modelo: 'claude-haiku-5-5', input_tokens: 6100, output_tokens: 3400, cache_read_input_tokens: 84000, cache_creation_input_tokens: 2500 },
+  },
+  medida: { custo: 5.12, contexto: 41, janela: { kind: 'five_hour', percentUsed: 62, resetsAt: new Date(AGORA + 134 * 60000).toISOString() } },
+  permissao: null,
+  raiz: 'D:/ws/skills-publico',
+  agora: AGORA,
+}
+
+// a leva sem alerta: o agente sem saida ja concluiu
+const semAlerta = { ...base, agentes: agentes.map(a => (a.id === 'a5' ? { ...a, estado: 'concluido' as const, duracao: 60000 } : a)) }
+const grillNaTela: Grill = { ...grill, fora: undefined, tela: 'http://127.0.0.1:4321/g/skills-publico/20261128-142900?t=abc123' }
+// o grill em curso, aguardando a resposta da terceira pergunta
+const grillEmCurso: Grill = { ...grill, fora: undefined, documento: undefined, fim: undefined, linha: undefined, perguntas: [...grill.perguntas.slice(0, 2), { ...grill.perguntas[2]!, resposta: undefined }] }
+const concluidos = agentes.map(a => ({ ...a, estado: 'concluido' as const, duracao: a.duracao ?? 120000 }))
+const verdes = leva.tickets.map(t => ({ ...t, estado: 'verde' as const, fimEm: t.fimEm ?? min(0.5), inicioEm: t.inicioEm ?? min(2) }))
+
+export const EXEMPLOS: Record<string, EntradaDaVisao> = {
+  // cada aba com a leva em implement; o agente sem saida da o alerta da barra
+  resumo: base,
+  grill: { ...base, aba: 'grill' },
+  // a aba Grill com o grill em curso e a rodada na pagina da grill-tela: o Grill na tela vem no corpo
+  'grill-tela': { ...base, aba: 'grill', leva: null, agentes: [], codigo: [], grill: { ...grillEmCurso, tela: grillNaTela.tela } },
+  execucao: { ...base, aba: 'execucao', ticketsAbertos: ['T2'] },
+  // a aba Execucao com a leva na qualidade: os tickets verdes e os itens de Revisao, Correcoes e
+  // Qualidade, em cada estado (verde, vermelho, em curso sem detalhe e aguardando)
+  'execucao-fases': {
+    ...base,
+    aba: 'execucao',
+    agentes: concluidos,
+    leva: {
+      ...leva,
+      fase: 'qualidade',
+      fases: [...leva.fases, 'revisao', 'correcoes', 'qualidade'],
+      entradas: { ...leva.entradas, revisao: min(5), correcoes: min(3), qualidade: min(2) },
+      tickets: verdes,
+      itens: [
+        ...leva.itens!,
+        { fase: 'revisao', titulo: 'Standards', estado: 'verde', detalhe: '2 achados', inicioEm: min(5), fimEm: min(4), custoInicio: 4, custoFim: 4.2 },
+        { fase: 'revisao', titulo: 'Spec', estado: 'verde', detalhe: 'sem achados', inicioEm: min(5), fimEm: min(3.5), custoInicio: 4.2, custoFim: 4.35 },
+        { fase: 'correcoes', titulo: 'Ajustes', estado: 'vermelho', detalhe: '1 de 2', inicioEm: min(3), fimEm: min(2) },
+        { fase: 'qualidade', titulo: 'Testes', estado: 'verde', detalhe: '135/135', inicioEm: min(2), fimEm: min(1) },
+        { fase: 'qualidade', titulo: 'Build', estado: 'em-curso', inicioEm: min(1) },
+        { fase: 'qualidade', titulo: 'Validação do repositório', estado: 'em-curso', inicioEm: min(1), esperaDesde: min(0.5) },
+      ],
+    },
+  },
+  codigo: { ...base, aba: 'codigo', aberto: 'hooks/painel/features/nucleo.ts' },
+  // a sessao fora de um repositorio git: a aba Codigo so diz que nao ha com o que comparar
+  'codigo-sem-git': { ...semAlerta, aba: 'codigo', base: null, codigo: [], arvore: { arquivos: [], novos: [], mudados: [], semGit: true } },
+  uso: { ...base, aba: 'uso' },
+  // a barra em cada estado
+  'barra-prompt': { ...base, leva: null, agentes: [], codigo: [], grill: grillNaTela },
+  'barra-alerta': { ...semAlerta, leva: { ...leva, tickets: leva.tickets.map(t => (t.id === 'T3' ? { ...t, estado: 'vermelho' as const } : t)) }, permissao: { ferramenta: 'Bash' } },
+  'barra-nenhuma': semAlerta,
+  // o grill sem leva, aguardando a resposta da terceira pergunta: a barra do grill
+  'grill-sem-leva': { ...base, leva: null, agentes: [], codigo: [], grill: grillEmCurso },
+  // a leva fechada sem o /cpv, com o historico
+  'leva-fechada': {
+    ...semAlerta,
+    agentes: concluidos,
+    leva: {
+      ...leva,
+      fase: 'fechamento',
+      fases: [...leva.fases, 'revisao', 'correcoes', 'qualidade', 'fechamento'],
+      entradas: { ...leva.entradas, revisao: min(5), correcoes: min(3), qualidade: min(2), fechamento: min(0) },
+      itens: [...leva.itens!, { fase: 'revisao', titulo: 'Achados da revisão', estado: 'verde', detalhe: '2 achados', inicioEm: min(5), fimEm: min(3), custoInicio: 4, custoFim: 4.3 }],
+      fechada: true,
+      fim: min(0), tickets: verdes },
+    historico: [{ ...leva, documento: '2026-11-20 Leva anterior', fechada: true, fim: min(60 * 24 * 7), inicio: min(60 * 24 * 7 + 40), modelos: ['claude-sonnet-5-5'] }],
+  },
+  repouso: { ...base, leva: null, grill: null, agentes: [], codigo: [] },
+}

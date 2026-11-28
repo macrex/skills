@@ -40,12 +40,20 @@ https://github.com/user-attachments/assets/b1894356-3e85-48c4-9da4-b91bd38bb613
 
 | Aba do painel | Mostra |
 |---|---|
-| Geral | As fases, do grill à qualidade, cada uma com o estado e o tempo; com a leva, também os tickets com o portão, os passos da revisão, das correções e da qualidade e os sub-agentes, teammates e workflows com modelo e estado; fechada a leva, o lembrete do `/cpv` e o histórico das 5 últimas levas. O grill da grade abre a aba Grill. Só o botão Limpar, sempre ao lado do título, limpa o painel: tira o grill e a leva, aberta ou fechada, com o uso dela (a aberta perde a retomada); o `/clear` não mexe nele |
-| Diff | Os arquivos que a sessão mudou, com as linhas somadas e tiradas; o clique num arquivo abre o diff |
-| Grill | Cada pergunta do grill desta janela com a resposta, venha ela do terminal ou da página da `/grill-tela`, o cartão do grill na tela com a URL e o Abrir (também na aba Geral, e segue lá depois do sim), o botão Histórico, que abre o histórico de grills, e o prompt do `/faz leva` com os botões Clear, que roda o `/clear`, e Executar, que põe o texto exato na caixa de envio (quando o grill termina, o painel vem sozinho a esta aba, com o prompt no topo); fica até o Limpar da aba Geral |
-| Tickets | O portão e as notas de cada ticket |
-| Uso | Os tokens desde o início da leva, por modelo e por agente |
-| Arquivos | A árvore do projeto, sem o que o git ignora, com o nome do que a sessão criou em verde e do que ela alterou em amarelo, `•` na pasta fechada que tem algum deles e um filtro por trecho do caminho; o clique na pasta a abre e fecha, e o `›` do arquivo alterado ou novo abre embaixo dele o mesmo diff da aba Diff |
+| Resumo | O andamento da leva numa tela: o trilho das sete fases, do grill à qualidade, cada uma com o estado e o tempo, a marca `!` na fase que entrou sem a skill dela e a previsão da leva; e quatro blocos, cada um com o botão que leva à aba dele: o grill (respondidas, estado e tempo), a execução (tickets verdes, um segmento por ticket, o ticket em curso e os agentes vivos), o código (arquivos alterados, linhas somadas e tiradas e o total do projeto) e o uso (custo, janela de 5 horas e contexto). Fechada a leva, também o histórico das 5 últimas levas. Só o botão Limpar painel limpa o painel: tira o grill e a leva, aberta ou fechada, com o uso dela (a aberta perde a retomada); o `/clear` não mexe nele |
+| Grill | O pedido, o estado, o tempo e quantas perguntas foram respondidas; cada pergunta do grill desta janela com o tema e a resposta, venha ela do terminal ou da página da `/grill-tela`; o entendimento gravado; o botão Histórico, que abre o histórico de grills, e, enquanto o grill corre na tela, o Grill na tela, que abre a página dele. Fica até o Limpar painel da aba Resumo |
+| Execução | Os tickets verdes e a previsão da leva; por onda, cada ticket com o portão (testes e reparos), o modelo do agente, o tempo contra o previsto e o custo, e a conciliação da onda embaixo deles; o clique no ticket abre e fecha as notas do que ele entregou. Depois, os sub-agentes, teammates e workflows fora dos tickets, com modelo, estado e o aviso de sem saída, e os passos da revisão, das correções e da qualidade, com o custo de cada fase. O agente vivo tem o botão Parar |
+| Código | O repositório, quantos arquivos a sessão alterou e as linhas somadas e tiradas; a árvore do projeto, sem o que o git ignora, com `N` no arquivo que a sessão criou e `M` no que ela alterou, as linhas de cada um, `•` na pasta fechada que tem algum deles e um filtro por trecho do caminho; o clique na pasta a abre e fecha. O Só alterados deixa só eles, com as pastas sempre abertas, e já vem ligado quando a sessão mudou algum arquivo. O `›` do arquivo alterado ou novo abre o diff embaixo dele, um por vez: abrir outro fecha o anterior |
+| Uso | Os tokens desde o início da leva e o custo dela, a janela de 5 horas com o reinício, o contexto, e os tokens por modelo e por agente |
+
+Entre as abas e o conteúdo fica a **barra de ação**, com a ação da aba aberta: na aba Grill, o prompt do
+`/faz leva` com os botões Clear, que roda o `/clear`, Executar, que põe o texto exato na caixa de envio, e,
+com a página da `/grill-tela` aberta, Grill na tela; na aba Código, o arquivo com o diff aberto, com o
+Copiar diff e o Descartar. Sem ação da aba, ela mostra o que mais pede você, nesta ordem: o prompt ainda
+não executado, o grill que aguarda resposta (com o Abrir Grill), o alerta da vez (portão vermelho,
+permissão pendente, agente aguardando ou sem saída, com o Parar quando é de um agente vivo) e, fechada a
+leva, o lembrete do `/cpv`. Sem nada a pedir, a barra some. Quando o grill termina, o painel não troca de
+aba nem rola sozinho: o prompt aparece na barra em qualquer aba, e segue lá depois do Clear.
 
 `/faz` e `/cpv` só rodam quando você digita. A `/faz` precisa das skills do
 [Matt Pocock](https://github.com/mattpocock/skills). No Codex e no Pi ela segura a sessão com um `/goal`
@@ -71,9 +79,12 @@ sem Obsidian, pule o que fala de vault.
   liberou os mods, e sem eles o resto do plugin funciona igual.
 - No [herdr-app](https://herdr.dev), com o [painel-faz-herdr](https://github.com/macrex/painel-faz-herdr)
   instalado, o `/painel-macrex` e o Abrir painel da faixa mostram o painel **Faz** na coluna da direita, ao
-  lado de Files e Changes, no lugar do pane do terminal; o botão Faz da barra de abas o abre também. Cada
-  sessão no herdr-app roda o reparo dele, que repõe o painel e o botão quando outro instalador os tira. Num
-  layout sem o painel, abre o pane de sempre.
+  lado de Files e Changes, no lugar do pane do terminal; o botão Faz da barra de abas o abre também. Lá, a
+  partir da versão 1.23.0 do plugin, o painel tem desenho próprio de aplicativo, com as mesmas cinco abas: a fonte de interface do app, pílulas
+  e barras de progresso, o cabeçalho e as abas parados no topo e a barra de ação parada no rodapé. Com um
+  painel-faz-herdr de antes desse desenho, ele segue aparecendo em células, igual ao pane: atualize-o com
+  `git pull` e `node instalar.mjs`. Cada sessão no herdr-app roda o reparo dele, que repõe o painel e o
+  botão quando outro instalador os tira. Num layout sem o painel, abre o pane de sempre.
 - Depois de instalar ou atualizar, reinicie a sessão (`claude --continue` mantém a conversa); até lá
   vale a versão anterior.
 - No Windows o plugin chama `python3`: se só existe `python`, ponha um `python3` no PATH.

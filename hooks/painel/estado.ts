@@ -15,7 +15,7 @@ export type Contexto = {
   // isso, cada um somava mais um tique por segundo
   tiques: ReturnType<EngineInterface['clock']['every']>[]
   // o que so a sessao guarda, da que acaba pelo /clear ou pelo /resume para a nova
-  herdado: (Pick<Estado, 'aba' | 'base' | 'codigo' | 'abertos' | 'arvore' | 'pastas' | 'filtro' | 'uso' | 'agentes'> & { grill: string | undefined }) | null
+  herdado: (Pick<Estado, 'aba' | 'ticketsAbertos' | 'base' | 'codigo' | 'aberto' | 'arvore' | 'pastas' | 'filtro' | 'soAlterados' | 'uso' | 'agentes'> & { grill: string | undefined }) | null
   // o Limpar apertado: os marcos da leva ou do grill que saiu seguem sem recusa
   limpo: boolean
   // a /faz invocada, que o grilling seguinte consome
@@ -25,8 +25,8 @@ export type Contexto = {
   // ponytail: vive no ctx, e o hot reload a perde; a resposta fica na pagina
   rodadaNaTela: { url: string; n: number; questions: Perguntas; textos: string[] } | null
   // a sessao num terminal do herdr-app: a pasta que ela divide com o mod painel-macrex de la, o
-  // ultimo pedido rodado, a ultima arvore gravada e se o painel de la esta a vista
-  herdr: { dir: string; ultimo: number; texto: string; visivel: boolean } | null
+  // ultimo pedido rodado, a ultima arvore e os ultimos dados gravados e se o painel de la esta a vista
+  herdr: { dir: string; ultimo: number; texto: string; dados: string; visivel: boolean } | null
 }
 
 export const chave = (cwd: string) => `leva:${cwd}`

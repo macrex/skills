@@ -1,19 +1,17 @@
-// As primitivas do desenho do pane, comuns a todas as abas: a raiz, a barra de abas, o cabecalho, a
-// tela, o cartao, a linha larga e o diff de um arquivo. Puras: os elementos vem do $.ui.resolve e os
-// efeitos, ligados ao $, das acoes que o nucleo monta.
+// As primitivas do desenho do pane, comuns a todas as abas: a casca desenhada da visao (o cabecalho
+// da leva, a barra de abas e a barra de acao), a tela, o cartao, a linha larga, o botao de uma acao e
+// o diff de um arquivo. Puras: os elementos vem do $.ui.resolve e os efeitos, ligados ao $, das acoes
+// que o nucleo monta.
 
 import type { ElementTable, RenderElement, UiPressArgument } from 'claude-code'
-import type { CodigoArquivo, LevaAgente, LevaItem, LevaTicket } from '../../../types/index.d.ts'
-import { ABAS, LARANJA, FUNDO, CARTAO, TEXTO, APAGADO } from '../dominio/vocabulario.ts'
+import { LARANJA, FUNDO, CARTAO, CHIP, TEXTO, APAGADO, VERDE, VERMELHO, AMARELO } from '../dominio/vocabulario.ts'
 import type { Aba } from '../dominio/vocabulario.ts'
-import { pedacos } from '../dominio/diff.ts'
+import type { Acao, Visao } from '../dominio/visao.ts'
 
 // o que o h devolve, e uma parte de linha larga: o texto e as props do Text dele
-export type Desenho = ReturnType<typeof h>
+type Desenho = ReturnType<typeof h>
 export type Parte = [string, Record<string, unknown>?]
-// a linha do ticket e a do item: o portao e o tempo
-export type ComPortao = { estado: LevaTicket['estado'] | LevaItem['estado']; detalhe?: string; reparos?: number; inicioEm?: number; fimEm?: number; esperaMs?: number; esperaDesde?: number; custo?: number }
-// o mobile nao tem Input: a aba Arquivos o pede como sempre pediu
+// o mobile nao tem Input: a aba Codigo o pede
 export type Elementos = ElementTable<'terminal' | 'desktop' | 'vscode'>
 // os efeitos dos botoes e do campo, que o nucleo liga ao $
 export type Acoes = {
@@ -22,51 +20,80 @@ export type Acoes = {
   alternarDiff: (caminho: string) => unknown
   alternarPasta: (caminho: string) => unknown
   filtrar: (texto: string) => unknown
-  copiar: (a: CodigoArquivo, press?: UiPressArgument) => unknown
+  soAlterados: (ligado: boolean) => unknown
+  copiar: (caminho: string, press?: UiPressArgument) => unknown
   descartar: (caminho: string) => unknown
-  parar: (a: LevaAgente) => unknown
-  abrirTela: (url: string) => unknown
+  // o agente vivo, pela key do Parar dele (agente:parar:<id>)
+  parar: (key: string) => unknown
+  // o ticket da aba Execucao, que abre e fecha as notas
+  alternarTicket: (id: string) => unknown
+  abrirTela: () => unknown
   abrirHistorico: () => unknown
   clear: () => unknown
   executar: (texto: string) => unknown
 }
 export type Primitivas = ReturnType<typeof primitivas>
 
-export function primitivas(elementos: Elementos, { aba, arquivos, linhas, colunas }: { aba: Aba; arquivos: CodigoArquivo[]; linhas?: number; colunas?: number }, acoes: Acoes) {
+export function primitivas(elementos: Elementos, { visao, linhas, colunas }: { visao: Visao; linhas?: number; colunas?: number }, acoes: Acoes) {
   const { Box, Text, Button, Code, Input } = elementos
-  // a barra de abas: os nomes sem moldura e sem numero, as inativas apagadas e a ativa sublinhada em
-  // laranja (o Button nao tem cor, a linha e um Text da largura do nome)
+  const apagado = (texto: string) => h(Text, { color: APAGADO }, texto)
+  const negrito = (texto: string) => h(Text, { bold: true, color: TEXTO }, texto)
+  // o botao de uma acao da visao, com a key e o rotulo dela. O painel do herdr-app devolve so a key,
+  // e a visao a manda uma vez so por arvore
+  const botao = (a: Acao, onPress: (press: UiPressArgument) => unknown) => h(Button, { key: a.key, label: a.rotulo, dimColor: true, onPress })
+  // o cabecalho da leva (ou do grill, ou da sessao): a linha de cima em laranja e o titulo embaixo,
+  // a esquerda; o tempo total e a fase em curso a direita
+  const { sobre, titulo, tempo, fase } = visao.cabecalho
+  const cabecalho = h(
+    Box,
+    { justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 1 },
+    h(Box, { flexDirection: 'column', flexShrink: 1 }, h(Text, { color: LARANJA }, sobre), negrito(titulo)),
+    h(Box, { flexDirection: 'column', alignItems: 'flex-end', flexShrink: 0, marginLeft: 2 }, tempo && negrito(tempo), fase && h(Text, { color: fase.estado === 'em-curso' ? LARANJA : VERDE }, fase.texto)),
+  )
+  // a barra de abas: os nomes sem moldura, com o selo ao lado, as inativas apagadas e a ativa
+  // sublinhada em laranja (o Button nao tem cor, a linha e um Text da largura do nome)
   const abas = h(
     Box,
-    { gap: 2, marginBottom: 1, flexWrap: 'wrap' },
-    ...Object.entries(ABAS).map(([qual, nome]) => {
-      const label = qual === 'codigo' && arquivos.length > 0 ? `${nome} (${arquivos.length})` : nome
+    { columnGap: 2, marginBottom: 1, flexWrap: 'wrap' },
+    ...visao.abas.map(({ id, nome, key, selo }) => {
+      const label = selo ? `${nome} ${selo}` : nome
       return h(
         Box,
         { flexDirection: 'column' },
-        h(Button, { key: `aba:${qual}`, label, plain: true, ...(qual !== aba && { dimColor: true }), onPress: () => acoes.trocarAba(qual as Aba) }),
-        qual === aba && h(Text, { color: LARANJA }, '━'.repeat(label.length)),
+        h(Button, { key, label, plain: true, ...(id !== visao.aba && { dimColor: true }), onPress: () => acoes.trocarAba(id) }),
+        id === visao.aba && h(Text, { color: LARANJA }, '━'.repeat(label.length)),
       )
     }),
   )
+  // a barra de acao, logo abaixo das abas (o pane nao tem regiao fixa): um tom acima do fundo, e
+  // sem linha quando nao ha nada a pedir
+  const faixa = (...filhos: unknown[]) => h(Box, { backgroundColor: CHIP, paddingX: 1, columnGap: 2, flexWrap: 'wrap' }, ...filhos)
+  const barraDeAcao = () => {
+    const b = visao.barra
+    if (!b) return null
+    if (b.tipo === 'prompt') {
+      // o Executar leva o texto exato a caixa de envio: copiado da tela, o terminal parte a linha
+      // longa e um nome de skill partido nao autoriza a skill
+      const botoes = h(Box, { columnGap: 2, flexWrap: 'wrap' }, apagado('Prompt'), botao(b.clear, () => acoes.clear()), botao(b.executar, () => acoes.executar(b.texto)), b.tela && botao(b.tela, () => acoes.abrirTela()))
+      return h(Box, { flexDirection: 'column', backgroundColor: CHIP, paddingX: 1 }, botoes, h(Code, { source: b.texto }))
+    }
+    if (b.tipo === 'diff') {
+      const linhas = h(Text, {}, h(Text, { color: VERDE }, `+${b.mais}`), ' ', h(Text, { color: VERMELHO }, `-${b.menos}`))
+      return faixa(h(Text, { color: TEXTO }, b.caminho), linhas, botao(b.copiar, press => acoes.copiar(b.caminho, press)), botao(b.descartar, () => acoes.descartar(b.caminho)))
+    }
+    if (b.tipo === 'grill') return faixa(h(Text, { color: LARANJA }, b.texto), botao(b.abrir, () => acoes.trocarAba('grill')))
+    if (b.tipo === 'cpv') return faixa(h(Text, { color: AMARELO }, b.texto))
+    const parar = b.parar
+    return faixa(h(Text, { color: b.vermelho ? VERMELHO : AMARELO }, b.mais > 0 ? `${b.texto} · mais ${b.mais}` : b.texto), parar && botao(parar, () => acoes.parar(parar.key)))
+  }
+  const barra = barraDeAcao()
   // o fundo pinta o pane inteiro, nao so as linhas com texto: a raiz ocupa a altura do corpo
   const raiz = { flexDirection: 'column', backgroundColor: FUNDO, minHeight: linhas, paddingX: 2, paddingY: 1 }
   // a largura de dentro de um cartao: o corpo menos a margem da raiz e a do cartao
   const largura = (colunas ?? 64) - 8
-  const apagado = (texto: string) => h(Text, { color: APAGADO }, texto)
-  // o nome da aba em laranja, com o titulo embaixo, a esquerda; o rotulo e o valor grande (o
-  // total) a direita. A marca do repositorio fica so na pagina da grill-tela
-  const negrito = (texto: string) => h(Text, { bold: true, color: TEXTO }, texto)
-  const cabecalho = (titulo: string | Desenho, rotulo: string, valor: string) =>
-    h(
-      Box,
-      { justifyContent: 'space-between', alignItems: 'flex-end' },
-      h(Box, { flexDirection: 'column', flexShrink: 1 }, h(Text, { color: LARANJA }, ABAS[aba]), typeof titulo === 'string' ? negrito(titulo) : titulo),
-      h(Box, { flexDirection: 'column', alignItems: 'flex-end', flexShrink: 0, marginLeft: 2 }, apagado(rotulo), negrito(valor)),
-    )
-  // a aba desenhada: as abas, o cabecalho e as secoes
+  // a aba desenhada: a casca e, embaixo, as secoes do corpo
   // o h devolve RenderNode ou null, e o Box e sempre o elemento
-  const tela = (titulo: string | Desenho, rotulo: string, valor: string, ...secoes: unknown[]) => h(Box, raiz, abas, cabecalho(titulo, rotulo, valor), ...secoes) as RenderElement
+  const tela = (...secoes: unknown[]) => h(Box, raiz, cabecalho, abas, barra, ...secoes) as RenderElement
   // cada secao e um cartao preenchido um tom abaixo do fundo, com o titulo apagado (ou o elemento dado)
   const cartao = (titulo: string | Desenho, ...filhos: unknown[]) =>
     h(Box, { flexDirection: 'column', backgroundColor: CARTAO, paddingX: 2, paddingY: 1, marginTop: 1 }, typeof titulo === 'string' ? apagado(titulo) : titulo, ...filhos)
@@ -79,15 +106,8 @@ export function primitivas(elementos: Elementos, { aba, arquivos, linhas, coluna
     const parte = ([t, p]: Parte) => h(Text, p ?? {}, t)
     return h(Text, { color: TEXTO, ...props }, ...esq.map(parte), h(Text, {}, ' '.repeat(Math.max(1, larg - tam(esq) - tam(direita)))), ...direita.map(parte))
   }
-  // o diff de um arquivo da aba Diff, aberto na aba Diff ou na Arquivos; o cabecalho do diff aberto:
-  // Copiar diff, com o patch inteiro, e Descartar
-  const botoesDoDiff = (a: CodigoArquivo) =>
-    h(
-      Box,
-      { gap: 2, paddingX: 1 },
-      h(Button, { key: `diff:copiar:${a.caminho}`, label: 'Copiar diff', dimColor: true, onPress: (press: UiPressArgument) => acoes.copiar(a, press) }),
-      h(Button, { key: `diff:descartar:${a.caminho}`, label: 'Descartar', dimColor: true, onPress: () => acoes.descartar(a.caminho) }),
-    )
-  const diffDe = (a: CodigoArquivo) => [botoesDoDiff(a), ...(a.diff ? pedacos(a.diff).map(source => h(Code, { source, format: 'diff', path: a.caminho })) : [apagado('  binário, sem diff de texto')])]
-  return { Box, Text, Button, Code, Input, abas, raiz, largura, linhas, colunas, apagado, negrito, cabecalho, tela, cartao, linhaLarga, diffDe }
+  // o diff do arquivo aberto na aba Codigo, nos pedacos que a visao traz; o Copiar diff e o Descartar
+  // dele ficam na barra de acao
+  const diffDe = (caminho: string, pedacos: string[]) => pedacos.map(source => h(Code, { source, format: 'diff', path: caminho }))
+  return { Box, Text, Button, Input, largura, linhas, colunas, apagado, negrito, botao, tela, cartao, linhaLarga, diffDe }
 }

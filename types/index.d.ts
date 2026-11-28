@@ -60,7 +60,7 @@ export type Leva = {
   itens?: LevaItem[]
   sujos?: string[]
   modo?: 'inline' | 'sub-agents' | 'workflow'
-  // o branch da leva (marco fase implement), que as abas Diff e Arquivos seguem enquanto o git o acha
+  // o branch da leva (marco fase implement), que a aba Codigo segue enquanto o git o acha
   branch?: string
   fechada: boolean
   // a hora em que o /cpv rodou depois do fechamento
@@ -100,7 +100,7 @@ export type LevaAgente = {
   atividade?: number
   // veio da sessao de antes do /clear ou do /resume
   herdado?: boolean
-  // aberto sem leva aberta: so alimenta o alerta, fora do cartao Sub-agentes
+  // aberto sem leva aberta: so alimenta o alerta, fora do cartao Fora dos tickets
   foraDaLeva?: boolean
 }
 
@@ -124,7 +124,7 @@ export type Grill = {
   fim?: number
   // a linha da leva que o /faz imprimiu ao fim do grill (marco linha)
   linha?: string
-  // fora da aba Painel (o inicio da leva); a aba Grill o guarda ate o Limpar do Painel
+  // fora do Resumo (o inicio da leva); a aba Grill o guarda ate o Limpar painel
   fora?: boolean
   // a URL da pagina da grill-tela que o grill consulta, enquanto ela esta aberta
   tela?: string
@@ -136,7 +136,7 @@ export type Grill = {
   registro?: string
 }
 
-// A base da aba Diff, tirada no inicio da sessao.
+// A base do diff da sessao, tirada no inicio dela.
 export type CodigoBase = {
   raiz: string
   // o commit do working tree de entao (git stash create), ou o HEAD se estava limpo
@@ -155,7 +155,7 @@ export type CodigoArquivo = {
   patch: string
 }
 
-// A arvore do projeto da aba Arquivos: os caminhos que o git nao ignora, e os criados na sessao;
+// A arvore do projeto da aba Codigo: os caminhos que o git nao ignora, e os criados na sessao;
 // semGit, a raiz nao esta num repositorio git ou o git nao rodou.
 export type Arvore = {
   arquivos: string[]
@@ -184,17 +184,22 @@ declare module 'claude-code' {
       grill: Grill | null
       // o grill foi aberto nesta sessao: so ele leva o AskUserQuestion a pagina
       grillDaSessao: boolean
-      aba: 'painel' | 'codigo' | 'grill' | 'tickets' | 'uso' | 'arquivos'
+      aba: 'resumo' | 'grill' | 'execucao' | 'codigo' | 'uso'
+      // os ids dos tickets abertos na aba Execucao, que mostram as notas
+      ticketsAbertos: string[]
       // por loop: 'sessao' para o principal, o agentId para cada sub-agente
       uso: Record<string, UsoDoLoop>
       medida: LevaMedida | null
       base: CodigoBase | null
       codigo: CodigoArquivo[]
-      abertos: string[]
+      // o arquivo com o diff aberto na aba Codigo: um so, abrir outro fecha o anterior
+      aberto: string | null
       arvore: Arvore | null
       // as pastas abertas da arvore, com / no fim
       pastas: string[]
       filtro: string
+      // o So alterados da aba Codigo; null, sem escolha: ligado quando a sessao ja mudou algum arquivo
+      soAlterados: boolean | null
       // as chaves dos alertas ja avisados num toast
       alertados: string[]
       // a permissao pendente, o loop que a pediu (sem agentId, o principal) e desde quando

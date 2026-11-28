@@ -37,6 +37,6 @@ export function register(on: On, options: PluginOptions) {
   registrarCompactacao(on) // session.compact
   registrarNotificacao(on) // session.append
   registrarFerramentas(on, ctx) // tool.call sem filtro
-  registrarPane(on, ctx) // command.run, ui.render do Pane
+  registrarPane(on, ctx) // command.run, ui.press do Abrir painel da faixa, ui.render do Pane
   registrarForaDoPane(on, ctx) // ui.render do AbovePrompt, do Spinner e do ToolUse
 }

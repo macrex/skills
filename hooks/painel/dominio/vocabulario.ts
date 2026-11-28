@@ -47,25 +47,31 @@ export const AZUL = '#7aa2f7'
 export const VERMELHO = '#f7768e'
 export const AMARELO = '#e0af68'
 export const SKILL_DA_FASE: Record<string, string> = { spec: 'to-spec', tickets: 'to-tickets', implement: 'implement-spec', revisao: 'code-review' }
-// o nome de cada fase no chip, o da skill que a cumpre (o implement, curto, sem o -spec); o
-// fechamento nao vira chip, vira o aviso do /cpv
+// o nome de cada fase na faixa e no spinner, o da skill que a cumpre (o implement, curto, sem o
+// -spec); o fechamento nao tem nome, vira o aviso do /cpv
 export const ROTULO: Record<string, string> = { ...SKILL_DA_FASE, implement: 'implement', correcoes: 'correções', qualidade: 'qualidade' }
 export const FIM_DE_TAREFA: Record<string, LevaAgente['estado']> = { completed: 'concluido', failed: 'falhou', killed: 'parado', stopped: 'parado' }
 export const DO_AGENTE = { rodando: ['rodando', LARANJA], aguardando: ['aguardando', AMARELO], concluido: ['concluído', VERDE], falhou: ['falhou', VERMELHO], parado: ['parado', APAGADO] } as const
+// a marca e a cor de cada estado do portao de um ticket ou de um item, no pane; o texto do estado vem da visao
+export const DO_PORTAO = { pendente: ['', APAGADO], 'em-curso': ['◐', LARANJA], aguardando: ['◌', AMARELO], verde: ['✓', VERDE], vermelho: ['✗', VERMELHO] } as const
 // o status da lista oficial ($.agent.list) no estado do painel; um status fora daqui nao mexe no agente
 export const DA_LISTA: Record<string, LevaAgente['estado']> = { pending: 'rodando', running: 'rodando', waiting: 'aguardando', idle: 'aguardando', completed: 'concluido', failed: 'falhou', killed: 'parado' }
 export const VIVOS = ['rodando', 'aguardando']
 // o agente rodando sem ferramenta ha mais que isto mostra ha quanto tempo esta sem saida
 export const SEM_SAIDA = 10 * 60 * 1000
-export const ABAS = { painel: 'Geral', codigo: 'Diff', grill: 'Grill', tickets: 'Tickets', uso: 'Uso', arquivos: 'Arquivos' }
+// as cinco abas do painel
+export const ABAS = { resumo: 'Resumo', grill: 'Grill', execucao: 'Execução', codigo: 'Código', uso: 'Uso' }
 export type Aba = keyof typeof ABAS
+// o trilho das fases do Resumo, com o nome de cada uma: o grill na frente; o fechamento nao entra, vira o aviso do /cpv
+export const TRILHO: Record<string, string> = { grill: 'grill', spec: 'spec', tickets: 'tickets', implement: 'implement', revisao: 'revisão', correcoes: 'correções', qualidade: 'qualidade' }
 export const TOKENS = ['input_tokens', 'output_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens'] as const
 export type Tokens = Record<(typeof TOKENS)[number], number>
 // os caracteres de controle que um Code recusa: todos menos tab e quebra de linha
 export const CONTROLE = /[\u0000-\u0008\u000b-\u001f\u007f]/g
-// a linha das abas, o sublinhado da ativa e a margem embaixo dela
-export const LINHAS_DAS_ABAS = 3
-// as ferramentas que mudam arquivo: depois de cada uma, a aba Diff ou a Arquivos aberta se refaz
+// as linhas acima do corpo: as duas do cabecalho e a margem dele; a linha das abas, o sublinhado da
+// ativa e a margem embaixo dela
+export const LINHAS_DA_CASCA = 6
+// as ferramentas que mudam arquivo: depois de cada uma, a aba Codigo aberta se refaz
 export const MUDAM = ['Edit', 'Write', 'NotebookEdit', 'Bash', 'PowerShell']
 // o maior source que um Code desenha e 10000; a folga e do cabecalho recontado
 export const LIMITE_DO_CODE = 9900

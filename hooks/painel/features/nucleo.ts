@@ -11,9 +11,11 @@ import type { Aba, Marco } from '../dominio/vocabulario.ts'
 import { nomeDa, somar, porcento, custoDosTokens, tabelaDeTempos, prevista } from '../dominio/formato.ts'
 import { TIME_MD, calibracao, comCalibracao, comLeva, medianas, pelaBase, previsaoDaLeva } from '../dominio/tempos.ts'
 import { novoId, semSkill, retoma, doInicio, aplicar, aplicarNoGrill, naTela } from '../dominio/marcos.ts'
-import { vivo, idDeParar, alertas } from '../dominio/alertas.ts'
+import { vivo, idDeParar, keyDeParar, alertas } from '../dominio/alertas.ts'
 import { arquivosDoDiff } from '../dominio/diff.ts'
 import { semBarra } from '../dominio/arvore.ts'
+import { visao as montarVisao } from '../dominio/visao.ts'
+import type { EntradaDaVisao, Visao } from '../dominio/visao.ts'
 import { rotaDa, idDaTela, NAO_RESPOSTA, questoesDaTela, respostasDaTela } from '../dominio/grill-tela.ts'
 import type { RespostaDaTela, EstadoDaTela, AvisoDaTela, Perguntas, QuestaoDaTela } from '../dominio/grill-tela.ts'
 import { chave, chaveDoHistorico, chaveDoGrill, chaveAntigaDoGrill, GRILLS_POR_WORKSPACE } from '../estado.ts'
@@ -23,12 +25,11 @@ import type { Acoes, Elementos } from '../desenho/primitivas.ts'
 import { espelho } from '../desenho/espelho.ts'
 import type { Pedido } from '../desenho/espelho.ts'
 import { abaRepouso } from '../desenho/aba-repouso.ts'
-import { abaDiff } from '../desenho/aba-diff.ts'
-import { abaArquivos } from '../desenho/aba-arquivos.ts'
-import { abaTickets } from '../desenho/aba-tickets.ts'
-import { abaUso } from '../desenho/aba-uso.ts'
+import { abaResumo } from '../desenho/aba-resumo.ts'
 import { abaGrill } from '../desenho/aba-grill.ts'
-import { geralDoGrill, geralDaLeva } from '../desenho/aba-geral.ts'
+import { abaExecucao } from '../desenho/aba-execucao.ts'
+import { abaCodigo } from '../desenho/aba-codigo.ts'
+import { abaUso } from '../desenho/aba-uso.ts'
 
 // os matchers dos on() moram neste arquivo: o validate so le o valor de um const declarado nele
 const PANE = 'painel-macrex'
@@ -48,16 +49,22 @@ const GRILL = atom({ plugin: 'macrex-skills', key: 'grill' }, null)
 // Se o grill foi aberto nesta sessao (pelo marco grill ou pelo grilling da /faz), so no $.state:
 // o grill que o store traz de outra sessao, talvez abandonado, nao leva o AskUserQuestion a pagina.
 const GRILL_DA_SESSAO = atom({ plugin: 'macrex-skills', key: 'grillDaSessao' }, false)
-// A aba do pane, so na sessao.
-const ABA = atom({ plugin: 'macrex-skills', key: 'aba' }, 'painel')
-// A base da aba Diff, tirada no inicio da sessao; os arquivos que a sessao mudou desde ela, e os abertos.
+// A aba do pane, so na sessao; a que o estado de antes da atualizacao guarda e nao existe mais cai na Resumo (a visao).
+const ABA = atom({ plugin: 'macrex-skills', key: 'aba' }, 'resumo')
+// Os tickets abertos na aba Execucao, que mostram as notas, so na sessao.
+// shortcut: o id aberto numa leva segue aberto na seguinte que o repetir; limpar no inicio da leva, se incomodar
+const TICKETS_ABERTOS = atom({ plugin: 'macrex-skills', key: 'ticketsAbertos' }, [])
+// A base do diff da sessao, tirada no inicio dela; os arquivos que a sessao mudou desde ela, e o
+// que esta com o diff aberto (um so: abrir outro fecha o anterior).
 const BASE = atom({ plugin: 'macrex-skills', key: 'base' }, null)
 const CODIGO = atom({ plugin: 'macrex-skills', key: 'codigo' }, [])
-const ABERTOS = atom({ plugin: 'macrex-skills', key: 'abertos' }, [])
-// A aba Arquivos, so na sessao: a arvore do projeto lida do git, as pastas abertas e o filtro.
+const ABERTO = atom({ plugin: 'macrex-skills', key: 'aberto' }, null)
+// A arvore do projeto lida do git, as pastas abertas e o filtro da aba Codigo, so na sessao.
 const ARVORE = atom({ plugin: 'macrex-skills', key: 'arvore' }, null)
 const PASTAS = atom({ plugin: 'macrex-skills', key: 'pastas' }, [])
 const FILTRO = atom({ plugin: 'macrex-skills', key: 'filtro' }, '')
+// O So alterados da aba Codigo, so na sessao; sem escolha (null), a visao o liga quando a sessao ja mudou algum arquivo.
+const SO_ALTERADOS = atom({ plugin: 'macrex-skills', key: 'soAlterados' }, null)
 // Os tokens de cada turno desde o inicio da leva (ou da sessao, antes dela), so na sessao.
 const USO = atom({ plugin: 'macrex-skills', key: 'uso' }, {})
 // A ultima medida da sessao (session.measure): o custo, o contexto e a janela de 5 h, so na sessao.
@@ -102,7 +109,7 @@ async function salvarGrillNovo($: EngineInterface, grill: Grill) {
   for (const velho of (await grillsDo($, raiz)).slice(GRILLS_POR_WORKSPACE)) await $.store.delete(chaveDoGrill(raiz, velho.id))
 }
 
-// Tira o grill da aba Geral quando a leva comeca; a aba Grill o guarda ate o Limpar.
+// Tira o grill do Resumo quando a leva comeca; a aba Grill o guarda ate o Limpar.
 async function tirarGrillDaTela($: EngineInterface) {
   const grill = await read($, GRILL)
   if (!naTela(grill)) return
@@ -114,7 +121,7 @@ async function tirarGrillDaTela($: EngineInterface) {
 // As rodadas da grill-tela no grill, pelo estado da pagina: a rodada aberta entra aguardando, a
 // respondida traz a escolha (e o comentario); a pergunta que ja esta no grill muda no lugar, a
 // nova entra no fim. A pagina que voltou ao CLI ou terminou encerra a consulta (telaFim); a URL
-// fica no grill, para o cartao do grill na tela. A consulta que falha so pula a volta: o servidor
+// fica no grill, para o Grill na tela da barra de acao. A consulta que falha so pula a volta: o servidor
 // e um so por maquina e persiste, e a falha passageira nao para a consulta.
 async function sincronizarTela($: EngineInterface) {
   const daTelaAgora = await read($, GRILL)
@@ -268,7 +275,7 @@ async function ouvirTela($: EngineInterface, ctx: Contexto) {
   }
 }
 
-// de volta ao CLI: a pagina e avisada, e a rodada que ficou aberta nela sai da aba Grill; a URL fica no cartao
+// de volta ao CLI: a pagina e avisada, e a rodada que ficou aberta nela sai da aba Grill; a URL fica no grill
 async function voltarAoTerminal($: EngineInterface, url: string | undefined, n: number, motivo: `${string} ${string}`) {
   $.ui.toast(`Grill de volta ao terminal: ${motivo}`)
   if (url) await rodarTela($, ['cli', url])
@@ -280,7 +287,7 @@ async function voltarAoTerminal($: EngineInterface, url: string | undefined, n: 
   return { motivo }
 }
 
-// O Abrir do cartao do grill na tela e o Historico da aba Grill: a grill-tela sobe o servidor se ele caiu e
+// O Grill na tela da barra de acao e o Historico da aba Grill: a grill-tela sobe o servidor se ele caiu e
 // abre o navegador; o toast diz o que nao deu. O servidor que subiu noutra porta muda a URL, e o
 // grill passa a guardar a de agora.
 async function abrirTela($: EngineInterface, url: string) {
@@ -342,7 +349,7 @@ async function sugerirLinha($: EngineInterface, depoisDoClear: boolean) {
   if (depoisDoClear ? !executada : doGrill) $.prompt.suggest({ text: grill.linha }).catch(() => {})
 }
 
-// O botao Limpar da aba Geral, sempre ao lado do titulo e o unico que limpa (o /clear nao mexe no
+// O botao Limpar painel do Resumo, o unico que limpa (o /clear nao mexe no
 // painel): o grill desta janela sai de todas as abas e do store (o de outra janela fica), e a leva, aberta ou fechada, sai com os
 // agentes e o uso dela; o historico fica para a proxima fechada. A leva aberta limpa perde a retomada.
 async function limpar($: EngineInterface) {
@@ -366,7 +373,7 @@ async function git($: EngineInterface, cwd: string, args: string[], aceito = 0) 
 }
 const naoRastreados = async ($: EngineInterface, raiz: string) => (await git($, raiz, ['ls-files', '--others', '--exclude-standard', '-z'])).split('\0').filter(Boolean)
 
-// Tira a base da aba Diff uma vez por sessao: o hot reload roda o session.start de novo.
+// Tira a base do diff da sessao uma vez por sessao: o hot reload roda o session.start de novo.
 // ponytail: um repositorio por sessao, o do cwd do inicio; o nao rastreado de antes que a sessao
 // mudou fica fora
 async function marcarBase($: EngineInterface, cwd: string) {
@@ -382,7 +389,7 @@ async function marcarBase($: EngineInterface, cwd: string) {
 }
 
 // A ponta (o commit) do branch da leva, na fase implement, enquanto a leva tem um e o git o acha em
-// `raiz`; sem ela, as abas Diff e Arquivos leem a working tree, onde o squash pos tudo da leva
+// `raiz`; sem ela, a aba Codigo le a working tree, onde o squash pos tudo da leva
 // depois do implement. O refs/heads/ deixa o nome fora das opcoes do git.
 async function pontaDaLeva($: EngineInterface, raiz: string) {
   const leva = await read($, LEVA)
@@ -391,7 +398,7 @@ async function pontaDaLeva($: EngineInterface, raiz: string) {
   return (r.exitCode === 0 && r.stdout.trim()) || undefined
 }
 
-// Refaz a lista da aba Diff: o working tree contra a base, e os nao rastreados novos inteiros; com o
+// Refaz o diff da sessao: o working tree contra a base, e os nao rastreados novos inteiros; com o
 // branch da leva, a base contra a ponta dele.
 async function atualizarCodigo($: EngineInterface) {
   const base = await read($, BASE)
@@ -441,16 +448,23 @@ async function lerArvore($: EngineInterface) {
   } catch {}
 }
 
-// as abas que se refazem ao abrir e depois de cada ferramenta que muda arquivo; a Arquivos abre o
-// diff do arquivo mudado, entao refaz o da aba Diff tambem
-async function refazer($: EngineInterface, aba: Aba) {
-  if (aba === 'codigo' || aba === 'arquivos') await atualizarCodigo($)
-  if (aba === 'arquivos') await lerArvore($)
+// o painel a vista: o pane aberto ou, no herdr-app, o painel de la a mostra. Sem a lista dos panes
+// (o host que nao a da) ele conta como fechado: quem pergunta e o tool.call, que a falha derrubaria
+// a mesma conta esta na faixa (fora-do-pane.ts): o validate nao segue o $ por um import; mudou aqui, muda la
+const aVista = async ($: EngineInterface, ctx: Contexto) => Boolean(ctx.herdr?.visivel) || (await $.ui.panes().catch(() => [])).some(pane => pane.id === PANE)
+
+// a aba Codigo se refaz ao abrir e depois de cada ferramenta que muda arquivo: o diff da sessao e a
+// arvore do projeto. As outras, que os contam no selo da aba Codigo (e a Resumo, no bloco Codigo),
+// tambem, mas so com o painel a vista: com ele fechado, cada ferramenta pagaria os git
+async function refazer($: EngineInterface, ctx: Contexto, aba: Aba) {
+  if (aba !== 'codigo' && !(await aVista($, ctx))) return
+  await atualizarCodigo($)
+  await lerArvore($)
 }
 
-const trocarAba = async ($: EngineInterface, aba: Aba) => {
+const trocarAba = async ($: EngineInterface, ctx: Contexto, aba: Aba) => {
   await update($, ABA, () => aba)
-  await refazer($, aba)
+  await refazer($, ctx, aba)
 }
 
 // copiada em agentes.ts: o validate nao segue o $ por um import; mudou aqui, muda la
@@ -487,9 +501,9 @@ async function reconciliar($: EngineInterface) {
 // O Descartar do diff aberto: confirma e volta o arquivo a foto do inicio da sessao (o commit da
 // base), so no working tree; o novo da sessao (solto que a base nao tinha) sai pelo clean. O
 // codigo de saida decide, entao vai o gitCru, nao o git que engole a falha.
-async function descartar($: EngineInterface, caminho: string) {
+async function descartar($: EngineInterface, ctx: Contexto, caminho: string) {
   const base = await read($, BASE)
-  // o Diff que segue o branch da leva mostra os commits dela, nao o working tree: o Descartar nao os toca
+  // o diff da sessao que segue o branch da leva mostra os commits dela, nao o working tree: o Descartar nao os toca
   if (base && (await pontaDaLeva($, base.raiz))) return $.ui.toast('O Descartar não age sobre o branch da leva')
   // o dialogo dispensado rejeita: e o mesmo que manter
   const resposta = await $.ui.ask(`Descartar a mudança em ${caminho}?`, ['Descartar', 'Manter']).catch(() => '')
@@ -498,8 +512,8 @@ async function descartar($: EngineInterface, caminho: string) {
   const args = novo ? ['clean', '-f', '--', caminho] : ['restore', `--source=${base.commit}`, '--worktree', '--', caminho]
   const r = await gitCru($, base.raiz, args)
   if (r.exitCode !== 0) return $.ui.toast(`Não deu para descartar ${caminho}`)
-  await update($, ABERTOS, l => l.filter(c => c !== caminho))
-  await refazer($, await read($, ABA))
+  await update($, ABERTO, aberto => (aberto === caminho ? null : aberto))
+  await refazer($, ctx, await read($, ABA))
 }
 
 // O Parar de um agente vivo: confirma e encerra pela TaskStop, que aceita o id da tarefa em
@@ -668,7 +682,7 @@ export function registrarSessao(on: On, ctx: Contexto) {
   })
 
   // O /clear e o /resume trocam a sessao: o processo segue com outro id e um $.state vazio, e
-  // nenhum session.start vem. O que so a sessao guarda (a aba, o Diff, o Uso, os agentes, o id do
+  // nenhum session.start vem. O que so a sessao guarda (a aba, o diff da sessao, o Uso, os agentes, o id do
   // grill da janela) passa da que acaba para a nova por esta variavel; a leva, o historico e o grill
   // voltam do store. A conferencia das skills recomeca, como numa retomada. So o Limpar limpa o
   // painel.
@@ -676,12 +690,14 @@ export function registrarSessao(on: On, ctx: Contexto) {
     if (e.reason === 'clear' || e.reason === 'resume') {
       ctx.herdado = {
         aba: await read($, ABA),
+        ticketsAbertos: await read($, TICKETS_ABERTOS),
         base: await read($, BASE),
         codigo: await read($, CODIGO),
-        abertos: await read($, ABERTOS),
+        aberto: await read($, ABERTO),
         arvore: await read($, ARVORE),
         pastas: await read($, PASTAS),
         filtro: await read($, FILTRO),
+        soAlterados: await read($, SO_ALTERADOS),
         uso: await read($, USO),
         agentes: await read($, AGENTES),
         grill: (await read($, GRILL))?.id,
@@ -692,27 +708,31 @@ export function registrarSessao(on: On, ctx: Contexto) {
   on('classic.SessionStart', async ($, e, next) => {
     if (e.source === 'clear' || e.source === 'resume') {
       const antes = ctx.herdado
-      ctx.herdado = null
       await carregar($, await $.session.root(), antes?.grill)
       await sugerirLinha($, e.source === 'clear')
       if (antes) {
         await update($, ABA, () => antes.aba)
-        // o /clear recomeca o Diff: a base nova e o tree de agora (o commit da sessao velha sai do Diff)
+        await update($, TICKETS_ABERTOS, () => antes.ticketsAbertos)
+        // o /clear recomeca o diff da sessao: a base nova e o tree de agora (o commit da sessao velha sai dele)
         if (e.source === 'resume') {
           await update($, BASE, () => antes.base)
           await update($, CODIGO, () => antes.codigo)
           await update($, ARVORE, () => antes.arvore)
         }
-        await update($, ABERTOS, () => antes.abertos)
+        await update($, ABERTO, () => antes.aberto)
         await update($, PASTAS, () => antes.pastas)
         await update($, FILTRO, () => antes.filtro)
+        await update($, SO_ALTERADOS, () => antes.soAlterados)
         await update($, USO, () => antes.uso)
         // a lista oficial e da sessao: o herdado que ela nao conhece mais para (reconciliar)
         await update($, AGENTES, () => antes.agentes.map(a => ({ ...a, herdado: true })))
       }
+      // so agora a troca acabou: ate aqui o espelho do herdr-app nao grava (espelharNoHerdr)
+      // ponytail: um erro no carregar deixa o espelho parado ate o proximo /clear; um try/finally aqui, se acontecer
+      ctx.herdado = null
       if (e.source === 'clear') {
         await marcarBase($, await $.session.root())
-        await refazer($, await read($, ABA))
+        await refazer($, ctx, await read($, ABA))
       }
     }
     return next(e)
@@ -783,7 +803,7 @@ export function registrarMarcosEGrill(on: On, ctx: Contexto) {
         (erro: unknown) => `\n${TIME_MD} nao gravado: ${erro}; o fechamento tenta de novo`,
       )
     }
-    // a leva comeca (ou retoma): o grill sai da aba Geral
+    // a leva comeca (ou retoma): o grill sai do Resumo
     if (e.marco === 'inicio') await tirarGrillDaTela($)
     if (retoma(antes, e)) {
       const tickets = leva.tickets.map(({ id, titulo, estado, notas }) => ({ id, titulo, estado, notas }))
@@ -812,7 +832,7 @@ export function registrarMarcosEGrill(on: On, ctx: Contexto) {
       await update($, SKILLS, () => [])
     }
     if (e.marco === 'inicio') {
-      // o vivo de fora da leva fica, para o alerta dele; o cartao Sub-agentes nao o mostra
+      // o vivo de fora da leva fica, para o alerta dele; o cartao Fora dos tickets nao o mostra
       await update($, AGENTES, lista => lista.filter(a => a.foraDaLeva && vivo(a)))
       await update($, USO, () => ({}))
       $.ui.toast('Leva registrada: /painel-macrex mostra o andamento')
@@ -984,7 +1004,8 @@ export function registrarPermissaoETurno(on: On) {
 
 // a ferramenta que muda arquivo, a grill-tela pelo shell e a linha do localizador
 export function registrarFerramentas(on: On, ctx: Contexto) {
-  // a ferramenta que muda arquivo refaz a aba Diff ou a Arquivos, se e ela que esta na tela; o comando da
+  // a ferramenta que muda arquivo refaz o diff e a arvore, com a aba Codigo aberta ou com o painel
+  // a vista (refazer); o comando da
   // grill-tela que leva a URL da pagina liga a consulta das rodadas dela no grill em curso; o
   // prompt que o localizador gera (--linha) entra no grill sem depender do marco linha e, sem o
   // marco entendimento, fecha o grill na tela com o documento do prompt: senao o tempo nao para
@@ -998,7 +1019,7 @@ export function registrarFerramentas(on: On, ctx: Contexto) {
     }
     const r = await next(e)
     await semPermissao($, e.agentId)
-    if (MUDAM.includes(e.tool)) await refazer($, await read($, ABA))
+    if (MUDAM.includes(e.tool)) await refazer($, ctx, await read($, ABA))
     const tela = /grill-tela\.js/.test(e.command ?? '') && URL_DA_TELA.exec(e.command!)?.[0]
     if (tela && (await emGrill($))) {
       // o emGrill acima garante o grill
@@ -1035,16 +1056,6 @@ export function registrarFerramentas(on: On, ctx: Contexto) {
         await update($, GRILL, () => novo)
         if (novo === fechado) await registrarNoHistoricoDeGrills($, { tipo: 'sim', documento: novo.documento })
         if (novo.linha !== grill.linha) await registrarNoHistoricoDeGrills($, { tipo: 'linha', linha: novo.linha! })
-        // o fim do grill: o painel vai a aba Grill com o cartao Prompt no topo, o Executar a vista. A
-        // key so existe depois que o pane redesenha a aba, e a recusa de antes disso tenta de novo; o
-        // pane fechado recusa todas, e a aba fica Grill para quando ele abrir
-        // ponytail: 5 tentativas a cada 100 ms; um aviso de redesenho do engine troca o laco, se vier
-        await trocarAba($, 'grill')
-        for (let i = 0; i < 5; i++) {
-          const rolou = await $.ui.scroll({ to: { key: 'grill:prompt' }, in: PANE, block: 'start' }).catch(() => ({}) as { deny?: undefined })
-          if (!rolou.deny) break
-          await $.clock.sleep(100)
-        }
       }
     }
     return r
@@ -1054,7 +1065,8 @@ export function registrarFerramentas(on: On, ctx: Contexto) {
 // o painel do herdr-app (o mod painel-macrex do painel-faz-herdr, na coluna da direita, com o botao Faz
 // na barra de abas): a sessao num terminal dele divide uma pasta com o mod, por terminal. O mod grava a
 // vista.json (o tamanho, a cada segundo em que aparece) e os pedidos.json (cliques e digitacao); a
-// sessao grava a arvore.json, a arvore do pane em JSON. O painel sem vista ha VISTA_MS esta fechado
+// sessao grava a arvore.json, a arvore do pane em JSON, e o dados.json, a visao do painel
+// (dominio/visao.ts) sem embrulho. O painel sem vista ha VISTA_MS esta fechado
 const VISTA_MS = 3000
 const HERDR_MS = 400
 const lerJson = async <T>($: EngineInterface, caminho: string): Promise<T | null> => {
@@ -1072,7 +1084,7 @@ async function noHerdr($: EngineInterface): Promise<Contexto['herdr']> {
   const terminal = await $.env.get('HC_TERMINAL_ID').catch(() => undefined)
   if (!terminal) return null
   const casa = (await $.env.get('HERDR_APP_HOME')) || `${(await $.env.get('USERPROFILE')) || (await $.env.get('HOME'))}/.config/herdr-app`
-  return { dir: `${casa.replace(/\\/g, '/')}/painel-macrex/${terminal}`, ultimo: -1, texto: '', visivel: false }
+  return { dir: `${casa.replace(/\\/g, '/')}/painel-macrex/${terminal}`, ultimo: -1, texto: '', dados: '', visivel: false }
 }
 // o modo herdr-app ligado: a pasta do terminal e a marca de que ele tem o painel, que o mod do
 // herdr-app procura para segui-lo
@@ -1088,27 +1100,41 @@ const repararFaz = async ($: EngineInterface, herdr: NonNullable<Contexto['herdr
   (await $.process.run(['node', `${herdr.dir.replace(/\/[^/]+$/, '')}/reparar.mjs`]).catch(() => ({ exitCode: 1 }))).exitCode === 3
 async function espelharNoHerdr($: EngineInterface, ctx: Contexto) {
   const herdr = ctx.herdr
-  if (!herdr) return
+  // na troca de sessao (o /clear, o /resume) o $.state esta vazio e o pane desenha o repouso: essa arvore
+  // curta zeraria a rolagem do painel de la, e a de antes fica ate a sessao nova ter o estado de volta
+  if (!herdr || ctx.herdado) return
   const vista = await lerJson<{ em: number; colunas?: number; linhas?: number }>($, `${herdr.dir}/vista.json`)
+  const jaVisivel = herdr.visivel
   herdr.visivel = Boolean(vista && (await $.clock.now()) - vista.em < VISTA_MS)
   if (!vista || !herdr.visivel) return
+  // o painel que passa a aparecer refaz o diff e a arvore
+  if (!jaVisivel) await refazer($, ctx, await read($, ABA))
   const fila = (await lerJson<{ fila?: Pedido[] }>($, `${herdr.dir}/pedidos.json`))?.fila ?? []
   // a primeira leitura so marca onde a fila esta: o hot reload nao roda de novo o que ja rodou
   const novos = herdr.ultimo < 0 ? [] : fila.filter(p => p.id > herdr.ultimo)
   herdr.ultimo = Math.max(herdr.ultimo, 0, ...fila.map(p => p.id))
-  const desenhar = () => {
+  const desenhar = async () => {
     const tabela = espelho($.ui.resolve({ surface: 'terminal', component: 'Pane' }) as Elementos)
-    return desenharPane($, ctx, tabela.elementos, vista.linhas, vista.colunas).then(arvore => ({ arvore, efeito: tabela.efeito }))
+    const painel = await lerPainel($)
+    return { arvore: await desenharPane($, ctx, tabela.elementos, painel, vista.linhas, vista.colunas), efeito: tabela.efeito, visao: painel.visao }
   }
-  let { arvore, efeito } = await desenhar()
+  let { arvore, efeito, visao } = await desenhar()
   if (novos.length > 0) {
     for (const p of novos) await Promise.resolve(efeito(p)?.(p.texto)).catch(() => $.ui.toast(`O painel do herdr-app não conseguiu rodar ${p.key}`))
-    ;({ arvore } = await desenhar())
+    ;({ arvore, visao } = await desenhar())
   }
+  // a arvore, que o mod antigo desenha e por onde o efeito de cada key e achado, e a visao do mesmo
+  // estado, que o mod novo desenha: cada arquivo so e gravado quando o conteudo muda
   const texto = JSON.stringify({ arvore })
-  if (texto === herdr.texto) return
-  await $.fs.write(`${herdr.dir}/arvore.json`, texto)
-  herdr.texto = texto
+  if (texto !== herdr.texto) {
+    await $.fs.write(`${herdr.dir}/arvore.json`, texto)
+    herdr.texto = texto
+  }
+  const dados = JSON.stringify(visao)
+  if (dados !== herdr.dados) {
+    await $.fs.write(`${herdr.dir}/dados.json`, dados)
+    herdr.dados = dados
+  }
 }
 
 // o comando que abre e fecha o pane, e o desenho dele; no herdr-app, o painel de la no lugar do pane
@@ -1134,75 +1160,95 @@ export function registrarPane(on: On, ctx: Contexto) {
       return { text: 'Painel da leva fechado.' }
     }
     await $.ui.open({ id: PANE, title: 'Leva' })
+    // o pane que abre refaz o diff e a arvore
+    await refazer($, ctx, await read($, ABA))
     return { text: 'Painel da leva aberto.' }
+  })
+
+  // o Abrir painel da faixa (fora-do-pane.ts) abre o pane sem passar pelo comando: depois dele, o
+  // mesmo refazer
+  on('ui.press', { element: 'faixa:abrir' }, async ($, e, next) => {
+    const r = await next(e)
+    await refazer($, ctx, await read($, ABA))
+    return r
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) =>
     // o tamanho do corpo do pane; o viewport e o da tela inteira, e centralizar por ele joga o
     // desenho para baixo, fora do pane baixo
-    desenharPane($, ctx, $.ui.resolve(e) as Elementos, e.props?.scroll?.bodyRows ?? e.viewport?.rows, e.props?.bodyColumns ?? e.viewport?.columns),
+    desenharPane($, ctx, $.ui.resolve(e) as Elementos, await lerPainel($), e.props?.scroll?.bodyRows ?? e.viewport?.rows, e.props?.bodyColumns ?? e.viewport?.columns),
   )
 }
 
-// o desenho do pane, a aba da vez, com os elementos da superficie (ou os do espelho do herdr-app)
-async function desenharPane($: EngineInterface, ctx: Contexto, elementos: Elementos, linhas?: number, colunas?: number): Promise<RenderElement> {
-  const leva = await read($, LEVA)
-  // a aba Grill mostra o ultimo grill do workspace; a aba Geral, so o que ainda esta na tela
-  const ultimoGrill = await read($, GRILL)
-  // sem leva, o grill que o inicio tirou daqui volta, para o Limpar alcanca-lo
-  const grill = leva ? naTela(ultimoGrill) : ultimoGrill
-  const aba = await read($, ABA)
-  const arquivos = await read($, CODIGO)
-  // os efeitos dos botoes e do campo, ligados ao $ aqui: o desenho (painel/desenho/) e puro
+// O estado do painel lido uma vez e a visao dele (dominio/visao.ts): o pane a desenha e, no
+// herdr-app, o dados.json a leva ao painel de la, os dois do mesmo estado
+async function lerPainel($: EngineInterface) {
+  const entrada: EntradaDaVisao = {
+    aba: await read($, ABA),
+    leva: await read($, LEVA),
+    grill: await read($, GRILL),
+    agentes: await read($, AGENTES),
+    skills: await read($, SKILLS),
+    historico: await read($, HISTORICO),
+    base: await read($, BASE),
+    codigo: await read($, CODIGO),
+    arvore: await read($, ARVORE),
+    pastas: await read($, PASTAS),
+    aberto: await read($, ABERTO),
+    filtro: await read($, FILTRO),
+    soAlterados: await read($, SO_ALTERADOS),
+    ticketsAbertos: await read($, TICKETS_ABERTOS),
+    uso: await read($, USO),
+    medida: await read($, MEDIDA),
+    permissao: await read($, PERMISSAO),
+    raiz: await $.session.root(),
+    agora: await $.clock.now(),
+  }
+  return { entrada, visao: montarVisao(entrada) }
+}
+
+// o desenho do pane: a casca e o corpo da aba da vez, com os elementos da superficie (ou os do
+// espelho do herdr-app)
+async function desenharPane($: EngineInterface, ctx: Contexto, elementos: Elementos, { entrada, visao }: { entrada: EntradaDaVisao; visao: Visao }, linhas?: number, colunas?: number): Promise<RenderElement> {
+  const { grill, agentes, codigo: arquivos, agora } = entrada
+  // os efeitos dos botoes e do campo, ligados ao $ aqui: o desenho (painel/desenho/) e puro. A visao
+  // traz so a key de cada acao, e o efeito acha no estado o arquivo, o agente ou o grill dela
   const acoes: Acoes = {
-    trocarAba: qual => trocarAba($, qual),
+    trocarAba: qual => trocarAba($, ctx, qual),
     limpar: () => {
       ctx.limpo = true
       return limpar($)
     },
-    // o diff aberto na aba Diff ou na Arquivos: a mesma lista de abertos
-    alternarDiff: caminho => update($, ABERTOS, l => (l.includes(caminho) ? l.filter(c => c !== caminho) : [...l, caminho])),
+    // um diff aberto por vez: abrir outro arquivo fecha o anterior
+    alternarDiff: caminho => update($, ABERTO, aberto => (aberto === caminho ? null : caminho)),
     alternarPasta: caminho => update($, PASTAS, l => (l.includes(caminho) ? l.filter(c => c !== caminho) : [...l, caminho])),
     filtrar: texto => update($, FILTRO, () => texto),
-    copiar: async (a, press) => {
-      const r = await $.ui.copy({ text: a.patch, surface: press?.surface }).catch(() => ({ isCopied: false }))
-      if (!r.isCopied) $.ui.toast(`Não deu para copiar o diff de ${a.caminho}`)
+    soAlterados: ligado => update($, SO_ALTERADOS, () => ligado),
+    copiar: async (caminho, press) => {
+      const a = arquivos.find(a => a.caminho === caminho)
+      const r = a ? await $.ui.copy({ text: a.patch, surface: press?.surface }).catch(() => ({ isCopied: false })) : { isCopied: false }
+      if (!r.isCopied) $.ui.toast(`Não deu para copiar o diff de ${caminho}`)
     },
-    descartar: caminho => descartar($, caminho),
-    parar: a => parar($, a),
-    abrirTela: url => abrirTela($, url),
+    descartar: caminho => descartar($, ctx, caminho),
+    parar: async key => {
+      const a = agentes.find(a => vivo(a) && keyDeParar(a) === key)
+      if (a) await parar($, a)
+    },
+    alternarTicket: id => update($, TICKETS_ABERTOS, l => (l.includes(id) ? l.filter(i => i !== id) : [...l, id])),
+    abrirTela: async () => {
+      if (grill?.tela) await abrirTela($, grill.tela)
+    },
     abrirHistorico: () => abrirHistorico($),
     clear: () => $.command.run({ command: 'clear' }),
     executar: async texto => (await $.prompt.fill({ text: texto })).isFilled || $.ui.toast('Não deu para colar o prompt'),
   }
-  const kit = primitivas(elementos, { aba, arquivos, linhas, colunas }, acoes)
-  if (aba === 'painel' && !grill && !leva) return abaRepouso(kit, { agora: await $.clock.now() })
-  // um renderer por aba; cada entrada le o que a aba desenha, na ordem de sempre
-  const abertos = await read($, ABERTOS)
-  const desenhar: Record<Aba, () => Promise<RenderElement>> = {
-    codigo: async () => abaDiff(kit, { arquivos, abertos, base: await read($, BASE) }, acoes),
-    arquivos: async () => {
-      const arvore = await read($, ARVORE)
-      const abertas = await read($, PASTAS)
-      const filtro = await read($, FILTRO)
-      return abaArquivos(kit, { arvore, abertas, filtro, arquivos, abertos, raiz: await $.session.root() }, acoes)
-    },
-    tickets: async () => abaTickets(kit, { leva, agora: await $.clock.now() }),
-    uso: async () => {
-      const agora = await $.clock.now()
-      const uso = Object.entries(await read($, USO))
-      const agentes = await read($, AGENTES)
-      return abaUso(kit, { uso, agentes, medida: await read($, MEDIDA), leva, agora })
-    },
-    grill: async () => abaGrill(kit, { ultimoGrill, agora: await $.clock.now() }, acoes),
-    painel: async () => {
-      const agora = await $.clock.now()
-      if (grill) return geralDoGrill(kit, { grill, agora }, acoes)
-      // o repouso ja voltou sem leva: aqui, na aba Geral sem grill, a leva existe
-      const skills = await read($, SKILLS)
-      const agentes = await read($, AGENTES)
-      return geralDaLeva(kit, { leva: leva!, ultimoGrill, skills, agentes, historico: await read($, HISTORICO), agora }, acoes)
-    },
-  }
-  return desenhar[aba]()
+  const kit = primitivas(elementos, { visao, linhas, colunas }, acoes)
+  // um renderer por aba, que recebe o corpo da visao e devolve a tela
+  const corpo = visao.corpo
+  if (!corpo) return abaRepouso(kit, { agora })
+  if (corpo.tipo === 'resumo') return abaResumo(kit, corpo, acoes)
+  if (corpo.tipo === 'grill') return abaGrill(kit, corpo, acoes)
+  if (corpo.tipo === 'uso') return abaUso(kit, corpo)
+  if (corpo.tipo === 'execucao') return abaExecucao(kit, corpo, acoes)
+  return abaCodigo(kit, corpo, acoes)
 }

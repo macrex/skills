@@ -1,0 +1,625 @@
+// A visao do painel da leva: o estado ja lido entra, um objeto serializavel sai, com o cabecalho, as
+// cinco abas, a barra de acao e o corpo da aba aberta. O pane a desenha em celulas e o mod do
+// herdr-app a le do dados.json; os textos com regra de formato saem prontos, e ao lado vao o estado e
+// a fracao de que cada desenho precisa para escolher cor e forma. Nada de largura nem de alinhamento:
+// quem alinha e cada superficie. Toda acao leva a key do botao ou do campo que o pane desenha para o
+// mesmo estado, e o clique volta so com ela. Puro.
+
+import type { Arvore, CodigoArquivo, CodigoBase, Grill, Leva, LevaAgente, LevaHistorico, LevaItem, LevaMedida, LevaTicket, UsoDoLoop } from '../../../types/index.d.ts'
+import { ABAS, TRILHO, FASES_COM_ITENS, DO_AGENTE, TOKENS } from './vocabulario.ts'
+import type { Aba, Tokens } from './vocabulario.ts'
+import { duracao, dolares, porcento, tokens, prevista, daMaquina, verdes, custoDoItem, custoDaFase, ateResetar, somar, nomeDa, modeloCurto } from './formato.ts'
+import { alertas, vivo, semSaida, textoSemSaida, keyDeParar } from './alertas.ts'
+import { semSkill, naTela } from './marcos.ts'
+import { linhasDaArvore } from './arvore.ts'
+import { pedacos } from './diff.ts'
+
+// o estado do painel ja lido, campo a campo como o $.state o guarda (types/index.d.ts)
+export type EntradaDaVisao = {
+  // a aba do estado: um id fora das cinco (o de antes da atualizacao) cai na Resumo
+  aba: string
+  leva: Leva | null
+  // o ultimo grill do workspace; o que a leva tirou da tela (fora) so a aba Grill mostra
+  grill: Grill | null
+  agentes: LevaAgente[]
+  // as skills invocadas nesta sessao, que a marca da fase sem a skill confere
+  skills: string[]
+  historico: LevaHistorico[]
+  base: CodigoBase | null
+  // os arquivos que a sessao mudou (o diff contra a base)
+  codigo: CodigoArquivo[]
+  arvore: Arvore | null
+  // as pastas abertas da arvore, com / no fim
+  pastas: string[]
+  // o arquivo com o diff aberto na aba Codigo, um por vez
+  aberto: string | null
+  filtro: string
+  // o So alterados escolhido; null, sem escolha: ligado quando a sessao ja mudou algum arquivo
+  soAlterados: boolean | null
+  // os ids dos tickets abertos na aba Execucao, que mostram as notas
+  ticketsAbertos: string[]
+  // por loop: 'sessao' para o principal, o agentId para cada sub-agente
+  uso: Record<string, UsoDoLoop>
+  medida: LevaMedida | null
+  permissao: { ferramenta: string; agentId?: string; desde?: number } | null
+  // a raiz do workspace
+  raiz: string
+  agora: number
+}
+
+// um botao ou campo: a key que volta no clique e o texto dele
+export type Acao = { key: string; rotulo: string }
+// uma barra de progresso: o texto pronto e quanto dela enche, de 0 a 1; acima, so nas previsoes,
+// passou do previsto (a fracao para em 1)
+export type Medidor = { texto: string; fracao: number; acima?: boolean }
+
+export type Cabecalho = {
+  // a linha de cima: Leva · <modo> · <branch>, ou Grill, ou Sessao sem nenhum dos dois
+  sobre: string
+  // o documento da leva, o pedido do grill, ou o nome do projeto
+  titulo: string
+  // o tempo total da leva ou do grill
+  tempo?: string
+  // a fase em curso (implement · em curso); fechada: nada mais corre (a leva fechada, o grill concluido)
+  fase?: { texto: string; estado: 'em-curso' | 'fechada' }
+}
+
+// a barra de abas; selo: Execucao com os verdes de total, Codigo com os arquivos alterados
+export type AbaDaBarra = { id: Aba; nome: string; key: `aba:${Aba}`; selo?: string }
+
+// a barra de acao: a acao da aba aberta ou, sem ela, o que mais pede o usuario; null, nada a pedir
+export type BarraDeAcao =
+  | null
+  // o Prompt do fim do grill: o texto exato, o Clear (primeiro passo), o Executar (segundo) e, com a pagina aberta, o Grill na tela
+  | { tipo: 'prompt'; texto: string; clear: Acao & { key: 'grill:clear' }; executar: Acao & { key: 'grill:colar' }; tela?: Acao & { key: 'tela:abrir' } }
+  // o arquivo aberto na aba Codigo (nome, a ultima parte do caminho), com as linhas somadas e tiradas
+  | { tipo: 'diff'; caminho: string; nome: string; mais: number; menos: number; copiar: Acao & { key: `diff:copiar:${string}` }; descartar: Acao & { key: `diff:descartar:${string}` } }
+  // o grill com pergunta aguardando, fora da aba Grill; abrir leva a ela
+  | { tipo: 'grill'; texto: string; abrir: Acao & { key: 'barra:grill' } }
+  // o primeiro alerta; mais, quantos outros ha; parar, quando ele e de um agente vivo
+  | { tipo: 'alerta'; texto: string; vermelho: boolean; mais: number; parar?: Acao & { key: `agente:parar:${string}` } }
+  // a leva fechada sem o /cpv: so o aviso, quem o digita e o usuario
+  | { tipo: 'cpv'; texto: string }
+
+// uma fase do trilho do Resumo; semSkill, a skill da fase que a sessao nao invocou (a marca !)
+export type FaseDoTrilho = { id: string; nome: string; estado: 'cumprida' | 'em-curso' | 'falta'; tempo?: string; semSkill?: string }
+// o portao de um ticket ou de um item: o estado e, em curso, se ele esta parado esperando
+export type EstadoDoPortao = LevaTicket['estado'] | 'aguardando'
+
+// um dos quatro blocos do Resumo, que leva a aba dele pela key. numero: a contagem do bloco, em destaque
+// (3/5, 6); rotulo: o que ela conta (tickets verdes) ou, sem numero, o porque (sem leva, sem custo
+// medido); vazio: sem nada a mostrar
+export type BlocoDoResumo<A extends Aba> = { key: `resumo:${A}`; vazio: boolean; numero?: string; rotulo?: string }
+export type Resumo = {
+  tipo: 'resumo'
+  fases: {
+    trilho: FaseDoTrilho[]
+    // fase 4 de 7 · implement ha 10m12s, ou leva fechada
+    texto: string
+    // destaque: a porcentagem do previsto (56% do previsto); texto: o tempo da maquina e o previsto da leva
+    previsao?: Medidor & { destaque: string }
+  }
+  grill: BlocoDoResumo<'grill'> & { estado?: 'em-curso' | 'concluido'; texto?: string }
+  // segmentos: o estado de cada ticket, na ordem; texto: o ticket em curso e os agentes vivos
+  execucao: BlocoDoResumo<'execucao'> & { segmentos: LevaTicket['estado'][]; texto?: string }
+  // texto: o total do projeto
+  codigo: BlocoDoResumo<'codigo'> & { mais: number; menos: number; texto?: string }
+  // numero: o custo; a janela de 5 h e o contexto, cada um com o nome (5 h, contexto) e a porcentagem no texto
+  uso: BlocoDoResumo<'uso'> & { janela?: Medidor & { nome: string }; contexto?: Medidor & { nome: string } }
+  limpar: Acao & { key: 'painel:limpar' }
+  // as ultimas levas, uma linha cada, so com a leva fechada
+  historico?: string[]
+}
+
+// estadoTexto, como no ticket: respondida, sem resposta, aguardando
+export type PerguntaDaVisao = { tema: string; pergunta: string; estado: 'respondida' | 'sem-resposta' | 'aguardando'; estadoTexto: string; resposta?: string }
+export type GrillDaVisao = {
+  tipo: 'grill'
+  historico: Acao & { key: 'grill:historico' }
+  // sem grill, ou com o grill ainda sem pergunta, o texto do vazio
+  vazio?: string
+  // null: nenhum grill neste workspace
+  grill: null | {
+    pedido: string
+    estado: 'em-curso' | 'concluido'
+    // concluido ou em curso
+    estadoTexto: string
+    tempo: string
+    // 5 de 5 respondidas
+    respondidasTexto: string
+    perguntas: PerguntaDaVisao[]
+    // o documento do entendimento gravado
+    entendimento?: string
+    // a pagina do grill na grill-tela, enquanto ele nao tem o Prompt: com o Prompt, o Grill na tela
+    // vai na barra de acao, e a key nunca entra duas vezes na mesma arvore
+    tela?: Acao & { key: 'tela:abrir' }
+  }
+}
+
+// o agente de um ticket ou fora deles: o modelo, curto (sem o claude-), o estado, o tempo, o Parar no
+// vivo (menos no do alerta da barra de acao, que ja o traz) e, rodando sem ferramenta, ha quanto
+export type AgenteDaVisao = { nome: string; modelo: string; estado: LevaAgente['estado']; estadoTexto: string; tempo: string; parar?: Acao & { key: `agente:parar:${string}` }; semSaida?: string }
+export type TicketDaVisao = {
+  id: string
+  titulo: string
+  // abre e fecha as notas
+  key: `ticket:${string}`
+  aberto: boolean
+  estado: EstadoDoPortao
+  // pendente, em curso, aguardando, verde, vermelho
+  estadoTexto: string
+  // 14/14 testes; 1 reparo. So com o portao fechado: o ticket que recomeca guarda os de antes
+  testes?: string
+  reparos?: string
+  // o tempo da maquina, o previsto (≈4m) e os dois juntos com a porcentagem
+  tempo?: string
+  previsto?: string
+  contra?: Medidor
+  custo?: string
+  agente?: AgenteDaVisao
+  // so no ticket aberto: as notas ou, sem elas ainda, o texto do vazio
+  notas?: string
+  semNotas?: string
+}
+// o passo de uma fase e a conciliacao de uma onda; estadoTexto, como no ticket: em curso, aguardando, verde, vermelho
+export type ItemDaVisao = { titulo: string; estado: EstadoDoPortao; estadoTexto: string; detalhe?: string; tempo?: string; custo?: string }
+export type Execucao = {
+  tipo: 'execucao'
+  // sem leva, o texto do vazio, e o resto fica sem nada
+  vazio?: string
+  // 3 de 5 tickets verdes
+  verdes: string
+  previsao?: Medidor
+  // a leva sem tickets publicados ainda: o texto que o diz
+  semTickets?: string
+  // nome: Onda <n>, ou Tickets, sem onda; conciliacao, o item Conciliacao <n> da onda
+  ondas: { nome: string; tickets: TicketDaVisao[]; conciliacao?: ItemDaVisao }[]
+  // os agentes da leva que nenhum ticket mostra: os vivos e os 5 ultimos que pararam
+  fora: AgenteDaVisao[]
+  // Revisao, Correcoes e Qualidade, e os itens do implement que nenhuma onda mostra: so as que tem
+  // itens, com o custo da fase
+  fases: { fase: string; nome: string; custo?: string; itens: ItemDaVisao[] }[]
+}
+
+// uma linha da arvore: a pasta abre e fecha pela key (no So alterados ela vem sempre aberta e sem key:
+// e so texto); o arquivo com diff abre o diff pela key, e o aberto traz o diff em pedacos (sem
+// nenhum, o binario, o semDiff o diz)
+export type LinhaDoCodigo = {
+  caminho: string
+  nome: string
+  nivel: number
+  pasta: boolean
+  key?: `no:${string}`
+  aberta?: boolean
+  // a pasta fechada com algum arquivo novo ou alterado dentro
+  mexida?: boolean
+  // N novo, M alterado
+  marca?: 'N' | 'M'
+  mais?: number
+  menos?: number
+  aberto?: boolean
+  diff?: string[]
+  semDiff?: string
+}
+export type Codigo = {
+  tipo: 'codigo'
+  repositorio: string
+  // a sessao fora de um repositorio git: sem arvore nem diff
+  semGit: boolean
+  // 6 alterados de 214 arquivos
+  alteradosTexto: string
+  mais: number
+  menos: number
+  filtro: { key: 'arvore:filtro'; valor: string; placeholder: string }
+  soAlterados: Acao & { key: 'arvore:alterados'; ligado: boolean }
+  linhas: LinhaDoCodigo[]
+  // sem linhas, o porque
+  vazio?: string
+}
+export type Uso = {
+  tipo: 'uso'
+  tokens: string
+  // desde o inicio da leva, ou da sessao
+  tokensDesde: string
+  // Custo da leva, ou da sessao; texto: 3 modelos · 6 agentes
+  custo?: { titulo: string; valor: string; texto: string }
+  // a janela de 5 h (reinicio: reseta em 2h14) e o contexto, cada um com o nome
+  janela?: Medidor & { nome: string; reinicio?: string }
+  contexto?: Medidor & { nome: string }
+  // o modelo, curto como o do agente; parte: a parte dos tokens do modelo
+  modelos: { modelo: string; parte: Medidor; entrada: string; saida: string; cache: string }[]
+  agentes: { nome: string; modelo: string; tokens: string }[]
+  // nenhum turno terminou ainda
+  vazio?: string
+}
+
+export type Visao = {
+  v: 1
+  aba: Aba
+  cabecalho: Cabecalho
+  abas: AbaDaBarra[]
+  barra: BarraDeAcao
+  // sem leva nem grill, na aba Resumo: o Claude dormindo no lugar do corpo, que vem null
+  repouso: boolean
+  corpo: Resumo | GrillDaVisao | Execucao | Codigo | Uso | null
+}
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
+// o Grill na tela, na barra (com o Prompt) ou no corpo da aba Grill (sem ele): nunca nos dois
+const GRILL_NA_TELA = { key: 'tela:abrir' as const, rotulo: 'Grill na tela' }
+// a barra de uma porcentagem: o texto dela e a fracao, que para em 1
+const medidor = (p: number): Medidor => ({ texto: porcento(p), fracao: Math.min(1, p / 100) })
+// as linhas somadas e tiradas de todos os arquivos que a sessao mudou
+const somadas = (arquivos: CodigoArquivo[]) => ({ mais: arquivos.reduce((n, a) => n + a.mais, 0), menos: arquivos.reduce((n, a) => n + a.menos, 0) })
+// o que se le de um grill: se o entendimento ja o fechou, o tempo dele e quantas perguntas tem resposta
+const contaDoGrill = (g: Grill, agora: number) => ({ concluido: g.documento != null, tempo: duracao((g.fim ?? agora) - g.inicio), respondidas: g.perguntas.filter(p => p.resposta != null).length })
+// a previsao contra o tempo da maquina, em duas partes que cada lugar junta do seu jeito: a
+// porcentagem (52%) e o tempo (12m58s de ≈25m)
+function contraPrevisto(previsao: number, real: number) {
+  const pct = Math.round((real / (previsao * 60000)) * 100)
+  return { pct: `${pct}%`, tempo: `${duracao(real)} de ≈${prevista(previsao)}`, fracao: Math.min(1, real / (previsao * 60000)), acima: pct > 100 }
+}
+const naAba = (aba: string): Aba => (aba in ABAS ? (aba as Aba) : 'resumo')
+
+export function visao(e: EntradaDaVisao): Visao {
+  const { leva } = e
+  // o grill na tela: o que o inicio da leva nao tirou; sem leva, o ultimo
+  const grill = leva ? naTela(e.grill) : e.grill
+  const aba = naAba(e.aba)
+  const repouso = aba === 'resumo' && !grill && !leva
+  const corpos = { resumo, grill: grillDaVisao, execucao, codigo, uso }
+  const daBarra = barra(e, aba, grill)
+  return {
+    v: 1,
+    aba,
+    cabecalho: cabecalho(e, grill),
+    abas: Object.entries(ABAS).map(([id, nome]) => {
+      const selo = id === 'execucao' && leva && leva.tickets.length > 0 ? `${verdes(leva)}/${leva.tickets.length}` : id === 'codigo' && e.codigo.length > 0 ? String(e.codigo.length) : undefined
+      return { id: id as Aba, nome, key: `aba:${id as Aba}`, ...(selo && { selo }) }
+    }),
+    barra: daBarra,
+    repouso,
+    corpo: repouso ? null : corpos[aba](e, grill, daBarra),
+  }
+}
+
+function cabecalho(e: EntradaDaVisao, grill: Grill | null): Cabecalho {
+  const { leva, agora } = e
+  if (grill) {
+    const { concluido, tempo } = contaDoGrill(grill, agora)
+    return { sobre: 'Grill', titulo: grill.pedido, tempo, fase: { texto: `grill · ${concluido ? 'concluído' : 'em curso'}`, estado: concluido ? 'fechada' : 'em-curso' } }
+  }
+  if (!leva) return { sobre: 'Sessão', titulo: nomeDa(e.raiz) }
+  // fechada, o cabecalho diz se o /cpv ja rodou; que ele falta, quem avisa e a barra
+  const fase = leva.fechada ? { texto: leva.cpv == null ? 'leva fechada' : 'leva fechada · /cpv rodou', estado: 'fechada' as const } : { texto: `${TRILHO[leva.fase] ?? leva.fase} · em curso`, estado: 'em-curso' as const }
+  return {
+    sobre: ['Leva', leva.modo, leva.branch].filter(Boolean).join(' · '),
+    titulo: leva.documento,
+    ...(leva.inicio != null && { tempo: duracao((leva.fim ?? agora) - leva.inicio) }),
+    fase,
+  }
+}
+
+// A barra de acao: a da aba aberta (o Prompt na Grill, o arquivo aberto na Codigo); sem ela, nesta
+// ordem, o Prompt que a leva ainda nao tirou da tela, o grill aguardando resposta, o primeiro alerta e
+// a leva fechada sem o /cpv
+function barra(e: EntradaDaVisao, aba: Aba, grill: Grill | null): BarraDeAcao {
+  const prompt = (g: Grill): BarraDeAcao => ({
+    tipo: 'prompt',
+    texto: g.linha!,
+    clear: { key: 'grill:clear', rotulo: 'Clear' },
+    executar: { key: 'grill:colar', rotulo: 'Executar' },
+    ...(g.tela && { tela: GRILL_NA_TELA }),
+  })
+  if (aba === 'grill' && e.grill?.linha) return prompt(e.grill)
+  const arquivo = aba === 'codigo' && e.codigo.find(a => a.caminho === e.aberto)
+  if (arquivo) {
+    const c = arquivo.caminho
+    return { tipo: 'diff', caminho: c, nome: nomeDa(c), mais: arquivo.mais, menos: arquivo.menos, copiar: { key: `diff:copiar:${c}`, rotulo: 'Copiar diff' }, descartar: { key: `diff:descartar:${c}`, rotulo: 'Descartar' } }
+  }
+  if (grill?.linha) return prompt(grill)
+  const aguardando = aba !== 'grill' && grill && grill.documento == null && grill.perguntas.find(p => p.resposta == null)
+  if (aguardando) return { tipo: 'grill', texto: `o grill aguarda a sua resposta · ${aguardando.tema}`, abrir: { key: 'barra:grill', rotulo: 'Abrir Grill' } }
+  const [primeiro, ...outros] = alertas({ leva: e.leva, agentes: e.agentes, permissao: e.permissao, agora: e.agora })
+  if (primeiro) {
+    const { agente } = primeiro
+    return {
+      tipo: 'alerta',
+      texto: primeiro.texto,
+      vermelho: Boolean(primeiro.vermelho),
+      mais: outros.length,
+      ...(agente && vivo(agente) && { parar: { key: keyDeParar(agente), rotulo: 'Parar' } }),
+    }
+  }
+  if (e.leva?.fechada && e.leva.cpv == null) return { tipo: 'cpv', texto: 'leva fechada, falta o /cpv' }
+  return null
+}
+
+// o tempo de uma fase: da entrada dela ate a entrada seguinte, ou ate agora (o fim, se fechada)
+function tempoDaFase(leva: Leva, f: string, agora: number) {
+  const entradas = leva.entradas ?? {}
+  const desde = entradas[f]
+  if (desde == null) return undefined
+  return duracao(Math.min(leva.fim ?? agora, ...Object.values(entradas).filter(t => t > desde)) - desde)
+}
+// a previsao da leva: a porcentagem do previsto em destaque e, no texto, o tempo da maquina contra o previsto
+const previsaoDaLeva = (leva: Leva, agora: number) => {
+  const real = daMaquina(leva.inicio, leva.fim ?? agora, leva.esperas)
+  if (leva.previsao == null || real == null) return undefined
+  const { pct, tempo, ...medidor } = contraPrevisto(leva.previsao, real)
+  return { destaque: `${pct} do previsto`, texto: tempo, ...medidor }
+}
+
+function resumo(e: EntradaDaVisao, grill: Grill | null): Resumo {
+  const { agora } = e
+  // o grill na tela toma o Resumo: ele e a fase em curso, e os outros blocos ficam vazios
+  const leva = grill ? null : e.leva
+  const fases = Object.keys(TRILHO)
+  const doGrill = grill ?? (leva && e.grill?.documento === leva.documento ? e.grill : null)
+  const lido = doGrill && contaDoGrill(doGrill, agora)
+  const trilho: FaseDoTrilho[] = fases.map(f => {
+    if (f === 'grill') return { id: f, nome: TRILHO[f]!, estado: !lido ? 'falta' : lido.concluido ? 'cumprida' : 'em-curso', ...(lido && { tempo: lido.tempo }) }
+    if (!leva || !leva.fases.includes(f)) return { id: f, nome: TRILHO[f]!, estado: 'falta' }
+    const falta = semSkill(f, e.skills)
+    const tempo = tempoDaFase(leva, f, agora)
+    return { id: f, nome: TRILHO[f]!, estado: f === leva.fase && !leva.fechada ? 'em-curso' : 'cumprida', ...(tempo && { tempo }), ...(falta && { semSkill: falta }) }
+  })
+  const emCurso = trilho.findIndex(f => f.estado === 'em-curso')
+  // a fase em curso fora do trilho e o fechamento, que a /faz marca antes do marco que fecha a leva
+  const texto = leva?.fechada
+    ? 'leva fechada'
+    : emCurso >= 0
+      ? `fase ${emCurso + 1} de ${fases.length} · ${trilho[emCurso]!.nome} há ${trilho[emCurso]!.tempo ?? duracao(0)}`
+      : leva
+        ? `${leva.fase} há ${tempoDaFase(leva, leva.fase, agora) ?? duracao(0)}`
+        : 'nenhuma fase em curso'
+  const blocoGrill: Resumo['grill'] = lido
+    ? { key: 'resumo:grill', vazio: false, numero: `${lido.respondidas}/${doGrill!.perguntas.length}`, rotulo: 'respondidas', estado: lido.concluido ? 'concluido' : 'em-curso', texto: `${lido.concluido ? 'concluído em' : 'em curso há'} ${lido.tempo}` }
+    : { key: 'resumo:grill', vazio: true, rotulo: 'sem grill' }
+  const agentes = e.agentes.filter(a => !a.foraDaLeva)
+  const vivos = agentes.filter(vivo).length
+  const ticketsEmCurso = leva?.tickets.filter(t => t.estado === 'em-curso').map(t => t.id) ?? []
+  const execucaoTexto = [ticketsEmCurso.length > 0 && `${ticketsEmCurso.join(', ')} em curso`, vivos > 0 && plural(vivos, 'agente vivo', 'agentes vivos')].filter(Boolean).join(' · ')
+  const m = e.medida
+  const custo = leva?.custo ?? m?.custo
+  const previsao = leva && previsaoDaLeva(leva, agora)
+  return {
+    tipo: 'resumo',
+    fases: { trilho, texto, ...(previsao && { previsao }) },
+    grill: blocoGrill,
+    execucao: leva
+      ? { key: 'resumo:execucao', vazio: false, numero: `${verdes(leva)}/${leva.tickets.length}`, rotulo: 'tickets verdes', segmentos: leva.tickets.map(t => t.estado), ...(execucaoTexto && { texto: execucaoTexto }) }
+      : { key: 'resumo:execucao', vazio: true, rotulo: 'sem leva', segmentos: [] },
+    codigo: leva
+      ? { key: 'resumo:codigo', vazio: false, numero: String(e.codigo.length), rotulo: e.codigo.length === 1 ? 'arquivo alterado' : 'arquivos alterados', ...somadas(e.codigo), ...(e.arvore && !e.arvore.semGit && { texto: `de ${e.arvore.arquivos.length} no projeto` }) }
+      : { key: 'resumo:codigo', vazio: true, rotulo: 'sem leva', mais: 0, menos: 0 },
+    uso: leva
+      ? {
+          key: 'resumo:uso',
+          vazio: false,
+          ...(custo != null ? { numero: dolares(custo) } : { rotulo: 'sem custo medido' }),
+          ...(m?.janela && { janela: { nome: '5 h', ...medidor(m.janela.percentUsed) } }),
+          ...(m?.contexto != null && { contexto: { nome: 'contexto', ...medidor(m.contexto) } }),
+        }
+      : { key: 'resumo:uso', vazio: true, rotulo: 'sem leva' },
+    limpar: { key: 'painel:limpar', rotulo: 'Limpar painel' },
+    ...(leva?.fechada && e.historico.length > 0 && { historico: e.historico.map(passada) }),
+  }
+}
+
+// uma leva do historico numa linha
+function passada(l: LevaHistorico) {
+  const reparos = l.tickets.reduce((soma, t) => soma + (t.reparos ?? 0), 0)
+  const total = l.inicio != null && l.fim != null && `total ${duracao(l.fim - l.inicio)}`
+  return [l.documento, total, l.custo != null && dolares(l.custo), l.modo, `${verdes(l)}/${l.tickets.length} verdes`, `reparos ${reparos}`, ...(l.modelos ?? [])].filter(Boolean).join(' · ')
+}
+
+const DA_PERGUNTA = { respondida: 'respondida', 'sem-resposta': 'sem resposta', aguardando: 'aguardando' } as const
+
+function grillDaVisao(e: EntradaDaVisao): GrillDaVisao {
+  const historico = { key: 'grill:historico' as const, rotulo: 'Histórico' }
+  const g = e.grill
+  if (!g) return { tipo: 'grill', historico, vazio: 'nenhum grill neste workspace: o /faz <pedido> abre um', grill: null }
+  const { concluido, tempo, respondidas } = contaDoGrill(g, e.agora)
+  return {
+    tipo: 'grill',
+    historico,
+    ...(g.perguntas.length === 0 && { vazio: 'nenhuma pergunta ainda' }),
+    grill: {
+      pedido: g.pedido,
+      estado: concluido ? 'concluido' : 'em-curso',
+      estadoTexto: concluido ? 'concluído' : 'em curso',
+      tempo,
+      respondidasTexto: `${respondidas} de ${g.perguntas.length} respondidas`,
+      perguntas: g.perguntas.map(p => {
+        const estado = p.resposta == null ? 'aguardando' : p.resposta === 'sem resposta' ? 'sem-resposta' : 'respondida'
+        return { tema: p.tema, pergunta: p.pergunta, estado, estadoTexto: DA_PERGUNTA[estado], ...(p.resposta != null && { resposta: p.resposta }) }
+      }),
+      ...(g.documento && { entendimento: g.documento }),
+      ...(g.tela && !g.linha && { tela: GRILL_NA_TELA }),
+    },
+  }
+}
+
+// naBarra: a key do Parar que a barra de acao ja traz (o do agente do alerta), que nao entra de novo
+function agenteDaVisao(a: LevaAgente, agora: number, naBarra?: string): AgenteDaVisao {
+  const quieto = agora - (a.atividade ?? a.inicio)
+  return {
+    nome: a.nome,
+    modelo: modeloCurto(a.modelo),
+    estado: a.estado,
+    estadoTexto: DO_AGENTE[a.estado][0],
+    tempo: duracao(a.duracao ?? agora - a.inicio),
+    ...(vivo(a) && keyDeParar(a) !== naBarra && { parar: { key: keyDeParar(a), rotulo: 'Parar' } }),
+    ...(semSaida(a, quieto) && { semSaida: textoSemSaida(quieto) }),
+  }
+}
+
+function execucao(e: EntradaDaVisao, _grill: Grill | null, daBarra: BarraDeAcao): Execucao {
+  const { leva, agora } = e
+  if (!leva) return { tipo: 'execucao', vazio: 'nenhuma leva neste workspace: os tickets aparecem quando o to-tickets publica', verdes: '', ondas: [], fora: [], fases: [] }
+  const naBarra = daBarra?.tipo === 'alerta' ? daBarra.parar?.key : undefined
+  // o tempo do ticket e do item e o da maquina, sem o que o item passou esperando, nem a espera aberta
+  type ComTempo = { estado: string; inicioEm?: number; fimEm?: number; esperaMs?: number; esperaDesde?: number }
+  const esperou = (t: ComTempo) => (t.esperaMs ?? 0) + (t.esperaDesde != null ? agora - t.esperaDesde : 0)
+  const realDe = (t: ComTempo) => (t.inicioEm != null && (t.fimEm != null || t.estado === 'em-curso') ? daMaquina(t.inicioEm, t.fimEm ?? agora, leva.esperas)! - esperou(t) : undefined)
+  const estadoDe = (t: ComTempo): EstadoDoPortao => (t.estado === 'em-curso' && t.esperaDesde != null ? 'aguardando' : (t.estado as EstadoDoPortao))
+  const TEXTO_DO_ESTADO: Record<EstadoDoPortao, string> = { pendente: 'pendente', 'em-curso': 'em curso', aguardando: 'aguardando', verde: 'verde', vermelho: 'vermelho' }
+  const item = (i: LevaItem, daFase: LevaItem[]): ItemDaVisao => {
+    const real = realDe(i)
+    const custo = custoDoItem(i, daFase)
+    return { titulo: i.titulo, estado: estadoDe(i), estadoTexto: TEXTO_DO_ESTADO[estadoDe(i)], ...(i.detalhe && { detalhe: i.detalhe }), ...(real != null && { tempo: duracao(real) }), ...(custo != null && { custo: dolares(custo) }) }
+  }
+  // o tempo do ticket contra o previsto dele: 3m12s de ≈4m · 80%
+  const contra = (previsao: number, real: number): Medidor => {
+    const { pct, tempo, ...medidor } = contraPrevisto(previsao, real)
+    return { texto: `${tempo} · ${pct}`, ...medidor }
+  }
+  const dosTickets = new Set(leva.tickets.flatMap(t => t.agentes ?? []))
+  // o agente que o ticket mostra: o que o marcou por ultimo (o do reparo, se houve)
+  const doTicket = (t: LevaTicket) => [...(t.agentes ?? [])].reverse().map(id => e.agentes.find(a => a.agentId === id)).find(Boolean)
+  const ticket = (t: LevaTicket): TicketDaVisao => {
+    const real = realDe(t)
+    const aberto = e.ticketsAbertos.includes(t.id)
+    const agente = doTicket(t)
+    // os testes e os reparos sao do portao fechado: o ticket que recomeca guarda os de antes
+    const fechado = t.estado === 'verde' || t.estado === 'vermelho'
+    return {
+      id: t.id,
+      titulo: t.titulo,
+      key: `ticket:${t.id}`,
+      aberto,
+      estado: estadoDe(t),
+      estadoTexto: TEXTO_DO_ESTADO[estadoDe(t)],
+      ...(fechado && t.testes && { testes: `${t.testes} testes` }),
+      ...(fechado && t.reparos && { reparos: plural(t.reparos, 'reparo', 'reparos') }),
+      ...(real != null && { tempo: duracao(real) }),
+      ...(t.previsao != null && { previsto: `≈${prevista(t.previsao)}` }),
+      ...(t.previsao != null && real != null && { contra: contra(t.previsao, real) }),
+      ...(t.custo != null && { custo: dolares(t.custo) }),
+      ...(agente && { agente: agenteDaVisao(agente, agora, naBarra) }),
+      ...(aberto && (t.notas ? { notas: t.notas } : { semNotas: 'sem notas ainda' })),
+    }
+  }
+  const conciliacoes = (leva.itens ?? []).filter(i => i.fase === 'implement')
+  const numeros = [...new Set(leva.tickets.map(t => t.onda ?? null))].sort((a, b) => (a ?? Infinity) - (b ?? Infinity))
+  // o item Conciliacao <n> e da onda n; o sem numero, ou o de uma onda que nenhum ticket tem, vai a ultima.
+  // Cada onda mostra um: o primeiro
+  const conciliacaoDa = (onda: number | null) =>
+    conciliacoes.find(i => {
+      const n = Number(/(\d+)\s*$/.exec(i.titulo)?.[1])
+      return numeros.includes(n) ? n === onda : onda === numeros.at(-1)
+    })
+  const ondas = numeros.map(onda => {
+    const conciliacao = conciliacaoDa(onda)
+    return {
+      nome: onda == null ? (numeros.length > 1 ? 'Sem onda' : 'Tickets') : `Onda ${onda}`,
+      tickets: leva.tickets.filter(t => (t.onda ?? null) === onda).map(ticket),
+      ...(conciliacao && { conciliacao: item(conciliacao, conciliacoes) }),
+    }
+  })
+  const nasOndas = numeros.map(conciliacaoDa)
+  // fora dos tickets: os que nenhum ticket mostra, menos os de ticket que ja pararam; o vivo que marcou
+  // um ticket e nao e o ultimo dele (o do reparo veio depois) segue a vista, com o Parar
+  const mostrados = new Set(leva.tickets.map(doTicket))
+  const fora = e.agentes.filter(a => !a.foraDaLeva && !mostrados.has(a) && !(a.agentId && dosTickets.has(a.agentId) && !vivo(a)))
+  const visiveis = [...fora.filter(vivo), ...fora.filter(a => !vivo(a)).slice(-5)]
+  const p = previsaoDaLeva(leva, agora)
+  return {
+    tipo: 'execucao',
+    verdes: `${verdes(leva)} de ${leva.tickets.length} tickets verdes`,
+    // aqui a previsao da leva vai num texto so: 56% do previsto · 14m00s de ≈25m
+    ...(p && { previsao: { texto: `${p.destaque} · ${p.texto}`, fracao: p.fracao, acima: p.acima } }),
+    ...(leva.tickets.length === 0 && { semTickets: 'nenhum ticket publicado ainda' }),
+    ondas,
+    fora: visiveis.map(a => agenteDaVisao(a, agora, naBarra)),
+    fases: Object.entries(FASES_COM_ITENS).flatMap(([f, nome]) => {
+      const daFase = (leva.itens ?? []).filter(i => i.fase === f)
+      // do implement, so os itens que nenhuma onda mostra (o segundo da mesma onda, os da leva sem tickets)
+      const itens = daFase.filter(i => !nasOndas.includes(i))
+      const custo = custoDaFase(itens)
+      return itens.length > 0 ? [{ fase: f, nome, ...(custo != null && { custo: dolares(custo) }), itens: itens.map(i => item(i, daFase)) }] : []
+    }),
+  }
+}
+
+function codigo(e: EntradaDaVisao): Codigo {
+  const { arvore } = e
+  const alterados = new Set([...e.codigo.map(a => a.caminho), ...(arvore?.novos ?? []), ...(arvore?.mudados ?? [])])
+  const ligado = e.soAlterados ?? e.codigo.length > 0
+  const todos = arvore?.arquivos ?? []
+  const base = ligado ? [...alterados].sort() : todos
+  // no So alterados, as pastas dos alterados vem abertas
+  const abertas = ligado ? [...new Set(base.flatMap(c => c.split('/').slice(0, -1).map((_, i, p) => `${p.slice(0, i + 1).join('/')}/`)))] : e.pastas
+  const termo = e.filtro.trim().toLowerCase()
+  const cruas = termo ? base.filter(c => c.toLowerCase().includes(termo)).map(caminho => ({ caminho, nome: caminho, nivel: 0, pasta: false })) : linhasDaArvore(base, abertas)
+  const linhas = cruas.map(({ caminho, nome, nivel, pasta }): LinhaDoCodigo => {
+    if (pasta) {
+      const aberta = abertas.includes(caminho)
+      // no So alterados a pasta vem sempre aberta: sem key, porque o clique nao teria o que mudar
+      return { caminho, nome, nivel, pasta, ...(!ligado && { key: `no:${caminho}` as const }), aberta, ...(!aberta && [...alterados].some(c => c.startsWith(caminho)) && { mexida: true }) }
+    }
+    const marca = arvore?.novos.includes(caminho) ? 'N' : alterados.has(caminho) ? 'M' : undefined
+    const comDiff = e.codigo.find(a => a.caminho === caminho)
+    if (!comDiff) return { caminho, nome, nivel, pasta, ...(marca && { marca }) }
+    const aberto = e.aberto === caminho
+    const diff = comDiff.diff ? pedacos(comDiff.diff) : []
+    return { caminho, nome, nivel, pasta, key: `no:${caminho}`, ...(marca && { marca }), mais: comDiff.mais, menos: comDiff.menos, aberto, ...(aberto && { diff }), ...(aberto && diff.length === 0 && { semDiff: 'binário, sem diff de texto' }) }
+  })
+  const semGit = Boolean(arvore?.semGit)
+  const vazio = semGit
+    ? 'a sessão não está num repositório git, ou o git não rodou: não há com o que comparar'
+    : !arvore
+      ? 'lendo a árvore…'
+      : termo
+        ? 'nenhum caminho casa com o filtro'
+        : ligado
+          ? 'nenhum arquivo alterado nesta sessão'
+          : 'nenhum arquivo no projeto'
+  return {
+    tipo: 'codigo',
+    repositorio: nomeDa(e.base?.raiz ?? e.raiz),
+    semGit,
+    alteradosTexto: `${plural(e.codigo.length, 'alterado', 'alterados')} de ${todos.length} arquivos`,
+    ...somadas(e.codigo),
+    filtro: { key: 'arvore:filtro', valor: e.filtro, placeholder: 'filtrar pelo caminho' },
+    soAlterados: { key: 'arvore:alterados', rotulo: 'Só alterados', ligado },
+    linhas: semGit ? [] : linhas,
+    ...((semGit || linhas.length === 0) && { vazio }),
+  }
+}
+
+function uso(e: EntradaDaVisao): Uso {
+  const { leva, medida: m, agora } = e
+  const loops = Object.entries(e.uso)
+  const total = (u: Tokens) => TOKENS.reduce((n, k) => n + u[k], 0)
+  const porModelo: Record<string, Tokens> = {}
+  for (const [, u] of loops) porModelo[u.modelo] = somar(porModelo[u.modelo], u)
+  const tudo = loops.reduce((n, [, u]) => n + total(u), 0)
+  const nomeDo = (id: string) => (id === 'sessao' ? 'sessão principal' : (e.agentes.find(a => a.agentId === id)?.nome ?? `agente ${id.slice(0, 8)}`))
+  const custo = leva?.custo != null ? ['Custo da leva', leva.custo] as const : !leva && m?.custo != null ? ['Custo da sessão', m.custo] as const : null
+  const modelos = Object.keys(porModelo).length
+  return {
+    tipo: 'uso',
+    tokens: tokens(tudo),
+    tokensDesde: leva ? 'desde o início da leva' : 'desde o início da sessão',
+    ...(custo && { custo: { titulo: custo[0], valor: dolares(custo[1]), texto: `${plural(modelos, 'modelo', 'modelos')} · ${plural(loops.length, 'agente', 'agentes')}` } }),
+    ...(m?.janela && {
+      janela: {
+        nome: 'Janela de 5 h',
+        ...medidor(m.janela.percentUsed),
+        ...(m.janela.resetsAt && { reinicio: `reseta em ${ateResetar(Date.parse(m.janela.resetsAt) - agora)}` }),
+      },
+    }),
+    ...(m?.contexto != null && { contexto: { nome: 'Contexto', ...medidor(m.contexto) } }),
+    modelos: Object.entries(porModelo).map(([modelo, u]) => ({
+      modelo: modeloCurto(modelo) || 'modelo desconhecido',
+      parte: { texto: porcento(tudo ? Math.round((total(u) / tudo) * 100) : 0), fracao: tudo ? total(u) / tudo : 0 },
+      entrada: tokens(u.input_tokens),
+      saida: tokens(u.output_tokens),
+      cache: tokens(u.cache_read_input_tokens + u.cache_creation_input_tokens),
+    })),
+    agentes: loops.map(([id, u]) => ({ nome: nomeDo(id), modelo: modeloCurto(u.modelo), tokens: tokens(total(u)) })),
+    ...(loops.length === 0 && { vazio: 'nenhum turno terminou ainda' }),
+  }
+}

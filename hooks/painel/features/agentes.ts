@@ -23,7 +23,7 @@ const ativa = async ($: EngineInterface) => {
 // o Agent e o Workflow abrem os agentes e workflows
 export function registrarAgentes(on: On) {
   // os agentes e workflows entram com ou sem leva, para o alerta; o aberto fora da leva nao vai ao
-  // cartao Sub-agentes dela
+  // cartao Fora dos tickets dela
   on('tool.call', { tool: 'Agent' }, async ($, e, next) => {
     const id = e.tool_use_id
     const inicio = await $.clock.now()

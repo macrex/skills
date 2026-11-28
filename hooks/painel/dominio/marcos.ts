@@ -189,5 +189,5 @@ export function aplicarNoGrill(grill: Grill | null, m: Marco, agora: number): Ap
   return { ...grill, documento: m.documento, fim: agora }
 }
 
-// o grill que a aba Geral mostra: o que o inicio da leva nao tirou de la
+// o grill que o Resumo mostra: o que o inicio da leva nao tirou de la
 export const naTela = (grill: Grill | null) => (grill && !grill.fora ? grill : null)

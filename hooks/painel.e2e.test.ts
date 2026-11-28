@@ -1,9 +1,19 @@
 // E2e do painel da leva (hooks/register.ts), pela porta da sessao: uma leva inteira, do grill da
 // /faz ao /clear depois do /cpv, com o git, a pagina da grill-tela, o relogio, o store e a lista de
-// agentes simulados. Nos pontos marcados desenha as seis abas, o repouso, a faixa acima do prompt e
-// o spinner, no terminal e no desktop, e compara o texto de cada quadro, os resultados do faz_marco
-// e os toasts com o golden (hooks/painel.e2e.golden.ts), a foto do desenho aceito. Rode com
-// `claude plugin test .` na raiz do repositorio.
+// agentes simulados. Nos pontos marcados desenha o pane (o cabecalho, a barra de abas, a barra de
+// acao e o corpo da aba aberta), o repouso, a faixa acima do prompt e o spinner, no terminal e no
+// desktop, e compara o texto de cada quadro, os resultados do faz_marco e os toasts com o golden
+// (hooks/painel.e2e.golden.ts), a foto do desenho aceito. Rode com `claude plugin test .` na raiz do
+// repositorio.
+//
+// As cinco abas: a Resumo, com o trilho das fases, os quatro blocos que levam as outras abas e,
+// fechada a leva, o Historico; a Grill, com as perguntas, as respostas e o entendimento; a Execucao,
+// com os tickets, o ticket aberto com as notas, os agentes fora dos tickets e os itens da Revisao,
+// das Correcoes e da Qualidade; a Codigo, com o So alterados, a arvore inteira e um diff aberto por
+// vez; e a Uso, com os tokens, o custo e os limites. A barra de acao, logo abaixo das abas, passa
+// pelos cinco tipos: o Prompt do fim do grill, com o Clear e o Executar, em qualquer aba; o arquivo
+// aberto na Codigo, com o Copiar diff e o Descartar; o grill que aguarda resposta, visto de outra
+// aba; o alerta, com o Parar do agente vivo; e o aviso do /cpv da leva fechada.
 //
 // Um quadro diferente do golden (ou sem golden) reprova com o recebido e o esperado; antes, o teste
 // imprime cada quadro da jornada numa linha `@@GOLDEN@@{"nome":...,"texto":...}`, na ordem dela.
@@ -289,9 +299,9 @@ describe('painel da leva, de ponta a ponta', () => {
     await chamar({ tool: 'Skill', skill: 'mattpocock-skills:grilling', args: 'o painel da leva em módulos TypeScript, com um e2e golden que guarde o desenho', tool_use_id: 'tu-grilling' })
     await marco({ marco: 'grill', pedido: 'painel em módulos com e2e golden' })
     await relogio.advance(segundos(4))
-    await pane('10 grill geral')
-    await pane('11 grill geral estreito', ESTREITO)
-    await apertar('fase:grill')
+    await pane('10 grill resumo')
+    await pane('11 grill resumo estreito', ESTREITO)
+    await apertar('resumo:grill')
     await pane('12 grill aba sem perguntas')
 
     // a primeira rodada vai a pagina e volta na hora: as perguntas aguardam na aba Grill
@@ -305,6 +315,10 @@ describe('painel da leva, de ponta a ponta', () => {
       ],
     })
     await pane('13 grill aba rodada aguardando')
+    // de outra aba, a barra de acao avisa que o grill aguarda a resposta, e o Abrir Grill dela volta a aba
+    await apertar('aba:resumo')
+    await pane('13a grill aguardando visto do resumo')
+    await apertar('barra:grill')
     voltas.push(
       '{"tipo":"texto","texto":"e o golden fica onde?"}',
       '{"tipo":"rodada","rodada":1,"respostas":[{"id":"Q1","marca":"aceito","escolha":"Camadas e features","comentario":null},{"id":"Q2","marca":"outra","escolha":"Sim, strict","comentario":"com noUncheckedIndexedAccess"}]}',
@@ -328,15 +342,19 @@ describe('painel da leva, de ponta a ponta', () => {
     await apertar('tela:abrir')
     await apertar('grill:historico')
 
-    // o entendimento e o prompt do localizador: o painel vai a aba Grill, no cartao Prompt
+    // o entendimento e o prompt do localizador: a barra de acao ganha o Prompt, com o Grill na tela
     await marco({ marco: 'entendimento', documento: 'Painel em módulos' })
     await chamar({ tool: 'Bash', tool_use_id: 'tu-linha', command: 'node "D:/ws/skills/faz/scripts/skills-do-matt.js" --linha "Painel em módulos" "da sessão" "da sessão"' })
     await marco({ marco: 'linha', linha: PROMPT })
     await relogio.advance(segundos(1))
     await pane('15 grill aba prompt')
+    // o Prompt ainda nao executado segue na barra de acao em qualquer aba, com o Clear e o Executar
+    await apertar('aba:execucao')
+    await pane('15a prompt visto da execucao')
+    await apertar('aba:grill')
     await apertar('grill:colar')
-    await apertar('aba:painel')
-    await pane('16 grill concluido geral')
+    await apertar('aba:resumo')
+    await pane('16 grill concluido resumo')
 
     // o Clear do fim do grill: a sessao nova sugere o prompt da leva e volta com o grill
     await clear()
@@ -348,7 +366,7 @@ describe('painel da leva, de ponta a ponta', () => {
     usar(1)
     await marco({ marco: 'inicio', documento: 'Painel em módulos', sujos: ['velho.txt'] })
     await relogio.advance(segundos(9))
-    await pane('20 leva spec geral')
+    await pane('20 leva spec resumo')
     await faixa('21 faixa leva spec')
     await spinner('22 spinner leva spec')
     await marco({ marco: 'fase', fase: 'tickets' })
@@ -372,6 +390,11 @@ describe('painel da leva, de ponta a ponta', () => {
     await chamar({ tool: 'Agent', tool_use_id: 'tu-t1', name: 'haiku-time', description: 'time', prompt: 'p', model: 'haiku' })
     await relogio.advance(segundos(601))
     await pane('23 leva implement agentes sem saida')
+    // a aba Execucao com a leva andando: o alerta do agente sem saida na barra de acao, com o Parar
+    // dele, o ticket em curso e os agentes vivos fora dos tickets
+    await apertar('aba:execucao')
+    await pane('23a execucao agentes vivos')
+    await apertar('aba:resumo')
     await faixa('24 faixa alerta sem saida')
     await chamar({ tool: 'Read', tool_use_id: 'tu-read', file_path: `${RAIZ}/hooks/register.js`, agentId: 'a1' })
     await $.classic.TeammateIdle({ teammate_name: 'haiku-time', team_name: '' } as never)
@@ -444,10 +467,14 @@ describe('painel da leva, de ponta a ponta', () => {
     await marco({ marco: 'item', item: 'Qualidade' })
     await relogio.advance(segundos(2))
     await turno('a2', 'claude-sonnet-5-5', 3000, 900, 0, 1200)
-    await pane('31 leva qualidade geral')
-    await pane('32 leva qualidade geral estreito', ESTREITO)
-    await apertar('aba:tickets')
-    await pane('33 tickets')
+    await pane('31 leva qualidade resumo')
+    await pane('32 leva qualidade resumo estreito', ESTREITO)
+    await apertar('aba:execucao')
+    await pane('33 execucao')
+    // o ticket aberto mostra as notas do que ele entregou; o clique de novo o fecha
+    await apertar('ticket:02')
+    await pane('33a execucao ticket aberto')
+    await apertar('ticket:02')
     await apertar('aba:uso')
     await pane('34 uso')
 
@@ -478,7 +505,8 @@ describe('painel da leva, de ponta a ponta', () => {
       await ui.unmount()
     }
 
-    // 5. O diff da sessao: dois alterados, um binario e um novo; o aberto mostra o diff e as acoes
+    // 5. O codigo da sessao: dois alterados, um binario e um novo, na arvore do projeto; o aberto mostra
+    // o diff embaixo dele, e a barra de acao, o Copiar diff e o Descartar do aberto
     git.diff.base2 = [
       diffDe('README.md', '@@ -1,2 +1,3 @@', ' # Skills', '-velho', '+novo', '+mais uma'),
       BINARIO,
@@ -489,25 +517,31 @@ describe('painel da leva, de ponta a ponta', () => {
     git.novos['docs/novo.md'] = NOVO
     await chamar({ tool: 'Edit', tool_use_id: 'tu-edit', file_path: `${RAIZ}/hooks/register.js`, old_string: 'b = 2', new_string: 'b = 3' })
     await apertar('aba:codigo')
-    await pane('40 diff')
-    await apertar('arquivo:0')
-    await apertar('arquivo:1')
-    await apertar('arquivo:3')
-    await pane('41 diff abertos')
-    await apertar('diff:descartar:README.md')
-    await pane('42 diff descartado')
-
-    // a arvore do projeto: as pastas abertas, o diff aberto embaixo do arquivo, e o filtro
-    await apertar('aba:arquivos')
-    await pane('43 arquivos')
-    await apertar('no:hooks/')
+    await pane('40 codigo')
+    // o So alterados desligado mostra a arvore inteira, onde as pastas abrem e fecham no clique;
+    // ligado, elas vem sempre abertas e sao so texto
+    await apertar('arvore:alterados')
+    await apertar('no:assets/')
     await apertar('no:docs/')
+    await pane('40a codigo arvore inteira')
+    await apertar('no:hooks/')
+    await apertar('arvore:alterados')
+    // um diff aberto por vez: abrir o novo.md fecha o do binario, e abrir o README.md fecha o do novo.md
+    await apertar('no:assets/logo.png')
+    await apertar('no:docs/novo.md')
+    await pane('40b codigo diff do novo')
+    await apertar('no:README.md')
+    await pane('41 codigo diffs abertos')
+    await apertar('diff:descartar:README.md')
+    await pane('42 codigo diff descartado')
+
+    // o diff de outro arquivo, embaixo dele, e o filtro
     await apertar('no:hooks/register.js')
-    await pane('44 arquivos pastas abertas')
+    await pane('44 codigo pastas abertas')
     await noPane(ui => ui.input({ key: 'arvore:filtro', text: 'reg', kind: 'change' }))
-    await pane('45 arquivos filtro')
+    await pane('45 codigo filtro')
     await noPane(ui => ui.input({ key: 'arvore:filtro', text: 'nada-casa' }))
-    await pane('46 arquivos filtro vazio')
+    await pane('46 codigo filtro vazio')
     await noPane(ui => ui.input({ key: 'arvore:filtro', text: '' }))
     await apertar('aba:grill')
     await pane('47 grill durante a leva')
@@ -516,7 +550,7 @@ describe('painel da leva, de ponta a ponta', () => {
     usar(3)
     await marco({ marco: 'fechamento' })
     await relogio.advance(segundos(1))
-    await apertar('aba:painel')
+    await apertar('aba:resumo')
     await pane('50 leva fechada')
     await faixa('51 faixa leva fechada')
     await spinner('52 spinner leva fechada')
@@ -525,13 +559,17 @@ describe('painel da leva, de ponta a ponta', () => {
     await apertar('aba:uso')
     await pane('54 uso leva fechada')
 
-    // 7. O /clear depois do /cpv: a aba, o uso e os agentes voltam; o Diff recomeca na base nova
+    // 7. O /clear depois do /cpv: a aba, o uso e os agentes voltam; o diff recomeca na base nova
     await clear()
     await pane('70 uso depois do clear')
     await apertar('aba:codigo')
-    await pane('71 diff depois do clear')
-    await apertar('aba:painel')
-    await pane('72 geral depois do clear')
+    await pane('71 codigo depois do clear')
+    // o So alterados ligado a mao atravessou o /clear; desligado, a arvore inteira volta com as
+    // pastas abertas de antes
+    await apertar('arvore:alterados')
+    await pane('71a codigo arvore inteira depois do clear')
+    await apertar('aba:resumo')
+    await pane('72 resumo depois do clear')
 
     // 8. O Limpar tira a leva e o grill: o painel volta ao repouso, e o marco da leva limpa segue sem recusa
     await apertar('painel:limpar')
