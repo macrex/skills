@@ -39,11 +39,15 @@ A fase automática ao fim de cada onda que junta os tickets dela no branch da le
 _Evitar_: integração, merge (sozinho)
 
 **Painel da leva**:
-O pane do Claude Code que o `/painel-macrex` abre ao lado da conversa, como o do `/diff`, com o grill e a leva do workspace, uma aba por assunto.
+O painel que o `/painel-macrex` abre com o grill e a leva do workspace, uma aba por assunto: o pane do Claude Code ao lado da conversa, como o do `/diff`, ou, numa sessão em terminal do herdr-app, o painel Faz na coluna da direita.
 _Evitar_: dashboard, monitor, statusline, TUI
 
+**Barra de ação**:
+A faixa do painel da leva, separada do conteúdo da aba, com a ação da aba aberta ou, sem ela, o que mais pede o usuário: o Prompt ainda não executado, o grill esperando resposta, um alerta, a leva fechada sem o `/cpv`. Some quando não há nada.
+_Evitar_: rodapé, barra de status
+
 **Barra de abas**:
-A fileira no topo do painel da leva que troca o assunto da tela (Geral, Diff, Grill, Tickets, Uso, Arquivos).
+A fileira no topo do painel da leva que troca o assunto da tela (Resumo, Grill, Execução, Código, Uso). O Resumo é a leva numa tela só; a Execução junta os tickets, os agentes da leva e os itens das fases; o Código junta o diff da sessão e a árvore do projeto.
 _Evitar_: menu, navegação
 
 **Diff da sessão**:
