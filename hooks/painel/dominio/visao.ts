@@ -12,7 +12,7 @@ import { duracao, dolares, porcento, tokens, prevista, daMaquina, verdes, custoD
 import { alertas, vivo, semSaida, textoSemSaida, keyDeParar } from './alertas.ts'
 import { semSkill, naTela } from './marcos.ts'
 import { linhasDaArvore } from './arvore.ts'
-import { pedacos } from './diff.ts'
+import { pedacos, ateOTeto } from './diff.ts'
 
 // o estado do painel ja lido, campo a campo como o $.state o guarda (types/index.d.ts)
 export type EntradaDaVisao = {
@@ -137,7 +137,8 @@ export type GrillDaVisao = {
 }
 
 // o agente de um ticket ou fora deles: o modelo, curto (sem o claude-), o estado, o tempo, o Parar no
-// vivo (menos no do alerta da barra de acao, que ja o traz) e, rodando sem ferramenta, ha quanto
+// vivo (so na primeira vez que a key dele entra na visao: o do alerta da barra de acao e o do ticket
+// de antes ja o trazem) e, rodando sem ferramenta, ha quanto
 export type AgenteDaVisao = { nome: string; modelo: string; estado: LevaAgente['estado']; estadoTexto: string; tempo: string; parar?: Acao & { key: `agente:parar:${string}` }; semSaida?: string }
 export type TicketDaVisao = {
   id: string
@@ -199,6 +200,8 @@ export type LinhaDoCodigo = {
   menos?: number
   aberto?: boolean
   diff?: string[]
+  // o diff passou do teto de linhas: quantas ficaram de fora, e que o Copiar diff leva o patch inteiro
+  diffCortado?: string
   semDiff?: string
 }
 export type Codigo = {
@@ -206,7 +209,7 @@ export type Codigo = {
   repositorio: string
   // a sessao fora de um repositorio git: sem arvore nem diff
   semGit: boolean
-  // 6 alterados de 214 arquivos
+  // 6 alterados de 214 arquivos; sem a base do diff, 214 arquivos e o porque de nao haver alterados
   alteradosTexto: string
   mais: number
   menos: number
@@ -267,8 +270,10 @@ export function visao(e: EntradaDaVisao): Visao {
   const grill = leva ? naTela(e.grill) : e.grill
   const aba = naAba(e.aba)
   const repouso = aba === 'resumo' && !grill && !leva
-  const corpos = { resumo, grill: grillDaVisao, execucao, codigo, uso }
-  const daBarra = barra(e, aba, grill)
+  // o corpo da aba Codigo sai antes da barra: ela so fala do arquivo aberto que ele mostra
+  const doCodigo = aba === 'codigo' ? codigo(e) : null
+  const corpos = { resumo, grill: grillDaVisao, execucao, codigo: () => doCodigo!, uso }
+  const daBarra = barra(e, aba, grill, doCodigo)
   return {
     v: 1,
     aba,
@@ -303,7 +308,7 @@ function cabecalho(e: EntradaDaVisao, grill: Grill | null): Cabecalho {
 // A barra de acao: a da aba aberta (o Prompt na Grill, o arquivo aberto na Codigo); sem ela, nesta
 // ordem, o Prompt que a leva ainda nao tirou da tela, o grill aguardando resposta, o primeiro alerta e
 // a leva fechada sem o /cpv
-function barra(e: EntradaDaVisao, aba: Aba, grill: Grill | null): BarraDeAcao {
+function barra(e: EntradaDaVisao, aba: Aba, grill: Grill | null, doCodigo: Codigo | null): BarraDeAcao {
   const prompt = (g: Grill): BarraDeAcao => ({
     tipo: 'prompt',
     texto: g.linha!,
@@ -312,7 +317,8 @@ function barra(e: EntradaDaVisao, aba: Aba, grill: Grill | null): BarraDeAcao {
     ...(g.tela && { tela: GRILL_NA_TELA }),
   })
   if (aba === 'grill' && e.grill?.linha) return prompt(e.grill)
-  const arquivo = aba === 'codigo' && e.codigo.find(a => a.caminho === e.aberto)
+  // so o aberto que o corpo da aba mostra: o que o filtro ou a pasta fechada escondeu nao tem barra
+  const arquivo = doCodigo?.linhas.some(l => l.aberto) && e.codigo.find(a => a.caminho === e.aberto)
   if (arquivo) {
     const c = arquivo.caminho
     return { tipo: 'diff', caminho: c, nome: nomeDa(c), mais: arquivo.mais, menos: arquivo.menos, copiar: { key: `diff:copiar:${c}`, rotulo: 'Copiar diff' }, descartar: { key: `diff:descartar:${c}`, rotulo: 'Descartar' } }
@@ -381,7 +387,6 @@ function resumo(e: EntradaDaVisao, grill: Grill | null): Resumo {
   const ticketsEmCurso = leva?.tickets.filter(t => t.estado === 'em-curso').map(t => t.id) ?? []
   const execucaoTexto = [ticketsEmCurso.length > 0 && `${ticketsEmCurso.join(', ')} em curso`, vivos > 0 && plural(vivos, 'agente vivo', 'agentes vivos')].filter(Boolean).join(' · ')
   const m = e.medida
-  const custo = leva?.custo ?? m?.custo
   const previsao = leva && previsaoDaLeva(leva, agora)
   return {
     tipo: 'resumo',
@@ -397,7 +402,8 @@ function resumo(e: EntradaDaVisao, grill: Grill | null): Resumo {
       ? {
           key: 'resumo:uso',
           vazio: false,
-          ...(custo != null ? { numero: dolares(custo) } : { rotulo: 'sem custo medido' }),
+          // so o custo da leva, como na aba Uso: o da sessao inteira (a medida) nao e o dela
+          ...(leva.custo != null ? { numero: dolares(leva.custo) } : { rotulo: 'sem custo medido' }),
           ...(m?.janela && { janela: { nome: '5 h', ...medidor(m.janela.percentUsed) } }),
           ...(m?.contexto != null && { contexto: { nome: 'contexto', ...medidor(m.contexto) } }),
         }
@@ -441,16 +447,20 @@ function grillDaVisao(e: EntradaDaVisao): GrillDaVisao {
   }
 }
 
-// naBarra: a key do Parar que a barra de acao ja traz (o do agente do alerta), que nao entra de novo
-function agenteDaVisao(a: LevaAgente, agora: number, naBarra?: string): AgenteDaVisao {
+// comParar: as keys de Parar que a visao ja traz (a do alerta da barra de acao, as dos agentes de
+// antes), que nao entram de novo; a deste agente entra nelas
+function agenteDaVisao(a: LevaAgente, agora: number, comParar: Set<string>): AgenteDaVisao {
   const quieto = agora - (a.atividade ?? a.inicio)
+  const key = keyDeParar(a)
+  const parar = vivo(a) && !comParar.has(key)
+  if (parar) comParar.add(key)
   return {
     nome: a.nome,
     modelo: modeloCurto(a.modelo),
     estado: a.estado,
     estadoTexto: DO_AGENTE[a.estado][0],
     tempo: duracao(a.duracao ?? agora - a.inicio),
-    ...(vivo(a) && keyDeParar(a) !== naBarra && { parar: { key: keyDeParar(a), rotulo: 'Parar' } }),
+    ...(parar && { parar: { key, rotulo: 'Parar' } }),
     ...(semSaida(a, quieto) && { semSaida: textoSemSaida(quieto) }),
   }
 }
@@ -458,7 +468,7 @@ function agenteDaVisao(a: LevaAgente, agora: number, naBarra?: string): AgenteDa
 function execucao(e: EntradaDaVisao, _grill: Grill | null, daBarra: BarraDeAcao): Execucao {
   const { leva, agora } = e
   if (!leva) return { tipo: 'execucao', vazio: 'nenhuma leva neste workspace: os tickets aparecem quando o to-tickets publica', verdes: '', ondas: [], fora: [], fases: [] }
-  const naBarra = daBarra?.tipo === 'alerta' ? daBarra.parar?.key : undefined
+  const comParar = new Set<string>(daBarra?.tipo === 'alerta' && daBarra.parar ? [daBarra.parar.key] : [])
   // o tempo do ticket e do item e o da maquina, sem o que o item passou esperando, nem a espera aberta
   type ComTempo = { estado: string; inicioEm?: number; fimEm?: number; esperaMs?: number; esperaDesde?: number }
   const esperou = (t: ComTempo) => (t.esperaMs ?? 0) + (t.esperaDesde != null ? agora - t.esperaDesde : 0)
@@ -497,19 +507,17 @@ function execucao(e: EntradaDaVisao, _grill: Grill | null, daBarra: BarraDeAcao)
       ...(t.previsao != null && { previsto: `≈${prevista(t.previsao)}` }),
       ...(t.previsao != null && real != null && { contra: contra(t.previsao, real) }),
       ...(t.custo != null && { custo: dolares(t.custo) }),
-      ...(agente && { agente: agenteDaVisao(agente, agora, naBarra) }),
+      ...(agente && { agente: agenteDaVisao(agente, agora, comParar) }),
       ...(aberto && (t.notas ? { notas: t.notas } : { semNotas: 'sem notas ainda' })),
     }
   }
   const conciliacoes = (leva.itens ?? []).filter(i => i.fase === 'implement')
   const numeros = [...new Set(leva.tickets.map(t => t.onda ?? null))].sort((a, b) => (a ?? Infinity) - (b ?? Infinity))
-  // o item Conciliacao <n> e da onda n; o sem numero, ou o de uma onda que nenhum ticket tem, vai a ultima.
-  // Cada onda mostra um: o primeiro
+  // o item Conciliacao <n> e da onda n; o sem numero, ou o de uma onda que nenhum ticket tem, vai a ultima,
+  // quando ela nao tem o dela. Cada onda mostra um: o primeiro
+  const numeroDe = (i: LevaItem) => Number(/(\d+)\s*$/.exec(i.titulo)?.[1])
   const conciliacaoDa = (onda: number | null) =>
-    conciliacoes.find(i => {
-      const n = Number(/(\d+)\s*$/.exec(i.titulo)?.[1])
-      return numeros.includes(n) ? n === onda : onda === numeros.at(-1)
-    })
+    conciliacoes.find(i => numeroDe(i) === onda) ?? (onda === numeros.at(-1) ? conciliacoes.find(i => !numeros.includes(numeroDe(i))) : undefined)
   const ondas = numeros.map(onda => {
     const conciliacao = conciliacaoDa(onda)
     return {
@@ -532,7 +540,7 @@ function execucao(e: EntradaDaVisao, _grill: Grill | null, daBarra: BarraDeAcao)
     ...(p && { previsao: { texto: `${p.destaque} · ${p.texto}`, fracao: p.fracao, acima: p.acima } }),
     ...(leva.tickets.length === 0 && { semTickets: 'nenhum ticket publicado ainda' }),
     ondas,
-    fora: visiveis.map(a => agenteDaVisao(a, agora, naBarra)),
+    fora: visiveis.map(a => agenteDaVisao(a, agora, comParar)),
     fases: Object.entries(FASES_COM_ITENS).flatMap(([f, nome]) => {
       const daFase = (leva.itens ?? []).filter(i => i.fase === f)
       // do implement, so os itens que nenhuma onda mostra (o segundo da mesma onda, os da leva sem tickets)
@@ -543,12 +551,25 @@ function execucao(e: EntradaDaVisao, _grill: Grill | null, daBarra: BarraDeAcao)
   }
 }
 
+// O diff do arquivo aberto vai ate o teto de linhas, somadas nos pedacos: e o que deixa o dados.json e
+// o arvore.json longe do 1 MiB que o herdr-app le. O que passa fica de fora, com o aviso; o Copiar
+// diff leva o patch inteiro.
+// shortcut: o teto conta linhas, e mil linhas de 2000 caracteres ainda passam de 1 MiB; contar os caracteres, se um diff assim aparecer
+const TETO_DO_DIFF = 1000
+function diffAberto(diff: string) {
+  const { pedacos: dentro, fora } = ateOTeto(diff ? pedacos(diff) : [], TETO_DO_DIFF)
+  const ficou = fora === 1 ? '1 linha ficou' : `${fora} linhas ficaram`
+  return { diff: dentro, ...(fora > 0 && { diffCortado: `diff cortado em ${TETO_DO_DIFF} linhas, ${ficou} de fora: o Copiar diff leva o patch inteiro` }) }
+}
+
 function codigo(e: EntradaDaVisao): Codigo {
   const { arvore } = e
   const alterados = new Set([...e.codigo.map(a => a.caminho), ...(arvore?.novos ?? []), ...(arvore?.mudados ?? [])])
   const ligado = e.soAlterados ?? e.codigo.length > 0
   const todos = arvore?.arquivos ?? []
-  const base = ligado ? [...alterados].sort() : todos
+  // o que a sessao apagou saiu do projeto, mas tem diff para abrir: a arvore inteira o leva junto
+  const apagados = !ligado && arvore ? e.codigo.map(a => a.caminho).filter(c => !todos.includes(c)) : []
+  const base = ligado ? [...alterados].sort() : apagados.length > 0 ? [...todos, ...apagados].sort() : todos
   // no So alterados, as pastas dos alterados vem abertas
   const abertas = ligado ? [...new Set(base.flatMap(c => c.split('/').slice(0, -1).map((_, i, p) => `${p.slice(0, i + 1).join('/')}/`)))] : e.pastas
   const termo = e.filtro.trim().toLowerCase()
@@ -563,10 +584,12 @@ function codigo(e: EntradaDaVisao): Codigo {
     const comDiff = e.codigo.find(a => a.caminho === caminho)
     if (!comDiff) return { caminho, nome, nivel, pasta, ...(marca && { marca }) }
     const aberto = e.aberto === caminho
-    const diff = comDiff.diff ? pedacos(comDiff.diff) : []
-    return { caminho, nome, nivel, pasta, key: `no:${caminho}`, ...(marca && { marca }), mais: comDiff.mais, menos: comDiff.menos, aberto, ...(aberto && { diff }), ...(aberto && diff.length === 0 && { semDiff: 'binário, sem diff de texto' }) }
+    const doAberto = aberto && diffAberto(comDiff.diff)
+    return { caminho, nome, nivel, pasta, key: `no:${caminho}`, ...(marca && { marca }), mais: comDiff.mais, menos: comDiff.menos, aberto, ...doAberto, ...(doAberto && doAberto.diff.length === 0 && { semDiff: 'binário, sem diff de texto' }) }
   })
   const semGit = Boolean(arvore?.semGit)
+  // a arvore lida sem a base do diff: a sessao comecou fora do repositorio, e nada conta como alterado
+  const semBase = !e.base && arvore && !semGit && 'a sessão não começou num repositório git: não há com o que comparar'
   const vazio = semGit
     ? 'a sessão não está num repositório git, ou o git não rodou: não há com o que comparar'
     : !arvore
@@ -574,13 +597,13 @@ function codigo(e: EntradaDaVisao): Codigo {
       : termo
         ? 'nenhum caminho casa com o filtro'
         : ligado
-          ? 'nenhum arquivo alterado nesta sessão'
+          ? semBase || 'nenhum arquivo alterado nesta sessão'
           : 'nenhum arquivo no projeto'
   return {
     tipo: 'codigo',
     repositorio: nomeDa(e.base?.raiz ?? e.raiz),
     semGit,
-    alteradosTexto: `${plural(e.codigo.length, 'alterado', 'alterados')} de ${todos.length} arquivos`,
+    alteradosTexto: semBase ? `${plural(todos.length, 'arquivo', 'arquivos')} · ${semBase}` : `${plural(e.codigo.length, 'alterado', 'alterados')} de ${todos.length} arquivos`,
     ...somadas(e.codigo),
     filtro: { key: 'arvore:filtro', valor: e.filtro, placeholder: 'filtrar pelo caminho' },
     soAlterados: { key: 'arvore:alterados', rotulo: 'Só alterados', ligado },

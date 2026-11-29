@@ -461,6 +461,26 @@ async function refazer($: EngineInterface, ctx: Contexto, aba: Aba) {
   await atualizarCodigo($)
   await lerArvore($)
 }
+// o refazer que a ferramenta nao espera: uma rodada em curso e, no maximo, uma pendente; as chamadas
+// que chegam no meio so pedem a pendente, sem empilhar os processos do git
+function refazerSemEsperar($: EngineInterface, ctx: Contexto) {
+  if (ctx.refazendo) {
+    ctx.refazendo.pendente = true
+    return
+  }
+  const rodada = (ctx.refazendo = { pendente: false })
+  const rodar = async () => {
+    try {
+      do {
+        rodada.pendente = false
+        await refazer($, ctx, await read($, ABA))
+      } while (rodada.pendente)
+    } finally {
+      ctx.refazendo = null
+    }
+  }
+  rodar().catch(() => {})
+}
 
 const trocarAba = async ($: EngineInterface, ctx: Contexto, aba: Aba) => {
   await update($, ABA, () => aba)
@@ -708,28 +728,30 @@ export function registrarSessao(on: On, ctx: Contexto) {
   on('classic.SessionStart', async ($, e, next) => {
     if (e.source === 'clear' || e.source === 'resume') {
       const antes = ctx.herdado
-      await carregar($, await $.session.root(), antes?.grill)
-      await sugerirLinha($, e.source === 'clear')
-      if (antes) {
-        await update($, ABA, () => antes.aba)
-        await update($, TICKETS_ABERTOS, () => antes.ticketsAbertos)
-        // o /clear recomeca o diff da sessao: a base nova e o tree de agora (o commit da sessao velha sai dele)
-        if (e.source === 'resume') {
-          await update($, BASE, () => antes.base)
-          await update($, CODIGO, () => antes.codigo)
-          await update($, ARVORE, () => antes.arvore)
+      try {
+        await carregar($, await $.session.root(), antes?.grill)
+        await sugerirLinha($, e.source === 'clear')
+        if (antes) {
+          await update($, ABA, () => antes.aba)
+          await update($, TICKETS_ABERTOS, () => antes.ticketsAbertos)
+          // o /clear recomeca o diff da sessao: a base nova e o tree de agora (o commit da sessao velha sai dele)
+          if (e.source === 'resume') {
+            await update($, BASE, () => antes.base)
+            await update($, CODIGO, () => antes.codigo)
+            await update($, ARVORE, () => antes.arvore)
+          }
+          await update($, ABERTO, () => antes.aberto)
+          await update($, PASTAS, () => antes.pastas)
+          await update($, FILTRO, () => antes.filtro)
+          await update($, SO_ALTERADOS, () => antes.soAlterados)
+          await update($, USO, () => antes.uso)
+          // a lista oficial e da sessao: o herdado que ela nao conhece mais para (reconciliar)
+          await update($, AGENTES, () => antes.agentes.map(a => ({ ...a, herdado: true })))
         }
-        await update($, ABERTO, () => antes.aberto)
-        await update($, PASTAS, () => antes.pastas)
-        await update($, FILTRO, () => antes.filtro)
-        await update($, SO_ALTERADOS, () => antes.soAlterados)
-        await update($, USO, () => antes.uso)
-        // a lista oficial e da sessao: o herdado que ela nao conhece mais para (reconciliar)
-        await update($, AGENTES, () => antes.agentes.map(a => ({ ...a, herdado: true })))
+      } finally {
+        // so agora a troca acabou, bem ou com erro: ate aqui o espelho do herdr-app nao grava (espelharNoHerdr)
+        ctx.herdado = null
       }
-      // so agora a troca acabou: ate aqui o espelho do herdr-app nao grava (espelharNoHerdr)
-      // ponytail: um erro no carregar deixa o espelho parado ate o proximo /clear; um try/finally aqui, se acontecer
-      ctx.herdado = null
       if (e.source === 'clear') {
         await marcarBase($, await $.session.root())
         await refazer($, ctx, await read($, ABA))
@@ -1004,8 +1026,8 @@ export function registrarPermissaoETurno(on: On) {
 
 // a ferramenta que muda arquivo, a grill-tela pelo shell e a linha do localizador
 export function registrarFerramentas(on: On, ctx: Contexto) {
-  // a ferramenta que muda arquivo refaz o diff e a arvore, com a aba Codigo aberta ou com o painel
-  // a vista (refazer); o comando da
+  // a ferramenta que muda arquivo refaz o diff e a arvore, com a aba Codigo aberta ou, sem esperar
+  // por eles, com o painel a vista noutra aba (refazer); o comando da
   // grill-tela que leva a URL da pagina liga a consulta das rodadas dela no grill em curso; o
   // prompt que o localizador gera (--linha) entra no grill sem depender do marco linha e, sem o
   // marco entendimento, fecha o grill na tela com o documento do prompt: senao o tempo nao para
@@ -1019,7 +1041,12 @@ export function registrarFerramentas(on: On, ctx: Contexto) {
     }
     const r = await next(e)
     await semPermissao($, e.agentId)
-    if (MUDAM.includes(e.tool)) await refazer($, ctx, await read($, ABA))
+    // so com a aba Codigo aberta o resultado da ferramenta espera o diff e a arvore; nas outras, o
+    // selo e o bloco Codigo do Resumo se refazem sem segura-lo
+    if (MUDAM.includes(e.tool)) {
+      if ((await read($, ABA)) === 'codigo') await refazer($, ctx, 'codigo')
+      else refazerSemEsperar($, ctx)
+    }
     const tela = /grill-tela\.js/.test(e.command ?? '') && URL_DA_TELA.exec(e.command!)?.[0]
     if (tela && (await emGrill($))) {
       // o emGrill acima garante o grill
@@ -1084,13 +1111,19 @@ async function noHerdr($: EngineInterface): Promise<Contexto['herdr']> {
   const terminal = await $.env.get('HC_TERMINAL_ID').catch(() => undefined)
   if (!terminal) return null
   const casa = (await $.env.get('HERDR_APP_HOME')) || `${(await $.env.get('USERPROFILE')) || (await $.env.get('HOME'))}/.config/herdr-app`
-  return { dir: `${casa.replace(/\\/g, '/')}/painel-macrex/${terminal}`, ultimo: -1, texto: '', dados: '', visivel: false }
+  return { dir: `${casa.replace(/\\/g, '/')}/painel-macrex/${terminal}`, ultimo: -1, texto: '', dados: '', visivel: false, sessaoEm: 0 }
 }
-// o modo herdr-app ligado: a pasta do terminal e a marca de que ele tem o painel, que o mod do
-// herdr-app procura para segui-lo
+// a marca de que o terminal tem uma sessao viva com o painel, que o mod do herdr-app procura para
+// segui-lo: de quem traz o renova ele exige a hora recente (45 s), e a sessao a renova a cada SESSAO_MS
+const SESSAO_MS = 10000
+async function marcarSessao($: EngineInterface, herdr: NonNullable<Contexto['herdr']>) {
+  herdr.sessaoEm = await $.clock.now()
+  await $.fs.write(`${herdr.dir}/sessao.json`, JSON.stringify({ em: herdr.sessaoEm, renova: true }))
+}
+// o modo herdr-app ligado: a pasta do terminal, com a marca da sessao
 async function ligarHerdr($: EngineInterface, ctx: Contexto) {
   ctx.herdr = await noHerdr($)
-  if (ctx.herdr) await $.fs.write(`${ctx.herdr.dir}/sessao.json`, JSON.stringify({ em: await $.clock.now() })).catch(() => (ctx.herdr = null))
+  if (ctx.herdr) await marcarSessao($, ctx.herdr).catch(() => (ctx.herdr = null))
   return ctx.herdr != null
 }
 // o instalador do painel-faz-herdr deixa o reparar.mjs ao lado das pastas dos terminais: ele repõe o
@@ -1100,9 +1133,12 @@ const repararFaz = async ($: EngineInterface, herdr: NonNullable<Contexto['herdr
   (await $.process.run(['node', `${herdr.dir.replace(/\/[^/]+$/, '')}/reparar.mjs`]).catch(() => ({ exitCode: 1 }))).exitCode === 3
 async function espelharNoHerdr($: EngineInterface, ctx: Contexto) {
   const herdr = ctx.herdr
+  if (!herdr) return
+  // a marca e de sessao viva, nao de painel a vista: renova tambem com ele fechado e na troca de sessao
+  if ((await $.clock.now()) - herdr.sessaoEm >= SESSAO_MS) await marcarSessao($, herdr).catch(() => {})
   // na troca de sessao (o /clear, o /resume) o $.state esta vazio e o pane desenha o repouso: essa arvore
   // curta zeraria a rolagem do painel de la, e a de antes fica ate a sessao nova ter o estado de volta
-  if (!herdr || ctx.herdado) return
+  if (ctx.herdado) return
   const vista = await lerJson<{ em: number; colunas?: number; linhas?: number }>($, `${herdr.dir}/vista.json`)
   const jaVisivel = herdr.visivel
   herdr.visivel = Boolean(vista && (await $.clock.now()) - vista.em < VISTA_MS)
@@ -1123,6 +1159,9 @@ async function espelharNoHerdr($: EngineInterface, ctx: Contexto) {
     for (const p of novos) await Promise.resolve(efeito(p)?.(p.texto)).catch(() => $.ui.toast(`O painel do herdr-app não conseguiu rodar ${p.key}`))
     ;({ arvore, visao } = await desenhar())
   }
+  // a troca de sessao que comecou no meio do tique (o Clear do Prompt, entre os pedidos): o desenho
+  // de agora e o do repouso, e nao vai ao painel
+  if (ctx.herdado) return
   // a arvore, que o mod antigo desenha e por onde o efeito de cada key e achado, e a visao do mesmo
   // estado, que o mod novo desenha: cada arquivo so e gravado quando o conteudo muda
   const texto = JSON.stringify({ arvore })
@@ -1245,7 +1284,7 @@ async function desenharPane($: EngineInterface, ctx: Contexto, elementos: Elemen
   const kit = primitivas(elementos, { visao, linhas, colunas }, acoes)
   // um renderer por aba, que recebe o corpo da visao e devolve a tela
   const corpo = visao.corpo
-  if (!corpo) return abaRepouso(kit, { agora })
+  if (!corpo) return abaRepouso(kit, { agora, comBarra: visao.barra != null })
   if (corpo.tipo === 'resumo') return abaResumo(kit, corpo, acoes)
   if (corpo.tipo === 'grill') return abaGrill(kit, corpo, acoes)
   if (corpo.tipo === 'uso') return abaUso(kit, corpo)

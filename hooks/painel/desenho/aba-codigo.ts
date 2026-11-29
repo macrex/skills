@@ -51,8 +51,8 @@ export function abaCodigo({ Box, Text, Button, Input, tela, cartao, apagado, bot
     // as linhas so vem no arquivo com diff
     const direita = l.mais != null && l.menos != null ? h(Text, {}, ...somadas(l.mais, l.menos), '  ', marca) : marca
     const linha = h(Box, { justifyContent: 'space-between', columnGap: 2 }, nome, direita)
-    // o binario nao tem pedaco de diff: a visao diz o porque
-    return l.aberto ? h(Box, { flexDirection: 'column' }, linha, ...diffDe(l.caminho, l.diff ?? []), l.semDiff && apagado(`  ${l.semDiff}`)) : linha
+    // o binario nao tem pedaco de diff, e o diff acima do teto vem cortado: a visao diz o porque
+    return l.aberto ? h(Box, { flexDirection: 'column' }, linha, ...diffDe(l.caminho, l.diff ?? []), l.diffCortado && apagado(`  ${l.diffCortado}`), l.semDiff && apagado(`  ${l.semDiff}`)) : linha
   }
   return tela(cartao(topo, filtros, ...c.linhas.map(noDaArvore), vazio))
 }

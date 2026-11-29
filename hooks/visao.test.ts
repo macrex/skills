@@ -3,6 +3,7 @@
 import { describe, expect, test } from 'claude-code/testing'
 import { visao } from './painel/dominio/visao.ts'
 import type { Codigo, EntradaDaVisao, Execucao, Resumo, GrillDaVisao, Uso } from './painel/dominio/visao.ts'
+import { pedacos } from './painel/dominio/diff.ts'
 import { EXEMPLOS } from './visao.exemplos.ts'
 
 const base = EXEMPLOS.resumo!
@@ -37,6 +38,10 @@ describe('visao do painel', () => {
     // sem arquivo aberto, ou aberto um que saiu do diff, a regra das outras abas
     expect(visao(com({ aba: 'codigo' })).barra?.tipo).toBe('alerta')
     expect(visao(com({ aba: 'codigo', aberto: 'sumiu.ts' })).barra?.tipo).toBe('alerta')
+    // o aberto que a aba nao mostra (o filtro o tirou, a pasta dele esta fechada) tambem nao tem barra
+    expect(visao(com({ aba: 'codigo', aberto: c, filtro: 'estado' })).barra?.tipo).toBe('alerta')
+    expect(visao(com({ aba: 'codigo', aberto: c, soAlterados: false })).barra?.tipo).toBe('alerta')
+    expect(visao(com({ aba: 'codigo', aberto: c, soAlterados: false, pastas: ['hooks/', 'hooks/painel/', 'hooks/painel/features/'] })).barra?.tipo).toBe('diff')
   })
 
   test('o Prompt que a leva ainda nao tirou da tela vem na barra em qualquer aba, antes dos alertas', async () => {
@@ -153,6 +158,8 @@ describe('visao do painel', () => {
     const semCusto = corpo<Resumo>(com({ leva: { ...leva, custo: undefined }, medida: null })).uso
     expect(semCusto).toEqual({ key: 'resumo:uso', vazio: false, rotulo: 'sem custo medido' })
     expect(semCusto.numero).toBeUndefined()
+    // o custo e so o da leva: o da sessao inteira (a medida) nao passa por ele
+    expect(corpo<Resumo>(com({ leva: { ...leva, custo: undefined } })).uso).toEqual({ key: 'resumo:uso', vazio: false, rotulo: 'sem custo medido', janela: { nome: '5 h', texto: '62%', fracao: 0.62 }, contexto: { nome: 'contexto', texto: '41%', fracao: 0.41 } })
     const tomado = corpo<Resumo>(com({ grill: { ...grill, fora: undefined } }))
     expect([tomado.execucao, tomado.codigo, tomado.uso].map(b => [b.vazio, b.numero, b.rotulo])).toEqual([[true, undefined, 'sem leva'], [true, undefined, 'sem leva'], [true, undefined, 'sem leva']])
     expect(corpo<Resumo>(com({ grill: null })).grill).toEqual({ key: 'resumo:grill', vazio: true, rotulo: 'sem grill' })
@@ -286,6 +293,19 @@ describe('visao do painel', () => {
     const dois = corpo<Execucao>(com({ aba: 'execucao', permissao: { ferramenta: 'Bash' }, leva: { ...leva, tickets: leva.tickets.map(t => (t.id === 'T4' ? { ...t, agentes: ['a5', 'a4'] } : t.id === 'T1' ? { ...t, agentes: ['a1', 'a2'] } : t)) } }))
     expect(dois.ondas[1]!.tickets[0]!.agente?.nome).toBe('T4 · queda para o pane')
     expect(dois.fora.map(a => [a.nome, a.parar?.key])).toEqual([['Explore · API do herdr-app', 'agente:parar:a5']])
+    // o agente vivo que e o ultimo de dois tickets aparece nos dois, com o Parar so no primeiro: a key entra uma vez na visao
+    const emDois = corpo<Execucao>(com({ aba: 'execucao', leva: { ...leva, tickets: leva.tickets.map(t => (t.id === 'T5' ? { ...t, agentes: ['a4'] } : t)) } }))
+    expect(emDois.ondas.flatMap(o => o.tickets).filter(t => t.agente?.nome === 'T4 · queda para o pane').map(t => [t.id, t.agente?.parar?.key])).toEqual([['T4', 'agente:parar:a4'], ['T5', undefined]])
+    // e fora dos tickets: dois teammates de mesmo nome, ainda sem id, tem a mesma key de Parar
+    const gemeos = ['g1', 'g2'].map(id => ({ id, tipo: 'agente' as const, nome: 'revisor', modelo: '', estado: 'rodando' as const, inicio: base.agora - 60000 }))
+    expect(corpo<Execucao>(com({ aba: 'execucao', agentes: [...quietos, ...gemeos] })).fora.filter(a => a.nome === 'revisor').map(a => a.parar?.key)).toEqual(['agente:parar:revisor', undefined])
+    // o item sem numero listado antes nao toma o lugar da Conciliacao <n> da ultima onda: o numerado tem a vez, e o outro vai ao cartao Implementacao
+    const semNumero = { ...itens[0]!, titulo: 'Conciliação' }
+    const comNumero = corpo<Execucao>(com({ aba: 'execucao', leva: { ...leva, itens: [semNumero, { ...itens[0]!, titulo: 'Conciliação 3' }] } }))
+    expect(comNumero.ondas.map(o => o.conciliacao?.titulo)).toEqual([undefined, undefined, 'Conciliação 3'])
+    expect(comNumero.fases.map(f => [f.fase, f.itens.map(i => i.titulo)])).toEqual([['implement', ['Conciliação']]])
+    // sem um numerado, o sem numero segue na ultima onda
+    expect(corpo<Execucao>(com({ aba: 'execucao', leva: { ...leva, itens: [semNumero] } })).ondas.map(o => o.conciliacao?.titulo)).toEqual([undefined, undefined, 'Conciliação'])
     // o agente aberto sem leva so alimenta o alerta; sem leva, a aba fica vazia
     expect(corpo<Execucao>(com({ aba: 'execucao', agentes: base.agentes.map(a => ({ ...a, foraDaLeva: true })) })).fora).toEqual([])
     expect(corpo<Execucao>(com({ aba: 'execucao', leva: null })).vazio).toBe('nenhuma leva neste workspace: os tickets aparecem quando o to-tickets publica')
@@ -337,6 +357,52 @@ describe('visao do painel', () => {
     const fora = corpo<Codigo>(com({ aba: 'codigo', base: null, codigo: [], arvore: { arquivos: [], novos: [], mudados: [], semGit: true } }))
     expect(fora).toMatchObject({ semGit: true, linhas: [], vazio: 'a sessão não está num repositório git, ou o git não rodou: não há com o que comparar' })
     expect(corpo<Codigo>(com({ aba: 'codigo', arvore: null, codigo: [] })).vazio).toBe('lendo a árvore…')
+    // o arquivo que a sessao apagou saiu do projeto, mas tem diff: a arvore inteira o mostra, e ele abre
+    const apagado = { ...base.codigo[0]!, caminho: 'LEIA.md', mais: 0, menos: 3 }
+    const comApagado = corpo<Codigo>(com({ aba: 'codigo', soAlterados: false, aberto: 'LEIA.md', codigo: [...base.codigo, apagado] }))
+    expect(comApagado.alteradosTexto).toBe('7 alterados de 214 arquivos')
+    expect(comApagado.linhas.map(l => l.nome)).toEqual(['.claude-plugin/', 'hooks/', 'skills/', 'LEIA.md'])
+    expect(comApagado.linhas.at(-1)).toMatchObject({ key: 'no:LEIA.md', marca: 'M', mais: 0, menos: 3, aberto: true })
+    // sem a base do diff (a sessao que comecou fora do git), o topo e o So alterados dizem o porque
+    const semBase = { aba: 'codigo', base: null, codigo: [], arvore: { ...base.arvore!, novos: [], mudados: [] } }
+    expect(corpo<Codigo>(com(semBase))).toMatchObject({ semGit: false, alteradosTexto: '214 arquivos · a sessão não começou num repositório git: não há com o que comparar' })
+    expect(corpo<Codigo>(com(semBase)).linhas.map(l => l.nome)).toEqual(['.claude-plugin/', 'hooks/', 'skills/'])
+    expect(corpo<Codigo>(com({ ...semBase, soAlterados: true })).vazio).toBe('a sessão não começou num repositório git: não há com o que comparar')
+    // com a arvore ainda por ler, a base pode estar a caminho: nada de motivo antes da hora
+    expect(corpo<Codigo>(com({ ...semBase, arvore: null }))).toMatchObject({ alteradosTexto: '0 alterados de 0 arquivos', vazio: 'lendo a árvore…' })
+  })
+
+  test('a aba Codigo corta o diff do arquivo aberto em 1000 linhas, somadas nos pedacos, e diz quantas ficaram de fora; ate o teto, vem inteiro e sem o aviso', async () => {
+    const c = 'hooks/painel/features/nucleo.ts'
+    const hunk = (n: number, linha = (i: number) => `+linha ${i}`) => [`@@ -0,0 +1,${n} @@`, ...Array.from({ length: n }, (_, i) => linha(i))].join('\n')
+    const aberto = (diff: string) => corpo<Codigo>(com({ aba: 'codigo', aberto: c, codigo: base.codigo.map(a => (a.caminho === c ? { ...a, diff } : a)) })).linhas.find(l => l.caminho === c)!
+    const linhasDe = (pedacos: string[]) => pedacos.join('\n').split('\n')
+    // 1000 linhas em dois hunks: no teto, tudo e sem o campo
+    const noTeto = aberto(`${hunk(499, () => '+a')}\n${hunk(499, () => '+b')}`)
+    expect(noTeto.diff!.length).toBe(2)
+    expect(linhasDe(noTeto.diff!).length).toBe(1000)
+    expect('diffCortado' in noTeto).toBe(false)
+    // uma linha acima do teto: as 1000 primeiras, com o cabecalho do hunk cortado recontado (o Code recusa a conta errada), e o texto no singular
+    const umaAMais = aberto(hunk(1000, () => '+a'))
+    expect(umaAMais.diff).toEqual([hunk(999, () => '+a')])
+    expect(umaAMais.diffCortado).toBe('diff cortado em 1000 linhas, 1 linha ficou de fora: o Copiar diff leva o patch inteiro')
+    // o teto que cai no cabecalho de um hunk deixa o hunk inteiro de fora: so o cabecalho nao e um hunk
+    const noCabecalho = aberto(`${hunk(998, () => '+a')}\n${hunk(5, () => '+b')}`)
+    expect(noCabecalho.diff).toEqual([hunk(998, () => '+a')])
+    expect(noCabecalho.diffCortado).toBe('diff cortado em 1000 linhas, 6 linhas ficaram de fora: o Copiar diff leva o patch inteiro')
+    // o hunk grande vira varios pedacos, cada um com o cabecalho recontado: o teto soma as linhas de todos
+    const grande = hunk(2500)
+    const todas = linhasDe(pedacos(grande))
+    const acima = aberto(grande)
+    expect(acima.diff!.length).toBeGreaterThan(1)
+    expect(linhasDe(acima.diff!).length).toBe(1000)
+    const semCabecalho = (linhas: string[]) => linhas.filter(l => !l.startsWith('@@'))
+    expect(semCabecalho(linhasDe(acima.diff!))).toEqual(semCabecalho(todas.slice(0, 1000)))
+    expect(acima.diff!.map(p => p.split('\n')).every(([cabecalho, ...linhas]) => cabecalho === `@@ -0,0 +${Number(linhas[0]!.slice(7)) + 1},${linhas.length} @@`)).toBe(true)
+    expect(todas.length).toBeGreaterThan(2500)
+    expect(acima.diffCortado).toBe(`diff cortado em 1000 linhas, ${todas.length - 1000} linhas ficaram de fora: o Copiar diff leva o patch inteiro`)
+    // os outros arquivos, fechados, seguem sem diff nem aviso
+    expect(corpo<Codigo>(com({ aba: 'codigo', codigo: base.codigo.map(a => (a.caminho === c ? { ...a, diff: grande } : a)) })).linhas.find(l => l.caminho === c)).toMatchObject({ aberto: false })
   })
 
   test('a aba Uso: os tokens e o custo, a janela de 5 horas com o reinicio e o contexto, por modelo e por agente', async () => {
@@ -382,5 +448,7 @@ describe('visao do painel', () => {
     expect(visoes.some(v => v.corpo?.tipo === 'grill' && v.corpo.grill?.estado === 'em-curso' && v.corpo.grill.tela != null)).toBe(true)
     expect(visoes.some(v => v.corpo?.tipo === 'execucao' && v.corpo.fases.some(f => f.fase === 'revisao'))).toBe(true)
     expect(visoes.some(v => v.corpo?.tipo === 'codigo' && v.corpo.semGit)).toBe(true)
+    // e a Codigo com o diff aberto cortado no teto
+    expect(visoes.some(v => v.corpo?.tipo === 'codigo' && v.corpo.linhas.some(l => l.diffCortado != null))).toBe(true)
   })
 })

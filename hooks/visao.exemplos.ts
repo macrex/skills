@@ -1,6 +1,6 @@
 // Estados de exemplo do painel, um por aba com a leva em implement e um por estado da barra de acao,
 // o repouso, o grill sem leva, o grill em curso com a pagina da grill-tela, a Execucao com os itens das
-// fases, a aba Codigo fora de um repositorio git e a leva fechada sem o /cpv: o
+// fases, a aba Codigo fora de um repositorio git e com o diff aberto acima do teto, e a leva fechada sem o /cpv: o
 // scripts/exemplos-da-visao.ts grava a visao de cada um para o mod do herdr-app ter o que desenhar, e
 // o hooks/visao.test.ts parte deles e confere que cada um produz uma.
 
@@ -84,6 +84,9 @@ const codigo = [
   arquivo('hooks/painel.test.ts', 44, 18),
 ]
 const outros = Array.from({ length: 208 }, (_, i) => `skills/exemplo/arquivo-${String(i).padStart(3, '0')}.md`)
+// um diff de 1241 linhas, acima do teto da visao (1000)
+const LONGO = 'hooks/painel.test.ts'
+const diffLongo = ['@@ -40,0 +41,1240 @@', ...Array.from({ length: 1240 }, (_, i) => `+    expect(quadros[${i}]).toBe(golden[${i}])`)].join('\n')
 
 const base: EntradaDaVisao = {
   aba: 'resumo',
@@ -153,6 +156,8 @@ export const EXEMPLOS: Record<string, EntradaDaVisao> = {
     },
   },
   codigo: { ...base, aba: 'codigo', aberto: 'hooks/painel/features/nucleo.ts' },
+  // o diff aberto acima do teto de linhas: vem cortado, com o aviso embaixo dos pedacos
+  'codigo-diff-cortado': { ...base, aba: 'codigo', aberto: LONGO, codigo: codigo.map(a => (a.caminho === LONGO ? { ...a, mais: 1240, menos: 0, diff: diffLongo } : a)) },
   // a sessao fora de um repositorio git: a aba Codigo so diz que nao ha com o que comparar
   'codigo-sem-git': { ...semAlerta, aba: 'codigo', base: null, codigo: [], arvore: { arquivos: [], novos: [], mudados: [], semGit: true } },
   uso: { ...base, aba: 'uso' },

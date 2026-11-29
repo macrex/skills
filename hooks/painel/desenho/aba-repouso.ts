@@ -3,11 +3,12 @@
 import { RONCO, ZS, BONECO, QUIETO_GRANDE, LARGURA_DO_GRANDE, LINHAS_DA_FRASE, LINHAS_DO_BONECO, LARANJA, LINHAS_DA_CASCA } from '../dominio/vocabulario.ts'
 import type { Primitivas } from './primitivas.ts'
 
-export function abaRepouso({ Box, Text, tela, linhas, colunas }: Primitivas, { agora }: { agora: number }) {
+export function abaRepouso({ Box, Text, tela, linhas, colunas }: Primitivas, { agora, comBarra }: { agora: number; comBarra: boolean }) {
   // o indice e o resto do tamanho: sempre um quadro
   const zs = ZS[Math.floor(agora / RONCO) % ZS.length]!
-  // as linhas abaixo da casca
-  const livres = linhas == null ? LINHAS_DA_FRASE : linhas - LINHAS_DA_CASCA
+  // as linhas abaixo da casca, que com a barra de acao (no repouso, a do alerta) tem a linha dela
+  // shortcut: a barra conta uma linha; a que quebra em duas no pane estreito corta o desenho, medir o texto se acontecer
+  const livres = linhas == null ? LINHAS_DA_FRASE : linhas - LINHAS_DA_CASCA - (comBarra ? 1 : 0)
   const alto = livres >= LINHAS_DO_BONECO
   const comFrase = livres >= LINHAS_DA_FRASE && (colunas ?? LARGURA_DO_GRANDE) >= LARGURA_DO_GRANDE
   // no pane baixo, so os dois z de baixo e o boneco sem as pernas: o corpo fica, e e ele que

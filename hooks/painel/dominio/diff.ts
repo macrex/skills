@@ -48,3 +48,28 @@ export function pedacos(diff: string) {
   }
   return fora
 }
+
+// Os pedacos ate o teto de linhas, somadas neles, e quantas linhas ficaram de fora. O pedaco que
+// cruza o teto entra com as que cabem e o cabecalho recontado: o Code desenha como texto puro o hunk
+// com a conta errada
+export function ateOTeto(pedacos: string[], teto: number) {
+  const dentro: string[] = []
+  let cabem = teto
+  let fora = 0
+  for (const pedaco of pedacos) {
+    const [cabecalho, ...linhas] = pedaco.split('\n')
+    const total = linhas.length + 1
+    // so o cabecalho nao e um hunk: o pedaco cortado entra com uma linha dele, pelo menos
+    const entram = total <= cabem ? total : cabem > 1 ? cabem : 0
+    if (entram === total) dentro.push(pedaco)
+    else if (entram > 0) {
+      const ficam = linhas.slice(0, entram - 1)
+      const inicios = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(cabecalho!)
+      const conta = (doOutro: string) => ficam.filter(l => l[0] !== doOutro && l[0] !== '\\').length
+      dentro.push([inicios ? `@@ -${inicios[1]},${conta('+')} +${inicios[2]},${conta('-')} @@` : cabecalho, ...ficam].join('\n'))
+    }
+    fora += total - entram
+    cabem -= entram
+  }
+  return { pedacos: dentro, fora }
+}

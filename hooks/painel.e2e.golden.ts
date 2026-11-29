@@ -926,7 +926,6 @@ painel  3 alterados de 7 arquivos  +3 -1
 Painel em módulos  qualidade · em curso
 [ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 3 ]  [ Uso ]
 ━━━━━━━━
-hooks/register.js  +1 -1  [ Copiar diff ]  [ Descartar ]
 painel  3 alterados de 7 arquivos  +3 -1
 [ ✓ Só alterados ]
 nenhum caminho casa com o filtro`,
@@ -934,7 +933,6 @@ nenhum caminho casa com o filtro`,
 Painel em módulos  qualidade · em curso
 [ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Código 3 ]  [ Uso ]
 ━━━━━━━━
-hooks/register.js  +1 -1  [ Copiar diff ]  [ Descartar ]
 painel  3 alterados de 7 arquivos  +3 -1
 [ ✓ Só alterados ]
 nenhum caminho casa com o filtro`,

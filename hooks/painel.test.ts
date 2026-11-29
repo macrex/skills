@@ -43,11 +43,13 @@ const segundos = (n: number) => n * 1000
 
 // O $.state do engine e da sessao, e o /clear abre outra com ele vazio, sem session.start. O kit
 // guarda um $.state so; este responde por sessao, e a funcao devolvida faz o que o /clear faz.
-function estadoPorSessao(on: On) {
+// Enquanto `falha` diz que sim, o state.set nao grava e rejeita.
+function estadoPorSessao(on: On, falha = () => false) {
   let sessao = 0
   const valores = new Map<string, { value: unknown; version: number }>()
   on('state.get', ($, e) => ({ value: valores.get(`${sessao}:${e.key}`) ?? { value: undefined, version: 0 } }) as never)
   on('state.set', ($, e) => {
+    if (falha()) return { deny: 'state fora do ar' } as never
     const chave = `${sessao}:${e.key}`
     const versao = valores.get(chave)?.version ?? 0
     if (e.ifVersion != null && e.ifVersion !== versao) return { value: { isSet: false, version: versao } } as never
@@ -476,6 +478,75 @@ describe('painel da leva', () => {
     expect(arvore()).not.toBe(antes[0])
   })
 
+  test('no herdr-app, o Clear clicado no painel de la nao manda o repouso: o tique que rodou o /clear nao grava depois dele', async ($, on) => {
+    const novaSessao = estadoPorSessao(on)
+    const { relogio, sessao, marco, clear } = mundo($, on)
+    const herdr = noHerdr(on)
+    on('classic.SessionStart', () => ({}) as never)
+    // o /clear do Claude Code: a sessao acaba e a nova comeca com o $.state vazio; o SessionStart vem depois
+    on('command.run', { command: 'clear' }, async () => { await clear(); novaSessao(); return { text: '' } })
+    await sessao()
+    await marco({ marco: 'grill', pedido: 'abas no painel' })
+    await marco({ marco: 'entendimento', documento: 'doc das abas' })
+    await marco({ marco: 'linha', linha: '/faz leva doc das abas até o fim' })
+    await herdr.tique(relogio)
+    const arquivos = () => [herdr.arquivos[`${herdr.dir}/arvore.json`], herdr.arquivos[`${herdr.dir}/dados.json`]]
+    const antes = arquivos()
+    expect(JSON.parse(antes[1]!).barra.tipo).toBe('prompt')
+    herdr.arquivos[`${herdr.dir}/pedidos.json`] = JSON.stringify({ fila: [{ id: 1, key: 'grill:clear', tipo: 'press' }] })
+    await herdr.tique(relogio)
+    expect(arquivos()).toEqual(antes)
+    await $.classic.SessionStart({ source: 'clear' } as never)
+    await herdr.tique(relogio)
+    expect(arquivos()[1]).toBe(antes[1])
+  })
+
+  test('no herdr-app, o erro na troca de sessao nao para o espelho: a sessao nova segue mandando o que desenha ao painel de la', async ($, on) => {
+    // o $.state que falha na volta do que a sessao de antes guardava
+    let falha = false
+    const novaSessao = estadoPorSessao(on, () => falha)
+    const { relogio, sessao, clear } = mundo($, on)
+    const herdr = noHerdr(on)
+    on('classic.SessionStart', () => ({}) as never)
+    await sessao()
+    await herdr.tique(relogio)
+    const dados = () => JSON.parse(herdr.arquivos[`${herdr.dir}/dados.json`]!)
+    expect(dados().aba).toBe('resumo')
+    await clear()
+    novaSessao()
+    falha = true
+    await $.classic.SessionStart({ source: 'clear' } as never)
+    falha = false
+    herdr.arquivos[`${herdr.dir}/pedidos.json`] = JSON.stringify({ fila: [{ id: 1, key: 'aba:uso', tipo: 'press' }] })
+    await herdr.tique(relogio)
+    expect(dados().aba).toBe('uso')
+  })
+
+  test('no herdr-app, a sessao renova a marca dela no sessao.json, no maximo uma vez a cada 10 segundos, com o painel fora da vista e durante a troca de sessao', async ($, on) => {
+    const novaSessao = estadoPorSessao(on)
+    const { relogio, sessao, clear } = mundo($, on)
+    const herdr = noHerdr(on)
+    await sessao()
+    const marca = () => JSON.parse(herdr.arquivos[`${herdr.dir}/sessao.json`]!)
+    const gravadas = () => herdr.gravados.filter(c => c === `${herdr.dir}/sessao.json`).length
+    const inicio = relogio.now()
+    expect(marca()).toEqual({ em: inicio, renova: true })
+    // sem a vista.json o painel esta fora da vista: a marca e de sessao viva, e segue renovada
+    await relogio.advance(segundos(9.9))
+    expect(gravadas()).toBe(1)
+    await relogio.advance(segundos(0.6))
+    expect(gravadas()).toBe(2)
+    expect(marca()).toEqual({ em: inicio + segundos(10), renova: true })
+    await relogio.advance(segundos(25))
+    expect(gravadas()).toBe(4)
+    // na troca de sessao (o /clear ainda sem o SessionStart) tambem
+    await clear()
+    novaSessao()
+    await relogio.advance(segundos(10))
+    expect(gravadas()).toBe(5)
+    expect(marca()).toEqual({ em: inicio + segundos(40), renova: true })
+  })
+
   test('o repouso cabe no pane: frase e boneco no grande, so o boneco no estreito, o boneco menor no baixo', async ($, on) => {
     mundo($, on)
     // o tamanho que vale e o do corpo do pane, nao o da tela inteira
@@ -501,6 +572,20 @@ describe('painel da leva', () => {
     expect(await ui.find({ text: /▘▘ ▝▝/ })).toBeUndefined()
     expect(await ui.find({ text: /▐▛███▜▌/ })).toBeDefined()
     expect(await ui.find({ text: /▝▜█████▛▘/ })).toBeDefined()
+  })
+
+  test('o repouso com um alerta na barra de acao desconta a linha dela: no pane em que o boneco inteiro so cabe sem a barra, vem o menor', async ($, on) => {
+    mundo($, on)
+    on('classic.PermissionRequest', () => ({}) as never)
+    // 13 linhas: as 6 da casca e as 7 do boneco inteiro com os z
+    const props = { bodyColumns: 60, scroll: { bodyRows: 13 } }
+    const ui = await $.ui.mount({ ...PANE, props } as never)
+    expect(await ui.find({ text: /▘▘ ▝▝/ })).toBeDefined()
+    await $.classic.PermissionRequest({ tool_name: 'Bash', tool_input: {} } as never)
+    await ui.redraw(props as never)
+    expect(await ui.find({ type: 'Text', text: /^permissão pendente: Bash$/ })).toBeDefined()
+    expect(await ui.find({ text: /▘▘ ▝▝/ })).toBeUndefined()
+    expect(await ui.find({ text: /▐▛███▜▌/ })).toBeDefined()
   })
 
   test('o Claude dormindo ronca sozinho: so os z mudam com o tempo, o boneco fica parado', async ($, on) => {
@@ -3233,6 +3318,8 @@ describe('painel da leva', () => {
       return { value: { exitCode: /--no-index/.test(a) ? 1 : 0, stdout: saida, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     })
     on('tool.call', { tool: 'Write' }, () => ({ result: {} }) as never)
+    const copias: string[] = []
+    on('ui.copy', ($, e) => { copias.push(e.text); return { value: { isCopied: true } } as never })
     await sessao()
 
     const ui = await $.ui.mount(PANE)
@@ -3277,6 +3364,11 @@ describe('painel da leva', () => {
     expect(doNovo[0].props.source).toMatch(/^@@ -0,0 \+1,\d+ @@\n\+linha 0\n/)
     const [, n] = /^@@ -0,0 \+1,(\d+) @@/.exec(String(doNovo[0].props.source)) ?? []
     expect(doNovo[1].props.source).toMatch(new RegExp(`^@@ -0,0 \\+${Number(n) + 1},\\d+ @@\\n\\+linha ${n}\\n`))
+    // o diff para no teto de 1000 linhas, somadas nos Code, com o aviso embaixo deles; o Copiar diff leva o patch inteiro
+    expect(doNovo.flatMap(c => String(c.props.source).split('\n')).length).toBe(1000)
+    expect(await quadro(ui)).toMatch(/\n\+linha \d+\n {2}diff cortado em 1000 linhas, \d+ linhas ficaram de fora: o Copiar diff leva o patch inteiro$/)
+    await ui.press({ key: 'diff:copiar:novo.md' })
+    expect(copias).toEqual([novo(2000)])
   })
 
   // O git da arvore do projeto: os rastreados, os soltos (o que o .gitignore nao ignora) e os
@@ -3584,7 +3676,7 @@ describe('painel da leva', () => {
     expect(await ui.find({ type: 'Code' })).toBeUndefined()
   })
 
-  test('o arquivo que a sessao apagou sai da arvore inteira, mas o So alterados o lista e o diff dele abre', async ($, on) => {
+  test('o arquivo que a sessao apagou saiu do projeto, mas tem diff: o So alterados e a arvore inteira o listam, e o diff dele abre', async ($, on) => {
     const { sessao } = mundo($, on)
     const { git } = repo(on)
     git.apagados = ['README.md']
@@ -3596,10 +3688,9 @@ describe('painel da leva', () => {
     expect(await quadro(ui)).toMatch(/\na {2}1 alterado de 4 arquivos {2}\+0 -1\n\[ ✓ Só alterados \]\n {4}\[ › README\.md \] {2}\+0 -1 {2}M$/)
     await ui.press({ key: 'no:README.md' })
     expect((await ui.find({ type: 'Code' }))?.props.source).toBe('@@ -1,1 +0,0 @@\n-a')
-    // a arvore inteira e a do projeto, onde ele nao esta mais
+    // a arvore inteira e a do projeto, onde ele nao esta mais (o topo conta 4), e leva junto o apagado, que segue aberto
     await ui.press({ key: 'arvore:alterados' })
-    expect(await ui.find({ type: 'Button', text: /README/ })).toBeUndefined()
-    expect(await ui.find({ type: 'Code' })).toBeUndefined()
+    expect(await quadro(ui)).toMatch(/\na {2}1 alterado de 4 arquivos {2}\+0 -1\n[\s\S]*\n {4}\[ ⌄ README\.md \] {2}\+0 -1 {2}M\n@@ -1,1 \+0,0 @@\n-a\n {4}velho\.txt$/)
   })
 
   test('o filtro da aba Codigo casa trecho do caminho sem diferenciar maiusculas e, vazio, volta a arvore', async ($, on) => {
@@ -3825,7 +3916,7 @@ describe('painel da leva', () => {
   })
 
   test('com o pane fechado e a aba Resumo, a ferramenta que muda arquivo nao roda git nenhum; com ele aberto, roda', async ($, on) => {
-    const { sessao, marco } = mundo($, on)
+    const { relogio, sessao, marco } = mundo($, on)
     const rodados: string[] = []
     on('process.run', ($, e) => {
       const a = e.argv.join(' ')
@@ -3843,12 +3934,65 @@ describe('painel da leva', () => {
     rodados.length = 0
     await $.tool.call({ tool: 'Write', file_path: 'D:/ws/a/novo.md', content: 'x' } as never)
     await $.tool.call({ tool: 'Bash', command: 'rm velho.txt' } as never)
+    // fora da aba Codigo a ferramenta nao espera o refazer: o settle deixa o que ela largou rodando chegar ao fim
+    await relogio.settle()
     expect(rodados).toEqual([])
     // a guarda e so o painel a vista: aberto, a mesma ferramenta refaz o diff e a arvore
     aberto = true
     await $.tool.call({ tool: 'Write', file_path: 'D:/ws/a/novo.md', content: 'x' } as never)
+    await relogio.settle()
     expect(rodados.some(a => / diff --no-color --no-ext-diff abc123$/.test(a))).toBe(true)
     expect(rodados.some(a => / ls-files --cached -z$/.test(a))).toBe(true)
+  })
+
+  test('fora da aba Codigo, a ferramenta que muda arquivo nao espera o git do painel, e as que chegam com um refazer em curso nao empilham processos: uma rodada em curso e, no maximo, uma pendente; na aba Codigo, ela espera como antes', async ($, on) => {
+    const { relogio, sessao } = mundo($, on)
+    on('ui.panes', () => ({ value: [{ id: 'painel-macrex', title: 'Leva', isShown: true, isFocused: false, isPlaced: true }] }))
+    // o diff da sessao contra a base: com o lento ligado, o git dele demora um segundo
+    const diffs: string[] = []
+    let lento = false
+    let mudados = 1
+    const DIFF = (n: number) => Array.from({ length: n }, (_, i) => `diff --git a/a${i}.txt b/a${i}.txt\n--- a/a${i}.txt\n+++ b/a${i}.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n`).join('')
+    on('process.run', async ($, e) => {
+      const a = e.argv.join(' ')
+      const doDiff = / diff --no-color --no-ext-diff abc123$/.test(a)
+      const stdout = /rev-parse --show-toplevel/.test(a) ? 'D:/ws/a\n' : /stash create/.test(a) ? 'abc123\n' : doDiff ? DIFF(mudados) : ''
+      if (doDiff) diffs.push(a)
+      if (doDiff && lento) await relogio.sleep(segundos(1))
+      return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    })
+    on('tool.call', { tool: 'Write' }, () => ({ result: {} }) as never)
+    await sessao()
+    const ui = await $.ui.mount(PANE)
+    let devolvidas = 0
+    const escrever = () => void Promise.resolve($.tool.call({ tool: 'Write', file_path: 'D:/ws/a/a0.txt', content: 'x' } as never)).then(() => { devolvidas++ })
+
+    // na aba Resumo, com o pane a vista: a ferramenta devolve com o git do painel ainda rodando
+    lento = true
+    escrever()
+    await relogio.settle()
+    expect([devolvidas, diffs.length]).toEqual([1, 1])
+    // mais tres com a rodada em curso: nenhum git a mais agora, e depois dela uma rodada so, que ve o que mudou por ultimo
+    mudados = 2
+    for (let i = 0; i < 3; i++) escrever()
+    await relogio.settle()
+    expect([devolvidas, diffs.length]).toEqual([4, 1])
+    await relogio.advance(segundos(1))
+    expect(diffs.length).toBe(2)
+    await relogio.advance(segundos(5))
+    expect(diffs.length).toBe(2)
+    expect(await ui.find({ type: 'Button', text: /^Código 2$/ })).toBeDefined()
+
+    // na aba Codigo, o resultado da ferramenta espera o diff e a arvore
+    lento = false
+    await ui.press({ key: 'aba:codigo' })
+    lento = true
+    diffs.length = 0
+    escrever()
+    await relogio.settle()
+    expect([devolvidas, diffs.length]).toEqual([4, 1])
+    await relogio.advance(segundos(1))
+    expect(devolvidas).toBe(5)
   })
 
   test('no herdr-app, o painel de la que passa a aparecer refaz o diff e a arvore para o Resumo, e a ferramenta que muda arquivo tambem; fora da vista, nenhum git roda', async ($, on) => {
