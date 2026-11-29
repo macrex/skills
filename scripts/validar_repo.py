@@ -11,7 +11,9 @@ skills/faz/references/harness/ tem as mesmas linhas, uma secao de instalacao no
 README e o registro do MCP em skills/obsidian-docs/references/registrar-mcp.md — um
 harness novo entra no teste ao ganhar o arquivo, e falha ate os outros dois o conhecerem. Por fim, que a
 pasta de skill mexida subiu a `# Versao` do seu SKILL.md e o plugin mexido subiu a
-patch ou a minor do plugin.json (checar_versoes). Sai com 1 se algo falhar — e o que a CI roda.
+patch ou a minor do plugin.json (checar_versoes), e que o tsconfig.json tem o noEmit. Mostra ainda
+quantas palavras cada .md mexido em skills/ ganhou ou perdeu contra o HEAD, sem reprovar.
+Sai com 1 se algo falhar — e o que a CI roda.
 """
 import json
 import os
@@ -25,7 +27,7 @@ CAMPOS_SKILL = {"name", "description", "argument-hint", "disable-model-invocatio
 CAMPOS_AGENT = {"name", "description", "tools", "model", "skills", "color", "permissionMode", "hooks"}
 MAX_DESCRICAO = 1024
 # Mexer so nisto nao muda o macrex-skills instalado, e nao pede versao nova (plugins/ sao os outros plugins do marketplace).
-SO_DO_REPO = (".github/", "plugins/", "scripts/", "assets/", "README.md", "GLOSSARY.md", ".claude/", "LICENSE", ".gitignore", "tsconfig.json")
+SO_DO_REPO = (".github/", "plugins/", "scripts/", "assets/", "README.md", "GLOSSARY.md", "CODING_STANDARDS.md", ".claude/", "LICENSE", ".gitignore", "tsconfig.json")
 # As linhas que toda referencia de harness da /faz tem: e o que o /faz le de cada harness.
 LINHAS_HARNESS = ("Skills do Matt", "Invocar uma skill", "Perguntar", "Sub-agente",
                   "Segurar a sessão")
@@ -159,6 +161,16 @@ def checar_versoes(plugin):
         falha(f"{rel}: de {antes} para {agora}; a leva sobe a patch ({M}.{m}.{p + 1}) ou a minor ({M}.{m + 1}.0), e a major ({M + 1}.0.0) so com autorizacao do usuario")
 
 
+def mostrar_palavras():
+    """O texto das skills, que o usuario quer enxuto: a variacao de palavras de cada .md mexido em
+    skills/ contra o HEAD. So informa; nao reprova."""
+    mudados = ((git("diff", "--name-only", "HEAD", "--", "skills") or "") + (git("ls-files", "--others", "--exclude-standard", "--", "skills") or "")).splitlines()
+    for rel in sorted({c for c in mudados if c.endswith(".md")}):
+        antes = len((git("show", f"HEAD:{rel}") or "").split())
+        depois = len(ler(rel).split()) if os.path.exists(os.path.join(RAIZ, rel)) else 0
+        print(f"palavras: {rel} {antes} -> {depois} ({depois - antes:+d})")
+
+
 def main():
     plugin = carregar_json(".claude-plugin/plugin.json")
     mercado = carregar_json(".claude-plugin/marketplace.json")
@@ -215,8 +227,14 @@ def main():
             checar_skill(pasta)
         else:
             falha(f"skills/{pasta}: sem SKILL.md")
+    # o noEmit mora no tsconfig.json do repositorio, e nao so no gerado pelo Claude Code: numa worktree ou
+    # num clone novo o gerado falta, e o tsc do portao gravaria .js ao lado dos .ts
+    tsconfig = carregar_json("tsconfig.json")
+    if tsconfig and not (tsconfig.get("compilerOptions") or {}).get("noEmit"):
+        falha("tsconfig.json: falta compilerOptions.noEmit; sem o tsconfig gerado (worktree, clone novo), o tsc do portao grava .js ao lado dos .ts")
     checar_harnesses()
     checar_versoes(plugin)
+    mostrar_palavras()
 
     if falhas:
         print("\n".join("FALHA " + f for f in falhas))

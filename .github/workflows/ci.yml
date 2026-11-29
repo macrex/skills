@@ -69,6 +69,9 @@ jobs:
       - name: Localizador das skills do Matt (/faz)
         run: node skills/faz/scripts/teste-skills-do-matt.js
 
+      - name: Esqueleto do workflow da leva (/faz)
+        run: node skills/faz/scripts/teste-esqueleto.js
+
       - name: Servidor da grill-tela
         run: node skills/grill-tela/scripts/teste-grill-tela.js
 

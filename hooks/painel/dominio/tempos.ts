@@ -213,6 +213,9 @@ export function medianas(md: string) {
   }
 }
 type Medianas = ReturnType<typeof medianas>
+// a regra da previsao do ticket cujo perfil tem mediana no modo: o texto da fase tickets a ensina e a
+// recusa do marco tickets a cobra, com as mesmas palavras
+const SO_COM_MOTIVO = 'mande a previsao so com o motivo, o fato do ticket que o tira dela'
 
 // O marco tickets com a base do time.md: o ticket enviado sem previsao recebe a mediana do perfil
 // dele no modo, porque o ajuste por julgamento e o que mais erra; a previsao enviada sai da mediana
@@ -225,7 +228,7 @@ export function pelaBase(tickets: LevaTicket[], enviados: NonNullable<Marco['tic
   const semMotivo = enviados.find(e => e.previsao != null && !e.motivo?.trim() && daBase(String(e.id)) != null)
   if (semMotivo) {
     const perfil = tickets.find(t => t.id === String(semMotivo.id))!.perfil
-    return { erro: `previsao do ${semMotivo.id} sem motivo: o painel da a previsao do ticket pela mediana do ${perfil} em ${modo} no ${TIME_MD} (${tempo(daBase(String(semMotivo.id))!)}); mande a previsao so com o motivo, o fato do ticket que o tira dela` }
+    return { erro: `previsao do ${semMotivo.id} sem motivo: o painel da a previsao do ticket pela mediana do ${perfil} em ${modo} no ${TIME_MD} (${tempo(daBase(String(semMotivo.id))!)}); ${SO_COM_MOTIVO}` }
   }
   const novos = new Set(enviados.filter(e => e.previsao == null).map(e => String(e.id)))
   return { tickets: tickets.map(t => (novos.has(t.id) && t.previsao == null && daBase(t.id) != null ? { ...t, previsao: Math.max(1, Math.round(daBase(t.id)!)), fonte: 'mediana' as const } : t)) }
@@ -248,7 +251,7 @@ export function previsaoDaLeva(tickets: LevaTicket[], modo: string, med: Mediana
 // o que a entrada na fase tickets devolve ao agente, com a calibracao ou sem ela
 export const comCalibracao = (tabela: string) =>
   tabela
-    ? `Calibracao deste projeto (${TIME_MD} do vault), para a previsao dos tickets em tempo da maquina ("A previsao de tempo", leva.md da /faz). De a cada ticket o perfil, a onda e a previsao a partir da mediana do perfil no modo da leva; fora de 1/2× a 2× dela, o marco tickets pede o motivo. A previsao da leva inteira o painel calcula pelas ondas:\n${tabela}`
+    ? `Calibracao deste projeto (${TIME_MD} do vault), para a previsao dos tickets em tempo da maquina ("A previsao de tempo", leva.md da /faz). De a cada ticket o perfil e a onda. A previsao do ticket cujo perfil tem mediana no modo da leva o painel da por ela: ${SO_COM_MOTIVO}; sem mediana no modo, mande a sua. A previsao da leva inteira o painel calcula pelas ondas:\n${tabela}`
     : `Sem calibracao neste projeto (${TIME_MD} do vault ausente ou sem tempo real): preveja em tempo da maquina ("A previsao de tempo", leva.md da /faz); o fechamento comeca o ${TIME_MD}.`
 
 // O time.md novo: o Registro de antes sem as linhas desta leva (o reenvio a substitui), mais as dela,

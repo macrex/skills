@@ -205,9 +205,14 @@ describe('painel da leva', () => {
 
     // a leva seguinte ve a calibracao na entrada da fase tickets, e o fechamento dela guarda as linhas da anterior
     await marco({ marco: 'inicio', documento: 'Outra' })
-    expect((await marco({ marco: 'fase', fase: 'tickets' })).result).toMatch(/Calibracao deste projeto \(time\.md do vault\)[^]*\| unidade \| inline \| 1 \| 1 \| 5m00s \| 5m00s a 5m00s \| 0,13× \|/)
+    const calibracao = (await marco({ marco: 'fase', fase: 'tickets' })).result
+    expect(calibracao).toMatch(/Calibracao deste projeto \(time\.md do vault\)[^]*\| unidade \| inline \| 1 \| 1 \| 5m00s \| 5m00s a 5m00s \| 0,13× \|/)
     // com a mediana do perfil no modo, o painel da a previsao do ticket; a do agente so vem com o motivo
-    expect((await marco({ marco: 'tickets', modo: 'inline', tickets: [{ id: '01', titulo: 'Só texto', previsao: 30, perfil: 'unidade', onda: 1 }] })).deny).toMatch(/previsao do 01 sem motivo: o painel da a previsao do ticket pela mediana do unidade em inline no time\.md \(5m00s\)/)
+    const recusa = (await marco({ marco: 'tickets', modo: 'inline', tickets: [{ id: '01', titulo: 'Só texto', previsao: 30, perfil: 'unidade', onda: 1 }] })).deny
+    expect(recusa).toMatch(/previsao do 01 sem motivo: o painel da a previsao do ticket pela mediana do unidade em inline no time\.md \(5m00s\)/)
+    // o texto da fase tickets ensina a regra que a recusa cobra, nas mesmas palavras
+    expect(calibracao).toContain('mande a previsao so com o motivo, o fato do ticket que o tira dela')
+    expect(recusa).toContain('mande a previsao so com o motivo, o fato do ticket que o tira dela')
     const preenchida = await marco({ marco: 'tickets', modo: 'inline', tickets: [{ id: '01', titulo: 'Só texto', previsao: 30, perfil: 'unidade', onda: 1, motivo: 'reescreve o núcleo' }, { id: '03', titulo: 'Sem previsão', perfil: 'unidade', onda: 2 }] })
     expect(preenchida.result).toMatch(/previsao dos tickets .*: 01 30m, 03 5m\n/)
     // dois tickets na mesma onda, no modo paralelo: dividem o relogio do implement, e a leva conta a onda pelo mais longo

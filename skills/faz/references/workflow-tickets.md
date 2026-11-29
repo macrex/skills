@@ -112,7 +112,7 @@ const NA_PRINCIPAL = `Trabalhe direto na working tree principal, ${RAIZ}.`
 const commitar = (t, w) => `Com o portao verde, commite tudo em ${ramo(t)}: \`git -C "${w}" add -A\` e \`git -C "${w}" commit -m "<ticket ${t.n}: o que entregou>"\`; devolva o caminho de ${w} em worktree.`
 // a worktree descartavel nasce do HEAD da principal: o agente a poe no branch do ticket
 const naWorktree = (t) => [
-  `Voce esta numa worktree descartavel, nao em ${RAIZ}; W abaixo e o caminho dela. Os comandos sao do bash (no Windows, o Git Bash da ferramenta Bash).`,
+  `Voce esta numa worktree descartavel, nao em ${RAIZ}; W abaixo e o caminho dela. Os comandos sao do bash (no Windows, o Git Bash da ferramenta Bash): rode um comando simples por chamada, de dentro de W, porque o isolamento da worktree recusa o comando composto.`,
   `Antes de tudo, ponha W no branch do ticket, a partir da ponta do branch da leva: \`git -C "W" switch -c ${ramo(t)} ${BRANCH}\`.`,
   `Se ${ramo(t)} ja existe, de uma tentativa que morreu, remova a worktree dela (\`git -C "W" worktree list\` e \`git -C "W" worktree remove --force <caminho>\`) e use \`switch -C\`.`,
   'Dependencia que o .gitignore deixa de fora (node_modules, venv) e que a verificacao pede: instale-a em W antes do portao.',
