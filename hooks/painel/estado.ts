@@ -15,7 +15,7 @@ export type Contexto = {
   // isso, cada um somava mais um tique por segundo
   tiques: ReturnType<EngineInterface['clock']['every']>[]
   // o que so a sessao guarda, da que acaba pelo /clear ou pelo /resume para a nova
-  herdado: (Pick<Estado, 'aba' | 'ticketsAbertos' | 'base' | 'codigo' | 'aberto' | 'arvore' | 'pastas' | 'filtro' | 'soAlterados' | 'uso' | 'agentes'> & { grill: string | undefined }) | null
+  herdado: (Pick<Estado, 'aba' | 'ticketsAbertos' | 'base' | 'codigo' | 'aberto' | 'arvore' | 'pastas' | 'filtro' | 'soAlterados' | 'uso' | 'agentes' | 'git' | 'vistaChanges' | 'mensagem' | 'mensagemIa' | 'emendar'> & { grill: string | undefined }) | null
   // o Limpar apertado: os marcos da leva ou do grill que saiu seguem sem recusa
   limpo: boolean
   // a /faz invocada, que o grilling seguinte consome

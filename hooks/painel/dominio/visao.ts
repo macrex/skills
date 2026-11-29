@@ -5,7 +5,8 @@
 // quem alinha e cada superficie. Toda acao leva a key do botao ou do campo que o pane desenha para o
 // mesmo estado, e o clique volta so com ela. Puro.
 
-import type { Arvore, CodigoArquivo, CodigoBase, Grill, Leva, LevaAgente, LevaHistorico, LevaItem, LevaMedida, LevaTicket, UsoDoLoop } from '../../../types/index.d.ts'
+import type { Arvore, CodigoArquivo, CodigoBase, Git, GitAberto, GitArquivo, GitCommit, Grill, Leva, LevaAgente, LevaHistorico, LevaItem, LevaMedida, LevaTicket, UsoDoLoop, VistaDoChanges } from '../../../types/index.d.ts'
+import { haQuanto } from './git.ts'
 import { ABAS, TRILHO, FASES_COM_ITENS, DO_AGENTE, TOKENS } from './vocabulario.ts'
 import type { Aba, Tokens } from './vocabulario.ts'
 import { duracao, dolares, porcento, tokens, prevista, daMaquina, verdes, custoDoItem, custoDaFase, ateResetar, somar, nomeDa, modeloCurto } from './formato.ts'
@@ -42,6 +43,16 @@ export type EntradaDaVisao = {
   uso: Record<string, UsoDoLoop>
   medida: LevaMedida | null
   permissao: { ferramenta: string; agentId?: string; desde?: number } | null
+  // a aba Changes (types/index.d.ts): o repositorio lido e o que o usuario escolheu nela
+  git: Git | null
+  vistaChanges: VistaDoChanges
+  abertoGit: GitAberto | null
+  mensagem: string
+  mensagemIa: boolean
+  iaRodando: boolean
+  emendar: boolean
+  branchesAbertas: boolean
+  novaBranch: string | null
   // a raiz do workspace
   raiz: string
   agora: number
@@ -64,7 +75,8 @@ export type Cabecalho = {
   fase?: { texto: string; estado: 'em-curso' | 'fechada' }
 }
 
-// a barra de abas; selo: Execucao com os verdes de total, Codigo com os arquivos alterados
+// a barra de abas; selo: Execucao com os verdes de total, Changes com os arquivos que a sessao mudou
+// (o git status inteiro vai no selo da vista Alteracoes)
 export type AbaDaBarra = { id: Aba; nome: string; key: `aba:${Aba}`; selo?: string }
 
 // a barra de acao: a acao da aba aberta ou, sem ela, o que mais pede o usuario; null, nada a pedir
@@ -80,6 +92,21 @@ export type BarraDeAcao =
   | { tipo: 'alerta'; texto: string; vermelho: boolean; mais: number; parar?: Acao & { key: `agente:parar:${string}` } }
   // a leva fechada sem o /cpv: so o aviso, quem o digita e o usuario
   | { tipo: 'cpv'; texto: string }
+  // a vista Alteracoes da aba Changes: a mensagem do commit, o Escrever com IA (Refazer depois dela,
+  // Escrevendo… enquanto ela escreve) e o Mais curta da escrita por ela, o Emendar e o Commit; sem o
+  // que commitar, falta diz o que falta no lugar do Commit
+  | {
+      tipo: 'commit'
+      mensagem: { key: 'changes:mensagem'; valor: string; placeholder: string }
+      ia?: Acao & { key: 'changes:ia' }
+      curta?: Acao & { key: 'changes:ia:curta' }
+      iaTexto?: string
+      emendar?: Acao & { key: 'changes:emendar'; ligado: boolean }
+      commit?: Acao & { key: 'changes:commit' }
+      falta?: string
+    }
+  // a vista Historico com commit por enviar, ou o branch sem upstream: o Push
+  | { tipo: 'push'; texto: string; push: Acao & { key: 'changes:push' } }
 
 // uma fase do trilho do Resumo; semSkill, a skill da fase que a sessao nao invocou (a marca !)
 export type FaseDoTrilho = { id: string; nome: string; estado: 'cumprida' | 'em-curso' | 'falta'; tempo?: string; semSkill?: string }
@@ -218,6 +245,64 @@ export type Codigo = {
   linhas: LinhaDoCodigo[]
   // sem linhas, o porque
   vazio?: string
+  // a troca de vista da aba Changes, que traz esta como Arvore; sem ela, a leva em curso, que trava o
+  // Changes, e travada diz o porque
+  vistas?: VistaDaBarra[]
+  travada?: string
+}
+
+// a troca de vista da aba Changes: Alteracoes (com o numero de arquivos), Historico (com os por enviar) e Arvore
+export type VistaDaBarra = Acao & { key: `changes:vista:${VistaDoChanges}`; ligada: boolean; selo?: string }
+// um arquivo de um lado do commit: a caixa (Por, no de fora; Tirar, no de dentro) e o nome, que abre o
+// diff embaixo dele, um por vez; o aberto traz o diff em pedacos, o Copiar diff e, no de fora, o Descartar
+export type ArquivoDoChanges = {
+  caminho: string
+  lado: GitArquivo['lado']
+  // a pasta (com / no fim, ou vazia) e o nome
+  dir: string
+  nome: string
+  marca: GitArquivo['marca']
+  mais: number
+  menos: number
+  caixa: Acao & { key: `changes:por:${string}` | `changes:tirar:${string}` }
+  key: `changes:abrir:${GitArquivo['lado']}:${string}`
+  // ja estava mudado quando a sessao comecou
+  antes?: boolean
+  aberto: boolean
+  diff?: string[]
+  diffCortado?: string
+  semDiff?: string
+  copiar?: Acao & { key: `changes:copiar:${string}` }
+  descartar?: Acao & { key: `changes:descartar:${string}` }
+}
+export type SecaoDoChanges = { titulo: string; lado: GitArquivo['lado']; n: number; mais: number; menos: number; todos?: Acao & { key: 'changes:por-todos' | 'changes:tirar-todos' }; vazio?: string; arquivos: ArquivoDoChanges[] }
+export type CommitDaVisao = { hash: string; assunto: string; quando: string; desfazer?: Acao & { key: 'changes:desfazer' } }
+export type Changes = {
+  tipo: 'changes'
+  vista: 'alteracoes' | 'historico'
+  vistas: VistaDaBarra[]
+  repositorio: string
+  // o branch atual: o nome abre e fecha a lista dos locais, com o Trocar em cada um; as acoes (Fetch,
+  // Pull e, nas Alteracoes, o Push e o Nova branch); com o Nova branch aberto, o campo do nome e o Criar.
+  // Sem git, nao vem
+  branch?: {
+    nome: string
+    upstream?: string
+    frenteAtras?: string
+    alternar: Acao & { key: 'changes:branches' }
+    aberta: boolean
+    acoes: (Acao & { key: 'changes:fetch' | 'changes:pull' | 'changes:push' | 'changes:nova' })[]
+    nova?: { campo: { key: 'changes:nova:nome'; valor: string; placeholder: string }; criar: Acao & { key: 'changes:criar' }; cancelar: Acao & { key: 'changes:nova' } }
+    lista?: { nome: string; atual: boolean; texto: string; trocar?: Acao & { key: `changes:trocar:${string}` } }[]
+  }
+  // nas Alteracoes: Vao no commit e Fora do commit
+  secoes: SecaoDoChanges[]
+  // no Historico: os commits por enviar (o primeiro com o Desfazer) e os ja na origem; sem upstream, todos em porEnviar
+  porEnviar: CommitDaVisao[]
+  enviados: CommitDaVisao[]
+  semUpstream?: string
+  // sem git, ou sem nada a mostrar, o porque
+  vazio?: string
 }
 export type Uso = {
   tipo: 'uso'
@@ -244,7 +329,7 @@ export type Visao = {
   barra: BarraDeAcao
   // sem leva nem grill, na aba Resumo: o Claude dormindo no lugar do corpo, que vem null
   repouso: boolean
-  corpo: Resumo | GrillDaVisao | Execucao | Codigo | Uso | null
+  corpo: Resumo | GrillDaVisao | Execucao | Codigo | Changes | Uso | null
 }
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
@@ -253,7 +338,7 @@ const GRILL_NA_TELA = { key: 'tela:abrir' as const, rotulo: 'Grill na tela' }
 // a barra de uma porcentagem: o texto dela e a fracao, que para em 1
 const medidor = (p: number): Medidor => ({ texto: porcento(p), fracao: Math.min(1, p / 100) })
 // as linhas somadas e tiradas de todos os arquivos que a sessao mudou
-const somadas = (arquivos: CodigoArquivo[]) => ({ mais: arquivos.reduce((n, a) => n + a.mais, 0), menos: arquivos.reduce((n, a) => n + a.menos, 0) })
+const somadas = (arquivos: { mais: number; menos: number }[]) => ({ mais: arquivos.reduce((n, a) => n + a.mais, 0), menos: arquivos.reduce((n, a) => n + a.menos, 0) })
 // o que se le de um grill: se o entendimento ja o fechou, o tempo dele e quantas perguntas tem resposta
 const contaDoGrill = (g: Grill, agora: number) => ({ concluido: g.documento != null, tempo: duracao((g.fim ?? agora) - g.inicio), respondidas: g.perguntas.filter(p => p.resposta != null).length })
 // a previsao contra o tempo da maquina, em duas partes que cada lugar junta do seu jeito: a
@@ -270,8 +355,11 @@ export function visao(e: EntradaDaVisao): Visao {
   const grill = leva ? naTela(e.grill) : e.grill
   const aba = naAba(e.aba)
   const repouso = aba === 'resumo' && !grill && !leva
-  // o corpo da aba Codigo sai antes da barra: ela so fala do arquivo aberto que ele mostra
-  const doCodigo = aba === 'codigo' ? codigo(e) : null
+  // o corpo da aba Changes sai antes da barra: ela so fala do arquivo aberto que ele mostra. A leva em
+  // curso trava o Changes (ela comita sozinha no fechamento): so a Arvore, com o diff da sessao
+  const travada = Boolean(leva && !leva.fechada)
+  const vista = travada ? 'arvore' : e.vistaChanges
+  const doCodigo = aba === 'codigo' ? (vista === 'arvore' ? { ...codigo(e), ...(travada ? { travada: 'a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar' } : { vistas: vistas(e) }) } : changes(e, vista)) : null
   const corpos = { resumo, grill: grillDaVisao, execucao, codigo: () => doCodigo!, uso }
   const daBarra = barra(e, aba, grill, doCodigo)
   return {
@@ -308,7 +396,7 @@ function cabecalho(e: EntradaDaVisao, grill: Grill | null): Cabecalho {
 // A barra de acao: a da aba aberta (o Prompt na Grill, o arquivo aberto na Codigo); sem ela, nesta
 // ordem, o Prompt que a leva ainda nao tirou da tela, o grill aguardando resposta, o primeiro alerta e
 // a leva fechada sem o /cpv
-function barra(e: EntradaDaVisao, aba: Aba, grill: Grill | null, doCodigo: Codigo | null): BarraDeAcao {
+function barra(e: EntradaDaVisao, aba: Aba, grill: Grill | null, doCodigo: Codigo | Changes | null): BarraDeAcao {
   const prompt = (g: Grill): BarraDeAcao => ({
     tipo: 'prompt',
     texto: g.linha!,
@@ -317,8 +405,11 @@ function barra(e: EntradaDaVisao, aba: Aba, grill: Grill | null, doCodigo: Codig
     ...(g.tela && { tela: GRILL_NA_TELA }),
   })
   if (aba === 'grill' && e.grill?.linha) return prompt(e.grill)
+  // o Changes: o commit nas Alteracoes, o Push no Historico quando ha o que enviar
+  const doChanges = doCodigo?.tipo === 'changes' && e.git && !e.git.semGit ? (doCodigo.vista === 'alteracoes' ? composer(e, e.git) : envio(e.git)) : null
+  if (doChanges) return doChanges
   // so o aberto que o corpo da aba mostra: o que o filtro ou a pasta fechada escondeu nao tem barra
-  const arquivo = doCodigo?.linhas.some(l => l.aberto) && e.codigo.find(a => a.caminho === e.aberto)
+  const arquivo = doCodigo?.tipo === 'codigo' && doCodigo.linhas.some(l => l.aberto) && e.codigo.find(a => a.caminho === e.aberto)
   if (arquivo) {
     const c = arquivo.caminho
     return { tipo: 'diff', caminho: c, nome: nomeDa(c), mais: arquivo.mais, menos: arquivo.menos, copiar: { key: `diff:copiar:${c}`, rotulo: 'Copiar diff' }, descartar: { key: `diff:descartar:${c}`, rotulo: 'Descartar' } }
@@ -610,6 +701,120 @@ function codigo(e: EntradaDaVisao): Codigo {
     linhas: semGit ? [] : linhas,
     ...((semGit || linhas.length === 0) && { vazio }),
   }
+}
+
+// os caminhos do git status, cada um uma vez: o que tem mudanca nos dois lados conta um
+const caminhosDo = (git: Git) => [...new Set(git.arquivos.map(a => a.caminho))]
+const deArquivos = (n: number) => plural(n, 'arquivo', 'arquivos')
+
+function vistas(e: EntradaDaVisao): VistaDaBarra[] {
+  const git = e.git && !e.git.semGit ? e.git : null
+  const v = (id: VistaDoChanges, rotulo: string, selo?: string | false | null): VistaDaBarra => ({ key: `changes:vista:${id}`, rotulo, ligada: e.vistaChanges === id, ...(selo && { selo }) })
+  return [
+    v('alteracoes', 'Alterações', git && git.arquivos.length > 0 && String(caminhosDo(git).length)),
+    v('historico', 'Histórico', git?.upstream && git.frente > 0 && `↑${git.frente}`),
+    v('arvore', 'Árvore'),
+  ]
+}
+
+// A aba Changes nas Alteracoes e no Historico, do git status lido: o branch com as acoes dele, os
+// arquivos nos dois lados do commit e os commits do branch
+function changes(e: EntradaDaVisao, vista: 'alteracoes' | 'historico'): Changes {
+  const { git } = e
+  const sem = { tipo: 'changes' as const, vista, vistas: vistas(e), secoes: [], porEnviar: [], enviados: [] }
+  if (!git || git.semGit) return { ...sem, repositorio: nomeDa(e.raiz), vazio: git ? 'a sessão não está num repositório git, ou o git não rodou' : 'lendo o repositório…' }
+  // o que ja estava mudado, ou solto, quando a sessao comecou
+  const deAntes = new Set([...(e.base?.sujos ?? []), ...(e.base?.soltos ?? [])])
+  const arquivo = (a: GitArquivo): ArquivoDoChanges => {
+    const corte = a.caminho.lastIndexOf('/') + 1
+    const aberto = e.abertoGit?.lado === a.lado && e.abertoGit.caminho === a.caminho ? e.abertoGit : null
+    const doAberto = aberto && diffAberto(aberto.diff)
+    return {
+      caminho: a.caminho,
+      lado: a.lado,
+      dir: a.caminho.slice(0, corte),
+      nome: a.caminho.slice(corte),
+      marca: a.marca,
+      mais: a.mais,
+      menos: a.menos,
+      caixa: a.lado === 'dentro' ? { key: `changes:tirar:${a.caminho}`, rotulo: 'Tirar' } : { key: `changes:por:${a.caminho}`, rotulo: 'Pôr' },
+      key: `changes:abrir:${a.lado}:${a.caminho}`,
+      ...(deAntes.has(a.caminho) && { antes: true }),
+      aberto: Boolean(doAberto),
+      ...(doAberto && {
+        ...doAberto,
+        ...(doAberto.diff.length === 0 && { semDiff: a.binario ? 'binário, sem diff de texto' : 'sem diff de texto' }),
+        copiar: { key: `changes:copiar:${a.lado}:${a.caminho}` as const, rotulo: 'Copiar diff' },
+        ...(a.lado === 'fora' && { descartar: { key: `changes:descartar:${a.caminho}` as const, rotulo: 'Descartar' } }),
+      }),
+    }
+  }
+  const secao = (titulo: string, lado: GitArquivo['lado'], todos: NonNullable<SecaoDoChanges['todos']>, vazio: string): SecaoDoChanges => {
+    const doLado = git.arquivos.filter(a => a.lado === lado)
+    return { titulo, lado, n: doLado.length, ...somadas(doLado), ...(doLado.length > 0 ? { todos } : { vazio }), arquivos: doLado.map(arquivo) }
+  }
+  const nome = git.branch ?? 'HEAD destacado'
+  const branch: NonNullable<Changes['branch']> = {
+    nome,
+    ...(git.upstream && { upstream: git.upstream, frenteAtras: `↑${git.frente} ↓${git.atras}` }),
+    alternar: { key: 'changes:branches', rotulo: nome },
+    aberta: e.branchesAbertas,
+    // o Push so nas Alteracoes: no Historico ele vai na barra
+    acoes: [
+      { key: 'changes:fetch', rotulo: 'Fetch' },
+      { key: 'changes:pull', rotulo: 'Pull' },
+      ...(vista === 'alteracoes' ? [{ key: 'changes:push' as const, rotulo: git.frente > 0 ? `Push ${git.frente}` : 'Push' }] : []),
+      ...(e.novaBranch == null ? [{ key: 'changes:nova' as const, rotulo: 'Nova branch' }] : []),
+    ],
+    ...(e.novaBranch != null && { nova: { campo: { key: 'changes:nova:nome', valor: e.novaBranch, placeholder: 'nome da branch nova' }, criar: { key: 'changes:criar', rotulo: 'Criar branch' }, cancelar: { key: 'changes:nova', rotulo: 'Cancelar' } } }),
+    ...(e.branchesAbertas && {
+      lista: git.branches.map(b => ({
+        nome: b.nome,
+        atual: b.atual,
+        texto: [b.frente > 0 && `↑${b.frente}`, b.atras > 0 && `↓${b.atras}`, b.em > 0 && haQuanto(b.em, e.agora)].filter(Boolean).join(' · '),
+        ...(!b.atual && { trocar: { key: `changes:trocar:${b.nome}` as const, rotulo: 'Trocar' } }),
+      })),
+    }),
+  }
+  // o Desfazer so no ultimo commit, e so enquanto ele nao foi enviado
+  const commit = (c: GitCommit, i: number): CommitDaVisao => ({ hash: c.hash, assunto: c.assunto, quando: haQuanto(c.em, e.agora), ...(i === 0 && !c.enviado && { desfazer: { key: 'changes:desfazer', rotulo: 'Desfazer o commit' } }) })
+  const commits = git.commits.map(commit)
+  const vazio = vista === 'alteracoes' ? git.arquivos.length === 0 && 'nenhuma alteração: o working tree está igual ao HEAD' : commits.length === 0 && 'nenhum commit ainda'
+  return {
+    ...sem,
+    repositorio: nomeDa(git.raiz),
+    branch,
+    secoes: vista === 'alteracoes' && git.arquivos.length > 0 ? [secao('Vão no commit', 'dentro', { key: 'changes:tirar-todos', rotulo: 'Tirar todos' }, 'nada escolhido ainda: ponha um arquivo de fora'), secao('Fora do commit', 'fora', { key: 'changes:por-todos', rotulo: 'Pôr todos' }, 'nada ficou de fora')] : [],
+    porEnviar: vista === 'historico' ? commits.filter((_, i) => !git.commits[i]!.enviado) : [],
+    enviados: vista === 'historico' ? commits.filter((_, i) => git.commits[i]!.enviado) : [],
+    ...(vista === 'historico' && !git.upstream && git.branch && { semUpstream: `${git.branch} ainda sem upstream: nada foi enviado` }),
+    ...(vazio && { vazio }),
+  }
+}
+
+// A barra das Alteracoes: a mensagem, a IA, o Emendar (so com o ultimo commit ainda nao enviado: o
+// enviado pediria push forcado) e o Commit, que pede o que commitar e a mensagem; o Emendar dispensa os dois
+function composer(e: EntradaDaVisao, git: Git): BarraDeAcao {
+  const dentro = git.arquivos.filter(a => a.lado === 'dentro').length
+  const emendavel = !git.semHead && git.commits[0] != null && !git.commits[0].enviado
+  const emendar = e.emendar && emendavel
+  const pode = (dentro > 0 || emendar) && (e.mensagem.trim() !== '' || emendar)
+  const rotulo = emendar ? (dentro > 0 ? `Emendar o último commit com ${deArquivos(dentro)}` : 'Emendar o último commit') : `Commit de ${deArquivos(dentro)}${git.branch ? ` em ${git.branch}` : ''}`
+  return {
+    tipo: 'commit',
+    mensagem: { key: 'changes:mensagem', valor: e.mensagem, placeholder: 'mensagem do commit: o que muda e por quê' },
+    ...(dentro > 0 && { ia: { key: 'changes:ia', rotulo: e.iaRodando ? 'Escrevendo…' : e.mensagemIa ? 'Refazer' : 'Escrever com IA' } }),
+    ...(e.mensagemIa && !e.iaRodando && { curta: { key: 'changes:ia:curta', rotulo: 'Mais curta' }, iaTexto: 'escrita pela IA a partir do diff do que vai no commit, no padrão dos últimos commits' }),
+    ...(emendavel && { emendar: { key: 'changes:emendar', rotulo: 'Emendar o último commit', ligado: emendar } }),
+    ...(pode ? { commit: { key: 'changes:commit', rotulo } } : { falta: dentro === 0 ? 'escolha o que vai no commit' : 'escreva a mensagem do commit' }),
+  }
+}
+
+// A barra do Historico: o Push dos commits por enviar, ou o Publicar do branch sem upstream
+function envio(git: Git): BarraDeAcao {
+  if (!git.branch) return null
+  if (git.upstream) return git.frente > 0 ? { tipo: 'push', texto: `${plural(git.frente, 'commit', 'commits')} por enviar para ${git.upstream}`, push: { key: 'changes:push', rotulo: `Push ${git.frente}` } } : null
+  return git.commits.length > 0 ? { tipo: 'push', texto: `${git.branch} ainda sem upstream: o Push o publica em origin`, push: { key: 'changes:push', rotulo: 'Publicar branch' } } : null
 }
 
 function uso(e: EntradaDaVisao): Uso {

@@ -143,6 +143,8 @@ export type CodigoBase = {
   commit: string
   // os nao rastreados de entao, que ficam fora da lista
   soltos: string[]
+  // os rastreados que ja estavam mudados contra o HEAD de entao: a aba Changes os marca como de antes da sessao
+  sujos?: string[]
 }
 
 // Um arquivo que a sessao mudou: os hunks do diff contra a base.
@@ -164,6 +166,33 @@ export type Arvore = {
   mudados: string[]
   semGit?: boolean
 }
+
+// O repositorio da aba Changes, do git status contra o HEAD: um arquivo aparece uma vez em cada
+// lado em que tem mudanca, dentro (no index, vai no commit) e fora (no working tree ou nao rastreado).
+// Marca: N novo, M alterado, D apagado, U em conflito.
+export type GitArquivo = { caminho: string; lado: 'dentro' | 'fora'; marca: 'N' | 'M' | 'D' | 'U'; mais: number; menos: number; binario?: boolean }
+// um branch local: o upstream dele a frente e atras, e a hora do ultimo commit (segundos)
+export type GitBranch = { nome: string; atual: boolean; frente: number; atras: number; em: number }
+// um commit do branch atual: enviado, ja esta no upstream; em, a hora (segundos)
+export type GitCommit = { hash: string; assunto: string; em: number; enviado: boolean }
+export type Git = {
+  raiz: string
+  // null: o HEAD destacado
+  branch: string | null
+  upstream?: string
+  frente: number
+  atras: number
+  arquivos: GitArquivo[]
+  branches: GitBranch[]
+  commits: GitCommit[]
+  // o repositorio sem nenhum commit ainda
+  semHead?: boolean
+  // a raiz fora de um repositorio git, ou o git que nao rodou
+  semGit?: boolean
+}
+// o diff aberto na aba Changes, um por vez: o lado e o caminho, os hunks e o patch que o Copiar diff leva
+export type GitAberto = { lado: GitArquivo['lado']; caminho: string; diff: string; patch: string }
+export type VistaDoChanges = 'alteracoes' | 'historico' | 'arvore'
 
 // Os tokens de um loop (o principal ou um sub-agente) somados turno a turno, e o modelo do ultimo.
 export type UsoDoLoop = {
@@ -200,6 +229,18 @@ declare module 'claude-code' {
       filtro: string
       // o So alterados da aba Codigo; null, sem escolha: ligado quando a sessao ja mudou algum arquivo
       soAlterados: boolean | null
+      // a aba Changes: o repositorio lido, a vista, o diff aberto, a mensagem do commit (escrita pela
+      // IA ou nao, e a IA escrevendo), o Emendar, a lista de branches aberta e o nome da branch nova
+      // (null: o formulario fechado)
+      git: Git | null
+      vistaChanges: VistaDoChanges
+      abertoGit: GitAberto | null
+      mensagem: string
+      mensagemIa: boolean
+      iaRodando: boolean
+      emendar: boolean
+      branchesAbertas: boolean
+      novaBranch: string | null
       // as chaves dos alertas ja avisados num toast
       alertados: string[]
       // a permissao pendente, o loop que a pediu (sem agentId, o principal) e desde quando

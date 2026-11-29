@@ -4,8 +4,9 @@
 // os helpers com efeito teriam de ser copiados. Os hooks vem em cinco registros, na ordem da raiz.
 
 import { atom, read, update } from 'claude-code'
-import type { AgentInfo, BuiltinToolResults, EngineInterface, On, ProcessRunInit, RenderElement } from 'claude-code'
-import type { Grill, Leva, LevaAgente, LevaHistorico } from '../../../types/index.d.ts'
+import type { AgentInfo, BuiltinToolResults, EngineInterface, On, ProcessRunInit, RenderElement, UiPressArgument } from 'claude-code'
+import type { Git, GitArquivo, Grill, Leva, LevaAgente, LevaHistorico, VistaDoChanges } from '../../../types/index.d.ts'
+import { lerStatus, lerNumstat, arquivosDoStatus, lerBranches, lerCommits } from '../dominio/git.ts'
 import { FERRAMENTA, MARCOS, MARCOS_DO_GRILL, RONCO, FASES, PORTOES, MODOS, PERFIS, NO_HISTORICO, SKILL_DA_FASE, DA_LISTA, VIVOS, MUDAM, URL_DA_TELA, RETOMAR } from '../dominio/vocabulario.ts'
 import type { Aba, Marco } from '../dominio/vocabulario.ts'
 import { nomeDa, somar, porcento, custoDosTokens, tabelaDeTempos, prevista } from '../dominio/formato.ts'
@@ -29,6 +30,7 @@ import { abaResumo } from '../desenho/aba-resumo.ts'
 import { abaGrill } from '../desenho/aba-grill.ts'
 import { abaExecucao } from '../desenho/aba-execucao.ts'
 import { abaCodigo } from '../desenho/aba-codigo.ts'
+import { abaChanges } from '../desenho/aba-changes.ts'
 import { abaUso } from '../desenho/aba-uso.ts'
 
 // os matchers dos on() moram neste arquivo: o validate so le o valor de um const declarado nele
@@ -77,6 +79,18 @@ const PERMISSAO = atom({ plugin: 'macrex-skills', key: 'permissao' }, null)
 // A hora em que o laco principal parou com a leva aberta, so na sessao: o prompt digitado depois
 // fecha ali uma espera pelo usuario.
 const OCIOSO = atom({ plugin: 'macrex-skills', key: 'ocioso' }, null)
+// A aba Changes, so na sessao: o repositorio lido do git, a vista, o diff aberto (um so), a mensagem do
+// commit (escrita pela IA ou nao, e a IA escrevendo), o Emendar, a lista de branches aberta e o nome
+// da branch nova (null: o formulario fechado).
+const GIT = atom({ plugin: 'macrex-skills', key: 'git' }, null)
+const VISTA_CHANGES = atom({ plugin: 'macrex-skills', key: 'vistaChanges' }, 'alteracoes')
+const ABERTO_GIT = atom({ plugin: 'macrex-skills', key: 'abertoGit' }, null)
+const MENSAGEM = atom({ plugin: 'macrex-skills', key: 'mensagem' }, '')
+const MENSAGEM_IA = atom({ plugin: 'macrex-skills', key: 'mensagemIa' }, false)
+const IA_RODANDO = atom({ plugin: 'macrex-skills', key: 'iaRodando' }, false)
+const EMENDAR = atom({ plugin: 'macrex-skills', key: 'emendar' }, false)
+const BRANCHES_ABERTAS = atom({ plugin: 'macrex-skills', key: 'branchesAbertas' }, false)
+const NOVA_BRANCH = atom({ plugin: 'macrex-skills', key: 'novaBranch' }, null)
 // o result de uma ferramenta sem filtro e unknown: o do shell traz o stdout
 type Saida = { stdout?: unknown }
 
@@ -384,7 +398,8 @@ async function marcarBase($: EngineInterface, cwd: string) {
     const commit = (await git($, raiz, ['stash', 'create'])).trim() || (await git($, raiz, ['rev-parse', 'HEAD'])).trim()
     if (!commit) return
     const soltos = await naoRastreados($, raiz)
-    await update($, BASE, () => ({ raiz, commit, soltos }))
+    const sujos = (await git($, raiz, ['diff', '--name-only', '-z', 'HEAD'])).split('\0').filter(Boolean)
+    await update($, BASE, () => ({ raiz, commit, soltos, sujos }))
   } catch {}
 }
 
@@ -460,6 +475,191 @@ async function refazer($: EngineInterface, ctx: Contexto, aba: Aba) {
   if (aba !== 'codigo' && !(await aVista($, ctx))) return
   await atualizarCodigo($)
   await lerArvore($)
+  await lerGit($)
+}
+
+// Le o repositorio da aba Changes: o git status contra o HEAD nos dois lados do commit, as contas de
+// cada lado (a do nao rastreado pelo --no-index dele), os branches locais e os ultimos commits do
+// branch; depois refaz o diff aberto. So troca o estado quando algo mudou.
+// shortcut: so os 50 primeiros nao rastreados tem as linhas contadas; contar o resto se um repositorio assim incomodar
+async function lerGit($: EngineInterface) {
+  const raiz = await $.session.root()
+  try {
+    const topo = (await git($, raiz, ['rev-parse', '--show-toplevel'])).trim()
+    if (!topo) return update($, GIT, () => ({ raiz, branch: null, frente: 0, atras: 0, arquivos: [], branches: [], commits: [], semGit: true }))
+    const status = lerStatus(await git($, topo, ['status', '--porcelain=v2', '--branch', '-z', '--no-renames', '--untracked-files=all']))
+    const soltos = status.entradas.filter(e => e.x === '?').slice(0, 50)
+    const [dentro, fora, branches, log, naoEnviados, dosSoltos] = await Promise.all([
+      git($, topo, ['diff', '--cached', '--numstat', '-z', '--no-renames']),
+      git($, topo, ['diff', '--numstat', '-z', '--no-renames']),
+      git($, topo, ['for-each-ref', '--format=%(refname:short)%00%(HEAD)%00%(upstream:track,nobracket)%00%(committerdate:unix)', 'refs/heads']),
+      status.semHead ? '' : git($, topo, ['log', '-n', '20', '--format=%h%x00%H%x00%ct%x00%s']),
+      status.upstream ? git($, topo, ['rev-list', '@{u}..HEAD']) : null,
+      Promise.all(soltos.map(s => git($, topo, ['diff', '--no-index', '--numstat', '--', '/dev/null', s.caminho], 1))),
+    ])
+    const deFora = lerNumstat(fora)
+    // o numstat do --no-index sai sem -z: as duas contas na frente, o caminho depois
+    soltos.forEach((s, i) => {
+      const [mais, menos] = dosSoltos[i]!.split('\t')
+      if (menos != null) deFora.set(s.caminho, { mais: Number(mais) || 0, menos: Number(menos) || 0, binario: mais === '-' })
+    })
+    const novo: Git = {
+      raiz: topo,
+      branch: status.branch,
+      ...(status.upstream && { upstream: status.upstream }),
+      frente: status.frente,
+      atras: status.atras,
+      arquivos: arquivosDoStatus(status.entradas, lerNumstat(dentro), deFora),
+      branches: lerBranches(branches),
+      commits: lerCommits(log, naoEnviados == null ? null : naoEnviados.split('\n').filter(Boolean)),
+      ...(status.semHead && { semHead: true }),
+    }
+    await update($, GIT, velho => (JSON.stringify(velho) === JSON.stringify(novo) ? velho : novo))
+    const aberto = await read($, ABERTO_GIT)
+    if (aberto) await abrirGit($, novo, aberto.lado, aberto.caminho)
+  } catch {}
+}
+
+// O diff de um arquivo de um lado do commit: o de dentro contra o HEAD (o --cached), o de fora contra
+// o index, e o nao rastreado inteiro; o arquivo que saiu daquele lado fecha o diff
+async function abrirGit($: EngineInterface, g: Git, lado: GitArquivo['lado'], caminho: string) {
+  const a = g.arquivos.find(x => x.lado === lado && x.caminho === caminho)
+  if (!a) return update($, ABERTO_GIT, () => null)
+  const args = lado === 'dentro' ? ['diff', '--cached', '--no-color', '--no-ext-diff', '--', caminho] : a.marca === 'N' ? ['diff', '--no-index', '--no-color', '--', '/dev/null', caminho] : ['diff', '--no-color', '--no-ext-diff', '--', caminho]
+  const texto = await git($, g.raiz, args, 1)
+  const [arquivo] = arquivosDoDiff(texto)
+  const novo = { lado, caminho, diff: arquivo?.diff ?? '', patch: arquivo?.patch ?? texto }
+  await update($, ABERTO_GIT, velho => (JSON.stringify(velho) === JSON.stringify(novo) ? velho : novo))
+}
+
+// a mensagem do commit pela IA: so o texto, no padrao dos ultimos commits, sem trailer nenhum
+const SISTEMA_DO_COMMIT =
+  'Você escreve mensagens de commit. Responda só com a mensagem: sem aspas, sem markdown e sem trailers (nada de Co-Authored-By nem menção a IA ou a assistente). Siga o idioma, o tamanho e o estilo dos últimos commits do repositório; sem eles, escreva em pt-BR uma frase que diga o que muda e por quê.'
+// Escreve a mensagem pelo diff do que vai no commit e pelos ultimos commits; curta, encurta a que esta no campo
+async function escreverComIa($: EngineInterface, g: Git, curta: boolean) {
+  if (await read($, IA_RODANDO)) return
+  await update($, IA_RODANDO, () => true)
+  try {
+    const atual = await read($, MENSAGEM)
+    const diff = (await git($, g.raiz, ['diff', '--cached', '--no-color', '--no-ext-diff', '--stat', '--patch'])).slice(0, 60000)
+    const ultimos = g.semHead ? [] : (await git($, g.raiz, ['log', '-n', '6', '--format=%B%x00'])).split('\0').map(m => m.trim()).filter(Boolean)
+    const prompt = curta
+      ? `Encurte esta mensagem de commit, mantendo o que muda e por quê:\n\n${atual}`
+      : `O diff do que vai no commit:\n\n${diff}\n\nOs últimos commits do repositório, para seguir o padrão:\n\n${ultimos.join('\n---\n') || '(nenhum)'}`
+    const r = await $.model.complete({ model: 'sonnet', system: SISTEMA_DO_COMMIT, prompt, maxTokens: 1024, effort: 'low', timeoutMs: 120000 })
+    if (!r.isAnswered) return $.ui.toast('A IA não escreveu a mensagem do commit')
+    await update($, MENSAGEM, () => r.text.trim().replace(/^["'`]+|["'`]+$/g, ''))
+    await update($, MENSAGEM_IA, () => true)
+  } finally {
+    await update($, IA_RODANDO, () => false)
+  }
+}
+
+// Os botoes e campos da aba Changes, pela key (changes:<acao>[:<argumento>]). Cada git que muda o
+// repositorio decide pelo codigo de saida (o gitCru), avisa a falha com a primeira linha do erro e
+// refaz a aba. A leva em curso trava tudo: ela comita sozinha no fechamento
+async function noChanges($: EngineInterface, ctx: Contexto, key: string, texto?: string, press?: UiPressArgument) {
+  const [, acao, ...resto] = key.split(':')
+  const arg = resto.join(':')
+  // a troca de vista vale sem git: a Arvore diz que nao ha repositorio
+  if (acao === 'vista') return update($, VISTA_CHANGES, () => arg as VistaDoChanges)
+  const leva = await read($, LEVA)
+  const g = await read($, GIT)
+  if ((leva && !leva.fechada) || !g || g.semGit) return
+  const rodar = async (args: string[], falha: string) => {
+    const r = await gitCru($, g.raiz, args)
+    if (r.exitCode === 0) return true
+    const erro = `${'stderr' in r ? r.stderr : ''}\n${r.stdout}`.trim().split('\n')[0]
+    await $.ui.toast(erro ? `${falha}: ${erro}` : falha)
+    return false
+  }
+  const refazerDepois = async (args: string[], falha: string) => {
+    const ok = await rodar(args, falha)
+    await refazer($, ctx, 'codigo')
+    return ok
+  }
+  const ladoECaminho = (s: string) => [s.slice(0, s.indexOf(':')) as GitArquivo['lado'], s.slice(s.indexOf(':') + 1)] as const
+  switch (acao) {
+    case 'abrir': {
+      const [lado, caminho] = ladoECaminho(arg)
+      const aberto = await read($, ABERTO_GIT)
+      if (aberto?.lado === lado && aberto.caminho === caminho) return update($, ABERTO_GIT, () => null)
+      return abrirGit($, g, lado, caminho)
+    }
+    case 'por':
+      return refazerDepois(['add', '-A', '--', arg], `Não deu para pôr ${arg} no commit`)
+    case 'tirar':
+      return refazerDepois(g.semHead ? ['rm', '--cached', '-q', '--', arg] : ['restore', '--staged', '--', arg], `Não deu para tirar ${arg} do commit`)
+    case 'por-todos':
+      return refazerDepois(['add', '-A'], 'Não deu para pôr tudo no commit')
+    case 'tirar-todos':
+      return refazerDepois(g.semHead ? ['rm', '-r', '--cached', '-q', '.'] : ['restore', '--staged', '.'], 'Não deu para tirar tudo do commit')
+    case 'copiar': {
+      const aberto = await read($, ABERTO_GIT)
+      const r = aberto ? await $.ui.copy({ text: aberto.patch, surface: press?.surface }).catch(() => ({ isCopied: false })) : { isCopied: false }
+      if (!r.isCopied) $.ui.toast(`Não deu para copiar o diff de ${ladoECaminho(arg)[1]}`)
+      return
+    }
+    case 'descartar': {
+      // o dialogo dispensado rejeita: e o mesmo que manter
+      const resposta = await $.ui.ask(`Descartar o que está fora do commit em ${arg}?`, ['Descartar', 'Manter']).catch(() => '')
+      if (resposta !== 'Descartar') return
+      const solto = g.arquivos.some(a => a.lado === 'fora' && a.caminho === arg && a.marca === 'N')
+      return refazerDepois(solto ? ['clean', '-f', '--', arg] : ['restore', '--worktree', '--', arg], `Não deu para descartar ${arg}`)
+    }
+    case 'mensagem':
+      if (texto == null || texto === (await read($, MENSAGEM))) return
+      await update($, MENSAGEM, () => texto)
+      return update($, MENSAGEM_IA, () => false)
+    case 'ia':
+      return escreverComIa($, g, arg === 'curta')
+    case 'emendar':
+      return update($, EMENDAR, ligado => !ligado)
+    case 'commit': {
+      const mensagem = (await read($, MENSAGEM)).trim()
+      const emendar = await read($, EMENDAR)
+      if (!mensagem && !emendar) return
+      const args = ['commit', ...(emendar ? ['--amend', ...(mensagem ? ['-m', mensagem] : ['--no-edit'])] : ['-m', mensagem])]
+      if (!(await refazerDepois(args, 'O commit falhou'))) return
+      for (const limpar of [() => update($, MENSAGEM, () => ''), () => update($, MENSAGEM_IA, () => false), () => update($, EMENDAR, () => false), () => update($, ABERTO_GIT, () => null)]) await limpar()
+      return $.ui.toast(emendar ? 'Último commit emendado' : `Commit feito${g.branch ? ` em ${g.branch}` : ''}`)
+    }
+    case 'desfazer': {
+      const resposta = await $.ui.ask('Desfazer o último commit? As mudanças dele voltam para dentro do commit.', ['Desfazer', 'Manter']).catch(() => '')
+      if (resposta !== 'Desfazer') return
+      const mensagem = (await git($, g.raiz, ['log', '-1', '--format=%B'])).trim()
+      if (!(await refazerDepois(['reset', '--soft', 'HEAD~1'], 'Não deu para desfazer o commit'))) return
+      await update($, MENSAGEM, () => mensagem)
+      return update($, MENSAGEM_IA, () => false)
+    }
+    case 'branches':
+      return update($, BRANCHES_ABERTAS, aberta => !aberta)
+    case 'trocar':
+      if (await refazerDepois(['switch', arg], `Não deu para trocar para ${arg}`)) await update($, BRANCHES_ABERTAS, () => false)
+      return
+    case 'nova':
+      if (arg === 'nome') return update($, NOVA_BRANCH, () => texto ?? '')
+      return update($, NOVA_BRANCH, nome => (nome == null ? '' : null))
+    case 'criar': {
+      const nome = (texto ?? (await read($, NOVA_BRANCH)) ?? '').trim()
+      // o check-ref-format recusa o nome invalido e o que comeca por -, que viraria opcao do switch
+      if (!nome || !(await rodar(['check-ref-format', '--branch', nome], `${nome} não serve de nome de branch`))) return
+      if (await refazerDepois(['switch', '-c', nome], `Não deu para criar ${nome}`)) await update($, NOVA_BRANCH, () => null)
+      return
+    }
+    case 'fetch':
+      if (await refazerDepois(['fetch', '--prune'], 'O fetch falhou')) $.ui.toast('Fetch feito')
+      return
+    case 'pull':
+      if (await refazerDepois(['pull', '--ff-only'], 'O pull falhou')) $.ui.toast('Pull feito')
+      return
+    case 'push': {
+      if (!g.branch) return $.ui.toast('O HEAD destacado não tem branch para o push')
+      const args = g.upstream ? ['push'] : ['push', '-u', 'origin', `refs/heads/${g.branch}`]
+      if (await refazerDepois(args, 'O push falhou')) $.ui.toast(`Push feito${g.upstream ? ` para ${g.upstream}` : `: ${g.branch} publicado em origin`}`)
+      return
+    }
+  }
 }
 // o refazer que a ferramenta nao espera: uma rodada em curso e, no maximo, uma pendente; as chamadas
 // que chegam no meio so pedem a pendente, sem empilhar os processos do git
@@ -720,6 +920,11 @@ export function registrarSessao(on: On, ctx: Contexto) {
         soAlterados: await read($, SO_ALTERADOS),
         uso: await read($, USO),
         agentes: await read($, AGENTES),
+        git: await read($, GIT),
+        vistaChanges: await read($, VISTA_CHANGES),
+        mensagem: await read($, MENSAGEM),
+        mensagemIa: await read($, MENSAGEM_IA),
+        emendar: await read($, EMENDAR),
         grill: (await read($, GRILL))?.id,
       }
     }
@@ -745,6 +950,12 @@ export function registrarSessao(on: On, ctx: Contexto) {
           await update($, FILTRO, () => antes.filtro)
           await update($, SO_ALTERADOS, () => antes.soAlterados)
           await update($, USO, () => antes.uso)
+          // a aba Changes segue na vista e com a mensagem por commitar; o repositorio, ate o refazer lê-lo de novo
+          await update($, GIT, () => antes.git)
+          await update($, VISTA_CHANGES, () => antes.vistaChanges)
+          await update($, MENSAGEM, () => antes.mensagem)
+          await update($, MENSAGEM_IA, () => antes.mensagemIa)
+          await update($, EMENDAR, () => antes.emendar)
           // a lista oficial e da sessao: o herdado que ela nao conhece mais para (reconciliar)
           await update($, AGENTES, () => antes.agentes.map(a => ({ ...a, herdado: true })))
         }
@@ -1240,6 +1451,15 @@ async function lerPainel($: EngineInterface) {
     uso: await read($, USO),
     medida: await read($, MEDIDA),
     permissao: await read($, PERMISSAO),
+    git: await read($, GIT),
+    vistaChanges: await read($, VISTA_CHANGES),
+    abertoGit: await read($, ABERTO_GIT),
+    mensagem: await read($, MENSAGEM),
+    mensagemIa: await read($, MENSAGEM_IA),
+    iaRodando: await read($, IA_RODANDO),
+    emendar: await read($, EMENDAR),
+    branchesAbertas: await read($, BRANCHES_ABERTAS),
+    novaBranch: await read($, NOVA_BRANCH),
     raiz: await $.session.root(),
     agora: await $.clock.now(),
   }
@@ -1280,6 +1500,7 @@ async function desenharPane($: EngineInterface, ctx: Contexto, elementos: Elemen
     abrirHistorico: () => abrirHistorico($),
     clear: () => $.command.run({ command: 'clear' }),
     executar: async texto => (await $.prompt.fill({ text: texto })).isFilled || $.ui.toast('Não deu para colar o prompt'),
+    changes: (key, texto, press) => noChanges($, ctx, key, texto, press),
   }
   const kit = primitivas(elementos, { visao, linhas, colunas }, acoes)
   // um renderer por aba, que recebe o corpo da visao e devolve a tela
@@ -1289,5 +1510,6 @@ async function desenharPane($: EngineInterface, ctx: Contexto, elementos: Elemen
   if (corpo.tipo === 'grill') return abaGrill(kit, corpo, acoes)
   if (corpo.tipo === 'uso') return abaUso(kit, corpo)
   if (corpo.tipo === 'execucao') return abaExecucao(kit, corpo, acoes)
+  if (corpo.tipo === 'changes') return abaChanges(kit, corpo, acoes)
   return abaCodigo(kit, corpo, acoes)
 }

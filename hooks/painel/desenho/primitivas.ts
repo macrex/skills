@@ -6,7 +6,7 @@
 import type { ElementTable, RenderElement, UiPressArgument } from 'claude-code'
 import { LARANJA, FUNDO, CARTAO, CHIP, TEXTO, APAGADO, VERDE, VERMELHO, AMARELO } from '../dominio/vocabulario.ts'
 import type { Aba } from '../dominio/vocabulario.ts'
-import type { Acao, Visao } from '../dominio/visao.ts'
+import type { Acao, Visao, VistaDaBarra } from '../dominio/visao.ts'
 
 // o que o h devolve, e uma parte de linha larga: o texto e as props do Text dele
 type Desenho = ReturnType<typeof h>
@@ -31,6 +31,8 @@ export type Acoes = {
   abrirHistorico: () => unknown
   clear: () => unknown
   executar: (texto: string) => unknown
+  // a aba Changes: cada botao e campo dela leva a acao na key (changes:<acao>[:<argumento>]), e o campo, o texto
+  changes: (key: string, texto?: string, press?: UiPressArgument) => unknown
 }
 export type Primitivas = ReturnType<typeof primitivas>
 
@@ -83,6 +85,19 @@ export function primitivas(elementos: Elementos, { visao, linhas, colunas }: { v
     }
     if (b.tipo === 'grill') return faixa(h(Text, { color: LARANJA }, b.texto), botao(b.abrir, () => acoes.trocarAba('grill')))
     if (b.tipo === 'cpv') return faixa(h(Text, { color: AMARELO }, b.texto))
+    const doChanges = (a: Acao) => botao(a, press => acoes.changes(a.key, undefined, press))
+    if (b.tipo === 'push') return faixa(h(Text, { color: LARANJA }, b.texto), doChanges(b.push))
+    if (b.tipo === 'commit') {
+      const { key, valor, placeholder } = b.mensagem
+      const emendar = b.emendar && { ...b.emendar, rotulo: b.emendar.ligado ? `✓ ${b.emendar.rotulo}` : b.emendar.rotulo }
+      return h(
+        Box,
+        { flexDirection: 'column', backgroundColor: CHIP, paddingX: 1 },
+        h(Input, { key, placeholder, value: valor, onInput: (texto: string) => acoes.changes(key, texto), onSubmit: (texto: string) => acoes.changes(key, texto) }),
+        b.iaTexto && apagado(b.iaTexto),
+        h(Box, { columnGap: 2, flexWrap: 'wrap' }, b.ia && doChanges(b.ia), b.curta && doChanges(b.curta), emendar && doChanges(emendar), b.commit ? doChanges(b.commit) : b.falta && apagado(b.falta)),
+      )
+    }
     const parar = b.parar
     return faixa(h(Text, { color: b.vermelho ? VERMELHO : AMARELO }, b.mais > 0 ? `${b.texto} · mais ${b.mais}` : b.texto), parar && botao(parar, () => acoes.parar(parar.key)))
   }
@@ -109,5 +124,8 @@ export function primitivas(elementos: Elementos, { visao, linhas, colunas }: { v
   // o diff do arquivo aberto na aba Codigo, nos pedacos que a visao traz; o Copiar diff e o Descartar
   // dele ficam na barra de acao
   const diffDe = (caminho: string, pedacos: string[]) => pedacos.map(source => h(Code, { source, format: 'diff', path: caminho }))
-  return { Box, Text, Button, Input, largura, linhas, colunas, apagado, negrito, botao, tela, cartao, linhaLarga, diffDe }
+  // a troca de vista da aba Changes: a ligada cheia, as outras apagadas, com o selo ao lado
+  const vistasDe = (vistas: VistaDaBarra[]) =>
+    h(Box, { columnGap: 2, flexWrap: 'wrap', marginTop: 1 }, ...vistas.map(v => h(Button, { key: v.key, label: v.selo ? `${v.rotulo} ${v.selo}` : v.rotulo, plain: true, ...(!v.ligada && { dimColor: true }), onPress: () => acoes.changes(v.key) })))
+  return { Box, Text, Button, Input, largura, linhas, colunas, apagado, negrito, botao, tela, cartao, linhaLarga, diffDe, vistasDe }
 }

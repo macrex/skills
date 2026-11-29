@@ -127,7 +127,10 @@ function repo(on: On) {
         return { exitCode: 0, stdout: '' }
       }
       if (/--no-index/.test(a)) return { exitCode: 1, stdout: git.novos[argv.at(-1) ?? ''] ?? '' }
+      // o git status da aba Changes: os mudados da base mais nova fora do commit, e os soltos
+      const status = () => ['# branch.oid 1111111', '# branch.head main', ...(git.mudados[`base${git.bases}`] ?? []).map(c => `1 .M N... 100644 100644 100644 1111111 1111111 ${c}`), ...git.soltos.map(c => `? ${c}`)].map(l => `${l}\0`).join('')
       const stdout = /rev-parse --show-toplevel/.test(a) ? `${RAIZ}\n`
+        : /status --porcelain=v2/.test(a) ? status()
         : /stash create/.test(a) ? `base${++git.bases}\n`
         : /ls-files --cached/.test(a) ? lista(git.rastreados)
         : /ls-files --others/.test(a) ? lista(git.soltos)
@@ -562,8 +565,11 @@ describe('painel da leva, de ponta a ponta', () => {
     // 7. O /clear depois do /cpv: a aba, o uso e os agentes voltam; o diff recomeca na base nova
     await clear()
     await pane('70 uso depois do clear')
+    // a leva fechada destrava o Changes: ele abre nas Alteracoes, e a Arvore guarda o diff da sessao
     await apertar('aba:codigo')
-    await pane('71 codigo depois do clear')
+    await pane('71 changes depois do clear')
+    await apertar('changes:vista:arvore')
+    await pane('71b arvore depois do clear')
     // o So alterados ligado a mao atravessou o /clear; desligado, a arvore inteira volta com as
     // pastas abertas de antes
     await apertar('arvore:alterados')

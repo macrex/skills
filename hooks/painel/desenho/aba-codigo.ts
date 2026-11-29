@@ -10,9 +10,11 @@ import { TEXTO, APAGADO, VERDE, VERMELHO, AMARELO } from '../dominio/vocabulario
 import type { Codigo, LinhaDoCodigo } from '../dominio/visao.ts'
 import type { Acoes, Primitivas } from './primitivas.ts'
 
-export function abaCodigo({ Box, Text, Button, Input, tela, cartao, apagado, botao, diffDe }: Primitivas, c: Codigo, acoes: Acoes) {
+export function abaCodigo({ Box, Text, Button, Input, tela, cartao, apagado, botao, diffDe, vistasDe }: Primitivas, c: Codigo, acoes: Acoes) {
   const vazio = c.vazio != null && apagado(c.vazio)
-  if (c.semGit) return tela(cartao(null, vazio))
+  // a Arvore da aba Changes: a troca de vista em cima; na leva em curso, o porque do Changes travado
+  const topoDaAba = c.vistas ? vistasDe(c.vistas) : c.travada && h(Text, { color: AMARELO }, c.travada)
+  if (c.semGit) return tela(topoDaAba, cartao(null, vazio))
   const somadas = (mais: number, menos: number) => [h(Text, { color: VERDE }, `+${mais}`), ' ', h(Text, { color: VERMELHO }, `-${menos}`)]
   // sem lugar para os dois lados, as linhas somadas e tiradas descem para a linha de baixo
   const topo = h(
@@ -54,5 +56,5 @@ export function abaCodigo({ Box, Text, Button, Input, tela, cartao, apagado, bot
     // o binario nao tem pedaco de diff, e o diff acima do teto vem cortado: a visao diz o porque
     return l.aberto ? h(Box, { flexDirection: 'column' }, linha, ...diffDe(l.caminho, l.diff ?? []), l.diffCortado && apagado(`  ${l.diffCortado}`), l.semDiff && apagado(`  ${l.semDiff}`)) : linha
   }
-  return tela(cartao(topo, filtros, ...c.linhas.map(noDaArvore), vazio))
+  return tela(topoDaAba, cartao(topo, filtros, ...c.linhas.map(noDaArvore), vazio))
 }

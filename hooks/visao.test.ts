@@ -2,7 +2,7 @@
 // `claude plugin test .` na raiz do repositorio.
 import { describe, expect, test } from 'claude-code/testing'
 import { visao } from './painel/dominio/visao.ts'
-import type { Codigo, EntradaDaVisao, Execucao, Resumo, GrillDaVisao, Uso } from './painel/dominio/visao.ts'
+import type { Changes, Codigo, EntradaDaVisao, Execucao, Resumo, GrillDaVisao, Uso } from './painel/dominio/visao.ts'
 import { pedacos } from './painel/dominio/diff.ts'
 import { EXEMPLOS } from './visao.exemplos.ts'
 
@@ -82,8 +82,8 @@ describe('visao do painel', () => {
     const aguardando = { ...grill, fora: undefined, documento: undefined, linha: undefined, perguntas: [{ id: 'p', tema: 'T', pergunta: 'Q?' }] }
     const alerta = { permissao: { ferramenta: 'Bash' } }
     const tipo = (e: Partial<EntradaDaVisao>) => visao(com({ agentes: quietos, leva: fechada, ...e })).barra?.tipo
-    expect(tipo({ aba: 'codigo', aberto: 'hooks/painel/estado.ts', grill: prompt, ...alerta })).toBe('diff')
-    expect(tipo({ aba: 'codigo', grill: prompt, ...alerta })).toBe('prompt')
+    expect(tipo({ aba: 'codigo', vistaChanges: 'arvore', aberto: 'hooks/painel/estado.ts', grill: prompt, ...alerta })).toBe('diff')
+    expect(tipo({ aba: 'codigo', vistaChanges: 'arvore', grill: prompt, ...alerta })).toBe('prompt')
     expect(tipo({ grill: aguardando, ...alerta })).toBe('grill')
     expect(tipo({ ...alerta })).toBe('alerta')
     expect(tipo({})).toBe('cpv')
@@ -104,7 +104,7 @@ describe('visao do painel', () => {
       { id: 'resumo', nome: 'Resumo', key: 'aba:resumo' },
       { id: 'grill', nome: 'Grill', key: 'aba:grill' },
       { id: 'execucao', nome: 'Execução', key: 'aba:execucao', selo: '3/5' },
-      { id: 'codigo', nome: 'Código', key: 'aba:codigo', selo: '6' },
+      { id: 'codigo', nome: 'Changes', key: 'aba:codigo', selo: '6' },
       { id: 'uso', nome: 'Uso', key: 'aba:uso' },
     ])
     expect(visao(com({ leva: { ...leva, fechada: true } })).cabecalho.fase).toEqual({ texto: 'leva fechada', estado: 'fechada' })
@@ -424,6 +424,102 @@ describe('visao do painel', () => {
     expect(sessao).toMatchObject({ tokensDesde: 'desde o início da sessão', custo: { titulo: 'Custo da sessão', valor: 'US$ 5,12' }, vazio: 'nenhum turno terminou ainda', modelos: [], agentes: [] })
   })
 
+  test('a aba Changes sem leva: as vistas, o branch com as acoes, os dois lados do commit com a caixa, o de antes da sessao e o diff aberto com o Copiar e o Descartar', async () => {
+    const e = EXEMPLOS.changes!
+    const v = visao(e)
+    expect(v.abas.find(a => a.id === 'codigo')).toEqual({ id: 'codigo', nome: 'Changes', key: 'aba:codigo', selo: '6' })
+    const c = v.corpo as Changes
+    expect(c.vistas).toEqual([
+      { key: 'changes:vista:alteracoes', rotulo: 'Alterações', ligada: true, selo: '6' },
+      { key: 'changes:vista:historico', rotulo: 'Histórico', ligada: false, selo: '↑2' },
+      { key: 'changes:vista:arvore', rotulo: 'Árvore', ligada: false },
+    ])
+    expect(c.branch).toMatchObject({ nome: 'main', upstream: 'origin/main', frenteAtras: '↑2 ↓0', aberta: false, alternar: { key: 'changes:branches', rotulo: 'main' } })
+    expect(c.branch!.acoes.map(a => a.rotulo)).toEqual(['Fetch', 'Pull', 'Push 2', 'Nova branch'])
+    expect(c.secoes.map(s => [s.titulo, s.n, s.mais, s.menos, s.todos?.key])).toEqual([
+      ['Vão no commit', 2, 85, 30, 'changes:tirar-todos'],
+      ['Fora do commit', 4, 93, 3, 'changes:por-todos'],
+    ])
+    const [visaoTs] = c.secoes[0]!.arquivos
+    expect(visaoTs).toEqual({ caminho: 'hooks/painel/dominio/visao.ts', lado: 'dentro', dir: 'hooks/painel/dominio/', nome: 'visao.ts', marca: 'M', mais: 41, menos: 12, caixa: { key: 'changes:tirar:hooks/painel/dominio/visao.ts', rotulo: 'Tirar' }, key: 'changes:abrir:dentro:hooks/painel/dominio/visao.ts', aberto: false })
+    const fora = c.secoes[1]!.arquivos
+    expect(fora.find(a => a.nome === 'GLOSSARY.md')).toMatchObject({ antes: true, caixa: { rotulo: 'Pôr' } })
+    const nucleo = fora.find(a => a.nome === 'nucleo.ts')!
+    expect(nucleo).toMatchObject({ aberto: true, copiar: { key: 'changes:copiar:fora:hooks/painel/features/nucleo.ts' }, descartar: { key: 'changes:descartar:hooks/painel/features/nucleo.ts', rotulo: 'Descartar' } })
+    expect(nucleo.diff).toEqual(pedacos(e.abertoGit!.diff))
+    // o mesmo arquivo aberto do outro lado nao abre este
+    expect((visao({ ...e, abertoGit: { ...e.abertoGit!, lado: 'dentro' } }).corpo as Changes).secoes[1]!.arquivos.some(a => a.aberto)).toBe(false)
+  })
+
+  test('a barra das Alteracoes: a mensagem, a IA, o Emendar so com o ultimo commit por enviar, e o Commit que pede o que commitar e a mensagem', async () => {
+    const e = EXEMPLOS.changes!
+    expect(visao(e).barra).toEqual({
+      tipo: 'commit',
+      mensagem: { key: 'changes:mensagem', valor: e.mensagem, placeholder: 'mensagem do commit: o que muda e por quê' },
+      ia: { key: 'changes:ia', rotulo: 'Refazer' },
+      curta: { key: 'changes:ia:curta', rotulo: 'Mais curta' },
+      iaTexto: 'escrita pela IA a partir do diff do que vai no commit, no padrão dos últimos commits',
+      emendar: { key: 'changes:emendar', rotulo: 'Emendar o último commit', ligado: false },
+      commit: { key: 'changes:commit', rotulo: 'Commit de 2 arquivos em main' },
+    })
+    const barra = (mudar: Partial<EntradaDaVisao>) => visao({ ...e, ...mudar }).barra as Extract<ReturnType<typeof visao>['barra'], { tipo: 'commit' }>
+    // sem mensagem, falta escreve-la; a IA escrevendo troca o rotulo e tira o Mais curta
+    expect(barra({ mensagem: ' ', mensagemIa: false })).toMatchObject({ ia: { rotulo: 'Escrever com IA' }, falta: 'escreva a mensagem do commit' })
+    expect(barra({ iaRodando: true }).ia?.rotulo).toBe('Escrevendo…')
+    expect(barra({ iaRodando: true }).curta).toBeUndefined()
+    // nada dentro: sem IA, e falta escolher; o Emendar dispensa os dois
+    const semDentro = { ...e.git!, arquivos: e.git!.arquivos.filter(a => a.lado === 'fora') }
+    expect(barra({ git: semDentro })).toMatchObject({ falta: 'escolha o que vai no commit' })
+    expect(barra({ git: semDentro }).ia).toBeUndefined()
+    expect(barra({ git: semDentro, emendar: true, mensagem: '' }).commit).toEqual({ key: 'changes:commit', rotulo: 'Emendar o último commit' })
+    // o ultimo commit ja enviado nao se emenda: pediria push forcado
+    const enviado = { ...e.git!, commits: e.git!.commits.map(k => ({ ...k, enviado: true })) }
+    expect(barra({ git: enviado, emendar: true }).emendar).toBeUndefined()
+    expect(barra({ git: enviado, emendar: true }).commit?.rotulo).toBe('Commit de 2 arquivos em main')
+  })
+
+  test('a aba Changes: a lista dos branches com o Trocar nos outros, o Nova branch com o campo, e o Historico com os por enviar, o Desfazer e o Push na barra', async () => {
+    const b = (visao(EXEMPLOS['changes-branches']!).corpo as Changes).branch!
+    expect(b.lista).toEqual([
+      { nome: 'main', atual: true, texto: '↑2 · há 6 min' },
+      { nome: 'grill-tela-historico', atual: false, texto: '↑1 · ↓4 · há 3 dias', trocar: { key: 'changes:trocar:grill-tela-historico', rotulo: 'Trocar' } },
+      { nome: 'image-preview-linux', atual: false, texto: '↓12 · há 2 sem', trocar: { key: 'changes:trocar:image-preview-linux', rotulo: 'Trocar' } },
+    ])
+    expect(b.nova).toEqual({ campo: { key: 'changes:nova:nome', valor: 'changes-completo', placeholder: 'nome da branch nova' }, criar: { key: 'changes:criar', rotulo: 'Criar branch' }, cancelar: { key: 'changes:nova', rotulo: 'Cancelar' } })
+    // com o formulario aberto, o Nova branch sai das acoes: a key dele e a do Cancelar
+    expect(b.acoes.map(a => a.key)).toEqual(['changes:fetch', 'changes:pull', 'changes:push'])
+
+    const h = visao(EXEMPLOS['changes-historico']!)
+    const c = h.corpo as Changes
+    expect(c.vista).toBe('historico')
+    expect(c.secoes).toEqual([])
+    expect(c.porEnviar).toEqual([
+      { hash: '7c1e9d4', assunto: 'Calcula a visão da aba Changes num lugar só', quando: 'há 4 min', desfazer: { key: 'changes:desfazer', rotulo: 'Desfazer o commit' } },
+      { hash: '2b80f6a', assunto: 'Troca a aba Código pela Changes no painel da leva', quando: 'há 30 min' },
+    ])
+    expect(c.enviados.map(k => k.hash)).toEqual(['f21f43e', 'd5b3517'])
+    // o Push vai na barra, e sai das acoes do branch
+    expect(c.branch!.acoes.map(a => a.key)).toEqual(['changes:fetch', 'changes:pull', 'changes:nova'])
+    expect(h.barra).toEqual({ tipo: 'push', texto: '2 commits por enviar para origin/main', push: { key: 'changes:push', rotulo: 'Push 2' } })
+    // sem upstream, o Push publica o branch; nada por enviar, a barra cai na regra das outras abas
+    const semUpstream = { ...EXEMPLOS['changes-historico']!.git!, upstream: undefined, commits: EXEMPLOS['changes-historico']!.git!.commits.map(k => ({ ...k, enviado: false })) }
+    expect(visao({ ...EXEMPLOS['changes-historico']!, git: semUpstream }).barra).toMatchObject({ tipo: 'push', push: { rotulo: 'Publicar branch' } })
+    expect(visao({ ...EXEMPLOS['changes-historico']!, git: { ...semUpstream, upstream: 'origin/main', frente: 0 } }).barra?.tipo).toBe('prompt')
+  })
+
+  test('a leva em curso trava o Changes: so a Arvore, com o diff da sessao e o porque; a leva fechada destrava', async () => {
+    const e = { ...EXEMPLOS.changes!, leva: EXEMPLOS.resumo!.leva }
+    const c = visao(e).corpo as Codigo
+    expect(c.tipo).toBe('codigo')
+    expect(c.vistas).toBeUndefined()
+    expect(c.travada).toMatch(/^a leva em curso comita sozinha no fechamento/)
+    // o selo da aba conta o diff da sessao, com ou sem leva
+    expect(visao(e).abas.find(a => a.id === 'codigo')?.selo).toBe(String(e.codigo.length))
+    expect(visao({ ...e, leva: { ...e.leva!, fechada: true } }).corpo?.tipo).toBe('changes')
+    // fora da leva, a Arvore e uma vista: com a troca de vista em cima
+    expect((visao({ ...EXEMPLOS.changes!, vistaChanges: 'arvore' }).corpo as Codigo).vistas?.find(v => v.ligada)?.key).toBe('changes:vista:arvore')
+  })
+
   test('toda acao da visao leva a key, e cada exemplo produz uma visao serializavel', async () => {
     for (const [nome, entrada] of Object.entries(EXEMPLOS)) {
       const v = visao(entrada)
@@ -442,8 +538,8 @@ describe('visao do painel', () => {
     // os exemplos cobrem cada aba e cada tipo de barra, o repouso, o grill sem leva e a leva fechada
     const visoes = Object.values(EXEMPLOS).map(visao)
     const distintos = (l: string[]) => [...new Set(l)].sort()
-    expect(distintos(visoes.map(v => v.corpo?.tipo ?? 'repouso'))).toEqual(distintos(['resumo', 'grill', 'execucao', 'codigo', 'uso', 'repouso']))
-    expect(distintos(visoes.map(v => v.barra?.tipo ?? 'nenhuma'))).toEqual(distintos(['prompt', 'diff', 'grill', 'alerta', 'cpv', 'nenhuma']))
+    expect(distintos(visoes.map(v => v.corpo?.tipo ?? 'repouso'))).toEqual(distintos(['resumo', 'grill', 'execucao', 'codigo', 'changes', 'uso', 'repouso']))
+    expect(distintos(visoes.map(v => v.barra?.tipo ?? 'nenhuma'))).toEqual(distintos(['prompt', 'diff', 'grill', 'alerta', 'cpv', 'commit', 'push', 'nenhuma']))
     // e a aba Grill com o grill em curso e a pagina da grill-tela aberta, a Execucao com itens das fases e a Codigo fora do git
     expect(visoes.some(v => v.corpo?.tipo === 'grill' && v.corpo.grill?.estado === 'em-curso' && v.corpo.grill.tela != null)).toBe(true)
     expect(visoes.some(v => v.corpo?.tipo === 'execucao' && v.corpo.fases.some(f => f.fase === 'revisao'))).toBe(true)

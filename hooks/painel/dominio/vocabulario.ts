@@ -60,7 +60,7 @@ export const VIVOS = ['rodando', 'aguardando']
 // o agente rodando sem ferramenta ha mais que isto mostra ha quanto tempo esta sem saida
 export const SEM_SAIDA = 10 * 60 * 1000
 // as cinco abas do painel
-export const ABAS = { resumo: 'Resumo', grill: 'Grill', execucao: 'Execução', codigo: 'Código', uso: 'Uso' }
+export const ABAS = { resumo: 'Resumo', grill: 'Grill', execucao: 'Execução', codigo: 'Changes', uso: 'Uso' }
 export type Aba = keyof typeof ABAS
 // o trilho das fases do Resumo, com o nome de cada uma: o grill na frente; o fechamento nao entra, vira o aviso do /cpv
 export const TRILHO: Record<string, string> = { grill: 'grill', spec: 'spec', tickets: 'tickets', implement: 'implement', revisao: 'revisão', correcoes: 'correções', qualidade: 'qualidade' }
