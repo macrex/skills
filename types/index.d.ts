@@ -47,6 +47,9 @@ export type Leva = {
   fase: string
   fases: string[]
   entradas?: Record<string, number>
+  // o custo da sessao (US$) na primeira entrada de cada fase, rebaseado na retomada como o
+  // custoInicio: o time.md da a fase o que a sessao gastou ate a entrada da seguinte
+  custoEntradas?: Record<string, number>
   inicio?: number
   fim?: number
   // a previsao da leva inteira em minutos, do inicio ao fechamento (marco tickets)

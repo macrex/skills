@@ -197,10 +197,10 @@ describe('painel da leva', () => {
     const md = timeMd()
     // a data e a do inicio da leva no relogio, sem a data do documento
     // no inline, um ticket por vez: Juntos 1
-    expect(md).toMatch(/\n\| \d{4}-\d\d-\d\d \| Modo Trio \| 01 Núcleo \| unidade \| inline \| 1 \| 1 \| 40m \| 5m00s \| 9m00s \| 0,13× \| agente \|\n/)
+    expect(md).toMatch(/\n\| \d{4}-\d\d-\d\d \| Modo Trio \| 01 Núcleo \| unidade \| inline \| 1 \| 1 \| 40m \| 5m00s \| 9m00s \| 0,13× \| agente \| — \|\n/)
     expect(md).toContain('| Modo Trio | 02 E2e | pesado | inline | 1 | — | 10m | 20m00s | — | 2,00× |')
     expect(md).toContain('| Modo Trio | fase implement | — | inline | — | — | — | 25m00s | 9m00s | — |')
-    expect(md).toMatch(/\| pesado \| inline \| 1 \| 1 \| 20m00s \| 20m00s a 20m00s \| 2,00× \|\n\| unidade \| inline \| 1 \| 1 \| 5m00s \| 5m00s a 5m00s \| 0,13× \|\n\| Leva inteira \| inline \| 1 \| — \| 25m00s \| 25m00s a 25m00s \| 0,42× \|/)
+    expect(md).toMatch(/\| pesado \| inline \| 1 \| 1 \| 20m00s \| 20m00s a 20m00s \| 2,00× \| — \|\n\| unidade \| inline \| 1 \| 1 \| 5m00s \| 5m00s a 5m00s \| 0,13× \| — \|\n\| Leva inteira \| inline \| 1 \| — \| 25m00s \| 25m00s a 25m00s \| 0,42× \| — \|/)
     expect(md).toContain('| implement | inline | 1 | 25m00s |')
 
     // a leva seguinte ve a calibracao na entrada da fase tickets, e o fechamento dela guarda as linhas da anterior
@@ -271,6 +271,48 @@ describe('painel da leva', () => {
     expect(md).toContain('| B | 01 01 | unidade | inline | 2 | — | 6m | 6m00s | — | 1,00× | mediana |')
     // quanto cada fonte acerta: o motivo do 02 previu 4× o real
     expect(md).toContain('| agente | inline | 1 | 0,50× |\n| mediana | inline | 1 | 1,00× |\n| motivo | inline | 1 | 0,25× |')
+  })
+  test('o Registro leva o custo de cada linha onde o estado o tem, a Calibracao a mediana dele, e o time.md no cabecalho de antes do Custo nao perde linha', async ($, on) => {
+    const { relogio, marco, usar } = mundo($, on)
+    // o time.md no cabecalho de antes do Custo, com uma leva inteira
+    const doCabecalhoAtual = ['| Data | Leva | Ticket | Perfil | Modo | Juntos | Reparos | Previsto | Real | Espera | Real/previsto | Fonte |', `|${'---|'.repeat(12)}`, '| 2026-10-01 | A | 01 Um | unidade | inline | 1 | 0 | 10m | 5m00s | — | 0,50× | agente |', '| 2026-10-01 | A | fase spec | — | inline | — | — | — | 2m00s | — | — | — |', '| 2026-10-01 | A | Leva inteira | — | inline | — | — | — | 9m00s | — | — | — |']
+    let noVault = ['## Registro', '', ...doCabecalhoAtual].join('\n')
+    on('mcp.connect', () => ({ value: { isConnected: true, server: 'plugin:macrex-skills:vault-docs' } }))
+    on('mcp.call', ($, e) => {
+      if (typeof e.args.conteudo === 'string') noVault = e.args.conteudo
+      return { value: { content: [{ type: 'text', text: typeof e.args.conteudo === 'string' ? 'gravado' : noVault }], isError: false } }
+    })
+    const custo = async (usd: number, minutos: number) => { usar({ cost: { usd } }); await relogio.advance(segundos(minutos * 60)) }
+    await custo(1, 0)
+    await marco({ marco: 'inicio', documento: 'B' })
+    await custo(1.5, 2)
+    await marco({ marco: 'fase', fase: 'tickets' })
+    await marco({ marco: 'tickets', modo: 'inline', tickets: [{ id: '01', titulo: 'Dois', perfil: 'unidade', onda: 1 }] })
+    await custo(2, 1)
+    await marco({ marco: 'fase', fase: 'implement', modo: 'inline' })
+    await marco({ marco: 'ticket', ticket: '01' })
+    await custo(2.8, 6)
+    await marco({ marco: 'portao', ticket: '01', portao: 'verde' })
+    await marco({ marco: 'item', item: 'Conciliação 1' })
+    await custo(3, 1)
+    await marco({ marco: 'item', item: 'Conciliação 1', portao: 'verde', detalhe: '1/1' })
+    await custo(3.5, 1)
+    await marco({ marco: 'fase', fase: 'fechamento' })
+    // as linhas de antes, no cabecalho atual, ficam todas, com o Custo sem dado
+    for (const l of doCabecalhoAtual.slice(2)) expect(noVault).toContain(`${l} — |`)
+    expect(noVault).toContain('| Data | Leva | Ticket | Perfil | Modo | Juntos | Reparos | Previsto | Real | Espera | Real/previsto | Fonte | Custo |')
+    // o ticket, a conciliacao, cada fase e a leva inteira, com o custo em dolares, como o painel o mostra
+    expect(noVault).toMatch(/\| B \| 01 Dois \| unidade \| inline \| 1 \| — \| 5m \| 6m00s \| — \| 1,20× \| mediana \| US\$ 0,80 \|\n/)
+    expect(noVault).toMatch(/\| B \| Conciliação 1 \| — \| inline \| — \| — \| — \| 1m00s \| — \| — \| — \| US\$ 0,20 \|\n/)
+    expect(noVault).toMatch(/\| B \| fase spec \| — \| inline \| — \| — \| — \| 2m00s \| — \| — \| — \| US\$ 0,50 \|\n/)
+    expect(noVault).toMatch(/\| B \| fase implement \| — \| inline \| — \| — \| — \| 8m00s \| — \| — \| — \| US\$ 1,50 \|\n/)
+    expect(noVault).toMatch(/\| B \| Leva inteira \| — \| inline \| — \| — \| 7m \| 11m00s \| — \| 1,57× \| — \| US\$ 2,50 \|\n/)
+    // a mediana do custo por perfil e por fase no modo; a linha sem a celula conta como sem dado, nunca como zero
+    expect(noVault).toContain('| Perfil | Modo | Tickets | Juntos (mediana) | Real (mediana) | Real (faixa do meio) | Real/previsto (mediana) | Custo (mediana) |')
+    expect(noVault).toContain('| unidade | inline | 2 | 1 | 5m30s | 5m00s a 6m00s | 0,85× | US$ 0,80 |')
+    expect(noVault).toContain('| Fase | Modo | Levas | Real (mediana) | Custo (mediana) |')
+    expect(noVault).toContain('| spec | inline | 2 | 2m00s | US$ 0,50 |')
+    expect(noVault).toContain('| conciliação (por onda) | inline | 1 | 1m00s | US$ 0,20 |')
   })
   test('a previsao da leva soma as ondas pelo ticket mais longo (no inline, pela soma), a conciliacao de cada onda e as outras fases', async () => {
     const base: Record<string, number> = { 'conciliação\tsub-agents': 5, 'fase revisao\tinline': 4 }

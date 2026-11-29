@@ -2,7 +2,7 @@
 
 Cada marco é uma chamada de `mcp__macrex-skills__faz_marco`:
 
-- `inicio`, logo depois das três reservadas, com o `documento` da linha (o que vem depois de `leva` na abertura, sem o `até o fim` dos prompts antigos) e os `sujos` (os caminhos
+- `inicio`, logo depois das três reservadas, com o `documento` da linha (o que vem depois de `leva` na abertura) e os `sujos` (os caminhos
   do `git status --porcelain` de antes da leva); a leva já entra na fase `spec`.
 - `fase` ao entrar em cada fase seguinte (`tickets`, `implement`, `revisao`, `correcoes`,
   `qualidade`, `fechamento`), a de `implement` com o `modo` (o da seção `## Execução` do documento,

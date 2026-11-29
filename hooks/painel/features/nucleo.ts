@@ -322,9 +322,9 @@ async function abrirHistorico($: EngineInterface) {
 // mais recente do workspace, para a janela nova poder executar o prompt da leva. O custo da sessao
 // nova recomeca: o inicio do custo da leva aberta passa a ser o de agora menos o que ela ja custou,
 // antes do primeiro session.measure dela. Os tickets perdem o inicio do custo: o portao do ticket
-// em curso sai sem custo, que a sessao velha nao deixou medido ate o fim. Os itens andam o mesmo que
-// o inicio da leva, para o fechado guardar o custo e a fase somar numa base so; sem o inicio velho
-// da leva, nao ha quanto andar, e eles perdem o custo.
+// em curso sai sem custo, que a sessao velha nao deixou medido ate o fim. Os itens e as entradas
+// das fases andam o mesmo que o inicio da leva, para o fechado guardar o custo e a fase somar numa
+// base so; sem o inicio velho da leva, nao ha quanto andar, e eles perdem o custo.
 async function carregar($: EngineInterface, raiz: string, idDoGrill: string | undefined) {
   // o store devolve unknown: cada chave guarda o que o mod gravou nela
   const salva = (await $.store.get(chave(raiz))) as Leva | undefined
@@ -333,7 +333,8 @@ async function carregar($: EngineInterface, raiz: string, idDoGrill: string | un
     const custoInicio = usd - (salva.custo ?? 0)
     const andar = (c: number | undefined) => (c == null || salva.custoInicio == null ? undefined : c + custoInicio - salva.custoInicio)
     const itens = salva.itens && { itens: salva.itens.map(i => ({ ...i, custoInicio: andar(i.custoInicio), custoFim: andar(i.custoFim) })) }
-    return { ...salva, custoInicio, tickets: salva.tickets.map(({ custoInicio, ...t }) => t), ...itens }
+    const entradas = salva.custoEntradas && { custoEntradas: Object.fromEntries(Object.entries(salva.custoEntradas).flatMap(([f, c]) => (andar(c) == null ? [] : [[f, andar(c)!]]))) }
+    return { ...salva, custoInicio, tickets: salva.tickets.map(({ custoInicio, ...t }) => t), ...itens, ...entradas }
   }
   if (salva) await update($, LEVA, () => (usd == null ? salva : rebaseada(salva, usd)))
   const historico = (await $.store.get(chaveDoHistorico(raiz))) as LevaHistorico[] | undefined
@@ -1002,9 +1003,9 @@ export function registrarMarcosEGrill(on: On, ctx: Contexto) {
       return { result: `marco registrado; ${e.marco}` }
     }
     const antes = await read($, LEVA)
-    // o custo da sessao, que o inicio, o item e o fechamento guardam, e no inline o ticket e o
+    // o custo da sessao, que o inicio, a fase, o item e o fechamento guardam, e no inline o ticket e o
     // portao (nos modos paralelos os tickets correm juntos); erro aqui nunca para a leva
-    const comUsd = ['inicio', 'item', 'fechamento'].includes(e.marco) || (['ticket', 'portao'].includes(e.marco) && antes?.modo === 'inline')
+    const comUsd = ['inicio', 'fase', 'item', 'fechamento'].includes(e.marco) || (['ticket', 'portao'].includes(e.marco) && antes?.modo === 'inline')
     const usd = comUsd ? await $.session.usage().then(u => u.cost?.usd, () => undefined) : undefined
     const leva = aplicar(antes, e, await $.clock.now(), usd, chamada.agentId)!
     // deny e a forma de um hook devolver erro de ferramenta: o modelo recebe o texto como erro

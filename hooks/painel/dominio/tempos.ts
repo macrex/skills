@@ -6,13 +6,14 @@
 import type { Leva, LevaTicket } from '../../../types/index.d.ts'
 import type { Marco } from './vocabulario.ts'
 import { FASES, MODOS } from './vocabulario.ts'
-import { duracao, prevista, esperado, daMaquina } from './formato.ts'
+import { duracao, prevista, esperado, daMaquina, dolares, custoDoItem } from './formato.ts'
 
 export const TIME_MD = 'time.md'
-const CABECALHO = '| Data | Leva | Ticket | Perfil | Modo | Juntos | Reparos | Previsto | Real | Espera | Real/previsto | Fonte |'
-// o Registro de antes da Fonte, que o proximo fechamento passa ao cabecalho novo
+const CABECALHO = '| Data | Leva | Ticket | Perfil | Modo | Juntos | Reparos | Previsto | Real | Espera | Real/previsto | Fonte | Custo |'
+// o Registro de antes do Custo e o de antes da Fonte, que o proximo fechamento passa ao cabecalho novo
+const CABECALHO_SEM_CUSTO = '| Data | Leva | Ticket | Perfil | Modo | Juntos | Reparos | Previsto | Real | Espera | Real/previsto | Fonte |'
 const CABECALHO_ANTIGO = '| Data | Leva | Ticket | Perfil | Modo | Juntos | Reparos | Previsto | Real | Espera | Real/previsto |'
-const SEPARADOR = `|${'---|'.repeat(12)}`
+const SEPARADOR = `|${'---|'.repeat(13)}`
 const ABERTURA = [
   '# Tempos da leva',
   '',
@@ -22,7 +23,9 @@ const ABERTURA = [
   'tickets rodavam ao mesmo tempo no pico do ticket, ele incluso. A Calibração usa as levas mais',
   'recentes e deixa de fora o real contaminado; linha acrescentada ou apagada à mão no Registro muda a',
   'Calibração no próximo fechamento. Fonte é de onde veio a previsão do ticket: a mediana do perfil',
-  '(o painel), o motivo do agente que saiu dela, ou o julgamento do agente sem base.',
+  '(o painel), o motivo do agente que saiu dela, ou o julgamento do agente sem base. Custo é o que o',
+  'painel mediu em dólares (o ticket, pelos turnos do agente dele; a fase, a conciliação e a leva, pelo',
+  'custo da sessão), e — onde não mediu.',
 ]
 
 // os minutos de um tempo escrito pelo duracao ou pelo prevista (1h20m, 11m46s, 40m, 45s); — e NaN
@@ -58,34 +61,40 @@ export function juntos(t: LevaTicket, todos: LevaTicket[]) {
 export function linhasDaLeva(leva: Leva) {
   const esperas = leva.esperas
   // parado e o que o proprio item esperou (a conciliacao esperando o ticket seguinte), que o real nao conta
-  const linha = (ticket: string, perfil: string, junto: number | undefined, reparos: string, previsto: number | undefined, inicio?: number, fim?: number, parado = 0, fonte = '—') => {
+  const linha = (ticket: string, perfil: string, junto: number | undefined, reparos: string, previsto: number | undefined, inicio?: number, fim?: number, parado = 0, fonte = '—', custo?: number) => {
     const maquina = daMaquina(inicio, fim, esperas)
     const real = maquina == null ? undefined : maquina - parado
     const espera = inicio != null && fim != null ? esperado(inicio, fim, esperas) : 0
     const r = real != null && previsto != null ? razao(real / (previsto * 60000)) : '—'
-    return `| ${dia(leva.inicio ?? 0)} | ${nomeDaLeva(leva.documento)} | ${celula(ticket)} | ${perfil} | ${leva.modo ?? '—'} | ${junto ?? '—'} | ${reparos} | ${previsto == null ? '—' : prevista(previsto)} | ${real == null ? '—' : duracao(real)} | ${espera ? duracao(espera) : '—'} | ${r} | ${fonte} |`
+    return `| ${dia(leva.inicio ?? 0)} | ${nomeDaLeva(leva.documento)} | ${celula(ticket)} | ${perfil} | ${leva.modo ?? '—'} | ${junto ?? '—'} | ${reparos} | ${previsto == null ? '—' : prevista(previsto)} | ${real == null ? '—' : duracao(real)} | ${espera ? duracao(espera) : '—'} | ${r} | ${fonte} | ${custo == null ? '—' : dolares(custo)} |`
   }
+  // o custo da sessao no fim da leva: na entrada do fechamento ou, sem ela, na ultima medida
+  const custoNoFim = leva.custoEntradas?.fechamento ?? (leva.custo == null || leva.custoInicio == null ? undefined : leva.custoInicio + leva.custo)
+  const entre = (de?: number, ate?: number) => (de == null || ate == null ? undefined : ate - de)
+  const conciliacoes = (leva.itens ?? []).filter(i => i.fase === 'implement')
   // a fase vai da entrada dela a entrada da seguinte que a leva teve (a ultima, ao fim); o fechamento nao tem duracao
   const entradas = FASES.filter(f => leva.entradas?.[f] != null).map(f => [f, leva.entradas![f]!] as const)
-  const fases = entradas.filter(([f]) => f !== 'fechamento').map(([f, inicio], i) => linha(`fase ${f}`, '—', undefined, '—', undefined, inicio, entradas[i + 1]?.[1] ?? leva.fim))
+  const fases = entradas.filter(([f]) => f !== 'fechamento').map(([f, inicio], i) => linha(`fase ${f}`, '—', undefined, '—', undefined, inicio, entradas[i + 1]?.[1] ?? leva.fim, 0, '—', entre(leva.custoEntradas?.[f], entradas[i + 1] ? leva.custoEntradas?.[entradas[i + 1]![0]] : custoNoFim)))
   return [
-    ...leva.tickets.map(t => linha(`${t.id} ${t.titulo}`, t.perfil ?? '—', juntos(t, leva.tickets), t.reparos == null ? '—' : String(t.reparos), t.previsao, t.inicioEm, fimDo(t), 0, t.previsao == null ? '—' : (t.fonte ?? 'agente'))),
-    ...(leva.itens ?? []).filter(i => i.fase === 'implement' && CONCILIACAO.test(i.titulo) && i.fimEm != null).map(i => linha(i.titulo, '—', undefined, '—', undefined, i.inicioEm, i.fimEm, i.esperaMs)),
+    ...leva.tickets.map(t => linha(`${t.id} ${t.titulo}`, t.perfil ?? '—', juntos(t, leva.tickets), t.reparos == null ? '—' : String(t.reparos), t.previsao, t.inicioEm, fimDo(t), 0, t.previsao == null ? '—' : (t.fonte ?? 'agente'), t.custo)),
+    ...conciliacoes.filter(i => CONCILIACAO.test(i.titulo) && i.fimEm != null).map(i => linha(i.titulo, '—', undefined, '—', undefined, i.inicioEm, i.fimEm, i.esperaMs, '—', custoDoItem(i, conciliacoes))),
     ...fases,
-    linha('Leva inteira', '—', undefined, '—', leva.previsao, leva.inicio, leva.fim),
+    linha('Leva inteira', '—', undefined, '—', leva.previsao, leva.inicio, leva.fim, 0, '—', entre(leva.custoInicio, custoNoFim)),
   ]
 }
 
 const colunas = (l: string) => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim())
 // as linhas do Registro de um time.md: as da tabela que vem depois do cabecalho dela. A linha do
-// Registro antigo ganha a Fonte: toda previsao de antes dela era o julgamento do agente
+// Registro antigo ganha a Fonte: toda previsao de antes dela era o julgamento do agente; e a de
+// antes do Custo ganha o Custo sem dado
 function registro(md: string) {
   const linhas = md.split(/\r?\n/)
-  const i = linhas.findIndex(l => l.trim() === CABECALHO || l.trim() === CABECALHO_ANTIGO)
+  const i = linhas.findIndex(l => [CABECALHO, CABECALHO_SEM_CUSTO, CABECALHO_ANTIGO].includes(l.trim()))
   if (i < 0) return []
   const fim = linhas.findIndex((l, j) => j > i + 1 && !l.trim().startsWith('|'))
   const doRegistro = linhas.slice(i + 2, fim < 0 ? undefined : fim).filter(l => l.trim().startsWith('|'))
-  return doRegistro.map(l => (colunas(l).length === 11 ? `${l.trim()} ${colunas(l)[7] === '—' ? '—' : 'agente'} |` : l))
+  const comFonte = (l: string) => (colunas(l).length === 11 ? `${l.trim()} ${colunas(l)[7] === '—' ? '—' : 'agente'} |` : l)
+  return doRegistro.map(comFonte).map(l => (colunas(l).length === 12 ? `${l.trim()} — |` : l))
 }
 
 // as levas que a calibracao usa, as mais recentes do Registro: elas acompanham a skill e o projeto como estao agora
@@ -100,6 +109,16 @@ const mediana = (xs: number[]) => {
   return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2
 }
 const tempo = (min: number) => duracao(min * 60000)
+// os dolares de uma celula do Custo (US$ 0,80); o — e NaN, nunca zero
+const dolaresDe = (texto: string) => {
+  const d = /^US\$ (\d+),(\d+)$/.exec(texto.trim())
+  return d ? Number(`${d[1]}.${d[2]}`) : NaN
+}
+// a mediana do custo das linhas que o tem, ou —
+const custoMediano = (ls: { custo: number }[]) => {
+  const cs = ls.map(l => l.custo).filter(c => !Number.isNaN(c))
+  return cs.length ? dolares(mediana(cs)) : '—'
+}
 
 // O grupo de cada linha do Registro na calibracao: o perfil do ticket, a fase, a conciliacao de uma
 // onda ou a leva inteira, cada um no seu modo
@@ -110,7 +129,7 @@ const grupoDa = (l: { ticket: string; perfil: string; modo: string }) =>
 function amostras(md: string) {
   const linhas = registro(md)
     .map(colunas)
-    .map(([data, leva, ticket = '', perfil = '—', modo = '—', junto = '—', , previsto = '', real = '', , , fonte = '—']) => ({ chave: `${data} ${leva}`, ticket, perfil: perfil === '—' ? 'sem perfil' : perfil, modo, junto: Number(junto), previsto: minutosDe(previsto), real: minutosDe(real), fonte }))
+    .map(([data, leva, ticket = '', perfil = '—', modo = '—', junto = '—', , previsto = '', real = '', , , fonte = '—', custo = '—']) => ({ chave: `${data} ${leva}`, ticket, perfil: perfil === '—' ? 'sem perfil' : perfil, modo, junto: Number(junto), previsto: minutosDe(previsto), real: minutosDe(real), fonte, custo: dolaresDe(custo) }))
     .filter(l => !Number.isNaN(l.real))
   const levas = [...new Set(linhas.map(l => l.chave))]
   const recentes = new Set(levas.slice(-RECENTES))
@@ -131,8 +150,8 @@ function amostras(md: string) {
 const quantil = (xs: number[], q: number) => [...xs].sort((a, b) => a - b)[Math.max(0, Math.ceil(q * xs.length) - 1)]!
 
 // A Calibracao, por modo: por perfil dos tickets e da leva inteira, a mediana do Juntos e do real, a
-// faixa do meio do real e o real sobre o previsto; o quanto acerta cada fonte da previsao dos
-// tickets; o real de cada fase e o da conciliacao de cada onda.
+// faixa do meio do real, o real sobre o previsto e o custo; o quanto acerta cada fonte da previsao dos
+// tickets; o real e o custo de cada fase e os da conciliacao de cada onda.
 export function calibracao(md: string) {
   const { levas, usadas, fora, grupos } = amostras(md)
   if (grupos.size === 0) return ''
@@ -146,7 +165,7 @@ export function calibracao(md: string) {
     const pares = ls.filter(l => !Number.isNaN(l.previsto))
     const com = ls.filter(l => !Number.isNaN(l.junto))
     const r = pares.length ? razao(mediana(pares.map(l => l.real / l.previsto))) : '—'
-    return `| ${nome} | ${modo} | ${ls.length} | ${com.length ? numero(mediana(com.map(l => l.junto))) : '—'} | ${tempo(mediana(reais))} | ${tempo(quantil(reais, 0.25))} a ${tempo(quantil(reais, 0.75))} | ${r} |`
+    return `| ${nome} | ${modo} | ${ls.length} | ${com.length ? numero(mediana(com.map(l => l.junto))) : '—'} | ${tempo(mediana(reais))} | ${tempo(quantil(reais, 0.25))} a ${tempo(quantil(reais, 0.75))} | ${r} | ${custoMediano(ls)} |`
   }
   // as fases na ordem da leva, com a conciliacao de cada onda depois do implement
   const nomes = FASES.flatMap(f => (f === 'implement' ? [`fase ${f}`, 'conciliação'] : [`fase ${f}`]))
@@ -157,8 +176,8 @@ export function calibracao(md: string) {
   return [
     `${levas} ${levas === 1 ? 'leva' : 'levas'} no Registro; a calibração usa ${usadas === levas ? (levas === 1 ? 'ela' : 'todas') : `as ${usadas} mais recentes`}${fora ? ` e deixa de fora ${fora} ${fora === 1 ? 'real contaminado' : 'reais contaminados'} (acima de ${FORA}× ou abaixo de 1/${FORA} da mediana do grupo)` : ''}. Real/previsto abaixo de 1 é previsão acima do real. No modo paralelo, os tickets de uma onda dividem a máquina e o relógio: compare com o mesmo modo, e a onda dura o seu ticket mais longo, não a soma.`,
     '',
-    '| Perfil | Modo | Tickets | Juntos (mediana) | Real (mediana) | Real (faixa do meio) | Real/previsto (mediana) |',
-    '|---|---|---|---|---|---|---|',
+    '| Perfil | Modo | Tickets | Juntos (mediana) | Real (mediana) | Real (faixa do meio) | Real/previsto (mediana) | Custo (mediana) |',
+    '|---|---|---|---|---|---|---|---|',
     ...porPerfil.filter(g => grupos.get(g)!.length).map(linhaDe),
     ...chaves.filter(g => doGrupo(g)[0] === 'Leva inteira' && grupos.get(g)!.length).map(linhaDe),
     '',
@@ -174,12 +193,12 @@ export function calibracao(md: string) {
           '',
         ]
       : []),
-    '| Fase | Modo | Levas | Real (mediana) |',
-    '|---|---|---|---|',
+    '| Fase | Modo | Levas | Real (mediana) | Custo (mediana) |',
+    '|---|---|---|---|---|',
     ...fases.map(g => {
       const [nome, modo] = doGrupo(g)
       const ls = grupos.get(g)!
-      return `| ${nome === 'conciliação' ? 'conciliação (por onda)' : nome.slice(5)} | ${modo} | ${ls.length} | ${tempo(mediana(ls.map(l => l.real)))} |`
+      return `| ${nome === 'conciliação' ? 'conciliação (por onda)' : nome.slice(5)} | ${modo} | ${ls.length} | ${tempo(mediana(ls.map(l => l.real)))} | ${custoMediano(ls)} |`
     }),
   ].join('\n')
 }

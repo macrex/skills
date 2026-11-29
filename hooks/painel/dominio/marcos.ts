@@ -39,7 +39,7 @@ export function levaNaCompactacao(leva: Leva) {
   return bloco.length > TETO_DA_COMPACTACAO ? `${bloco.slice(0, TETO_DA_COMPACTACAO - 1)}…` : bloco
 }
 
-// Aplica um marco ao estado na hora `agora`, com o custo da sessao `usd` (no inicio, no
+// Aplica um marco ao estado na hora `agora`, com o custo da sessao `usd` (no inicio, na fase, no
 // fechamento e, no modo inline, no ticket e no portao), e o `agentId` do sub-agente que marcou o
 // proprio ticket; devolve o estado novo ou { erro } sem tocar no antigo. O switch nao tem default:
 // o MARCOS.includes ja recusou o marco de fora dele, e o undefined do tipo nunca sai. O estado
@@ -65,17 +65,18 @@ function aplicarSemHora(leva: Leva | null, m: Marco, agora: number, usd: number 
     // rebaseou na sessao nova
     if (retoma(leva, m)) return leva!
     const sujos = m.sujos ?? []
-    return { documento: doInicio(m.documento), fase: 'spec', fases: ['spec'], entradas: { spec: agora }, inicio: agora, tickets: [], sujos, fechada: false, custoInicio: usd }
+    return { documento: doInicio(m.documento), fase: 'spec', fases: ['spec'], entradas: { spec: agora }, ...(usd != null && { custoEntradas: { spec: usd } }), inicio: agora, tickets: [], sujos, fechada: false, custoInicio: usd }
   }
   if (!MARCOS.includes(m.marco)) return { erro: `marco desconhecido: ${m.marco}; use ${MARCOS.join(', ')}` }
   if (!leva) return { erro: 'nenhuma leva neste workspace: registre o marco inicio antes' }
   if (['ticket', 'portao'].includes(m.marco) && !leva.tickets.some(t => t.id === String(m.ticket))) return { erro: `ticket inexistente: ${m.ticket}` }
-  // a fase guarda a hora da primeira entrada; voltar a ela nao zera o tempo
+  // a fase guarda a hora e o custo da primeira entrada; voltar a ela nao zera o tempo
   const fase = (f: string) => ({
     ...leva,
     fase: f,
     fases: leva.fases.includes(f) ? leva.fases : [...leva.fases, f],
     entradas: { [f]: agora, ...leva.entradas },
+    ...(usd != null && { custoEntradas: { [f]: usd, ...leva.custoEntradas } }),
   })
   switch (m.marco) {
     case 'fase':

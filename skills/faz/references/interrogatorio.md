@@ -50,7 +50,10 @@ Fronteira de conteúdo vazia, a última rodada do grill, pelo mesmo canal das ou
 leva vai rodar, para ela não parar depois. Antes, faça a **previsão dos tickets** pela tabela de
 decisões e pelos fatos do código: quantas fatias verticais, em quantas ondas, quais se acoplam
 (reescrevem o mesmo trecho ou dependem de uma decisão que outra toma) e quão fundo cada uma vai.
-Ela não precisa acertar: é a base da sugestão, e a leva segue o que ficar decidido. Pergunte,
+Ela não precisa acertar: é a base da sugestão, e a leva segue o que ficar decidido. Com o
+`time.md` do projeto disponível (a ferramenta `tempos` do vault-docs, `pasta` = a raiz do
+repositório), a Calibração dele entra na razão da recomendação do modo e dos modelos, com o tempo
+e o custo por fase e modo. Pergunte,
 cada um com a previsão resumida no contexto:
 
 - o **modo do implement**, entre os que o seu harness oferece ("Modo do implement" na referência
