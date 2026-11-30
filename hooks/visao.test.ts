@@ -185,13 +185,26 @@ describe('visao do painel', () => {
     expect((visao(com({ grill: aguardando })).corpo as Resumo).execucao.vazio).toBe(true)
   })
 
+  test('a aba Grill traz o resumo curto do entendimento com o Expandir para o completo; com a leva deste grill fechada, o resumo dela', async () => {
+    const doGrill = (e: Partial<EntradaDaVisao>) => corpo<GrillDaVisao>(com({ aba: 'grill', ...e })).grill!.resumo
+    expect(doGrill({})).toEqual({ daLeva: false, texto: grill.resumo, expandido: false, alternar: { key: 'grill:resumo', rotulo: 'Expandir' } })
+    expect(doGrill({ resumoAberto: true })).toEqual({ daLeva: false, texto: grill.resumoCompleto, expandido: true, alternar: { key: 'grill:resumo', rotulo: 'Recolher' } })
+    // sem o completo, nada a expandir; sem o resumo, o bloco some
+    expect(doGrill({ resumoAberto: true, grill: { ...grill, resumoCompleto: undefined } })).toEqual({ daLeva: false, texto: grill.resumo, expandido: false })
+    expect(doGrill({ grill: { ...grill, resumo: undefined, resumoCompleto: undefined } })).toBeUndefined()
+    // o fechamento da leva do mesmo documento traz o resumo do grill com o que ela fez, no lugar do do entendimento
+    const fechada = { ...leva, fechada: true, resumo: 'Painel no herdr-app entregue em 4 tickets.', resumoCompleto: 'Tudo o que a leva fez.' }
+    expect(doGrill({ leva: fechada })).toMatchObject({ daLeva: true, texto: 'Painel no herdr-app entregue em 4 tickets.' })
+    expect(doGrill({ leva: { ...fechada, documento: 'outra leva' } })).toMatchObject({ daLeva: false, texto: grill.resumo })
+  })
+
   test('a aba Grill: o pedido, o estado, o tempo, as respondidas, cada pergunta com o tema e a resposta, e o entendimento', async () => {
     const perguntas = [
       { id: '1', tema: 'A', pergunta: 'Um?', resposta: 'sim' },
       { id: '2', tema: 'B', pergunta: 'Dois?', resposta: 'sem resposta' },
       { id: '3', tema: 'C', pergunta: 'Tres?' },
     ]
-    const g = corpo<GrillDaVisao>(com({ aba: 'grill', grill: { ...grill, perguntas } }))
+    const g = corpo<GrillDaVisao>(com({ aba: 'grill', grill: { ...grill, perguntas, resumo: undefined, resumoCompleto: undefined } }))
     expect(g.historico).toEqual({ key: 'grill:historico', rotulo: 'Histórico' })
     expect(g.grill).toEqual({
       pedido: grill.pedido,

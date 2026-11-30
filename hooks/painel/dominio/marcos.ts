@@ -49,6 +49,18 @@ export function aplicar(leva: Leva | null, m: Marco, agora: number, usd: number 
   return novo && !novo.erro ? { ...novo, marcadaEm: agora } : novo
 }
 
+// O resumo do entendimento e do fechamento, que a aba Grill mostra: o curto, sempre a vista, e o
+// completo, atras do Expandir; os dois opcionais, o completo so com o curto
+export const RESUMO_MAX = 600
+export const COMPLETO_MAX = 6000
+function resumoDo(m: Marco): Erro | { resumo?: string; resumoCompleto?: string } {
+  const texto = (v: unknown, max: number) => typeof v === 'string' && v.trim() !== '' && v.length <= max
+  if (m.resumo != null && !texto(m.resumo, RESUMO_MAX)) return { erro: `resumo e o resumo curto, ate ${RESUMO_MAX} caracteres` }
+  if (m.completo != null && !texto(m.completo, COMPLETO_MAX)) return { erro: `completo e o resumo completo, ate ${COMPLETO_MAX} caracteres` }
+  if (m.completo != null && m.resumo == null) return { erro: 'completo vai com o resumo: o curto aparece primeiro, o completo no Expandir' }
+  return { ...(m.resumo != null && { resumo: m.resumo.replace(CONTROLE, '') }), ...(m.completo != null && { resumoCompleto: m.completo.replace(CONTROLE, '') }) }
+}
+
 // a previsao ausente, ou um inteiro de minutos
 const minutos = (v: unknown) => v == null || (Number.isInteger(v) && (v as number) >= 1)
 
@@ -169,8 +181,11 @@ function aplicarSemHora(leva: Leva | null, m: Marco, agora: number, usd: number 
       }
       return { ...leva, itens: velho ? itens.map(i => (i === velho ? novo : i)) : [...itens, novo] }
     }
-    case 'fechamento':
-      return { ...comCusto(fase('fechamento'), usd), fechada: true, fim: agora }
+    case 'fechamento': {
+      const resumo = resumoDo(m)
+      if ('erro' in resumo) return resumo
+      return { ...comCusto(fase('fechamento'), usd), ...resumo, fechada: true, fim: agora }
+    }
   }
 }
 
@@ -187,7 +202,9 @@ export function aplicarNoGrill(grill: Grill | null, m: Marco, agora: number): Ap
     return { ...grill, linha: m.linha.replace(CONTROLE, '') }
   }
   if (typeof m.documento !== 'string' || !m.documento.trim()) return { erro: 'entendimento exige documento (titulo da nota ou caminho)' }
-  return { ...grill, documento: m.documento, fim: agora }
+  const resumo = resumoDo(m)
+  if ('erro' in resumo) return resumo
+  return { ...grill, ...resumo, documento: m.documento, fim: agora }
 }
 
 // o grill que o Resumo mostra: o que o inicio da leva nao tirou de la

@@ -39,6 +39,8 @@ export type EntradaDaVisao = {
   soAlterados: boolean | null
   // os ids dos tickets abertos na aba Execucao, que mostram as notas
   ticketsAbertos: string[]
+  // o resumo da aba Grill expandido no completo
+  resumoAberto: boolean
   // por loop: 'sessao' para o principal, o agentId para cada sub-agente
   uso: Record<string, UsoDoLoop>
   medida: LevaMedida | null
@@ -157,6 +159,9 @@ export type GrillDaVisao = {
     perguntas: PerguntaDaVisao[]
     // o documento do entendimento gravado
     entendimento?: string
+    // o resumo que o agente escreveu: o do fechamento da leva deste grill, que soma o que ela fez, ou
+    // o do entendimento; o texto e o curto ou, expandido, o completo, e o alternar so vem com o completo
+    resumo?: { daLeva: boolean; texto: string; expandido: boolean; alternar?: Acao & { key: 'grill:resumo' } }
     // a pagina do grill na grill-tela, enquanto ele nao tem o Prompt: com o Prompt, o Grill na tela
     // vai na barra de acao, e a key nunca entra duas vezes na mesma arvore
     tela?: Acao & { key: 'tela:abrir' }
@@ -518,6 +523,15 @@ function grillDaVisao(e: EntradaDaVisao): GrillDaVisao {
   const g = e.grill
   if (!g) return { tipo: 'grill', historico, vazio: 'nenhum grill neste workspace: o /faz <pedido> abre um', grill: null }
   const { concluido, tempo, respondidas } = contaDoGrill(g, e.agora)
+  const daLeva = e.leva?.resumo && e.leva.documento === g.documento ? e.leva : null
+  const fonte = daLeva ?? g
+  const expandido = e.resumoAberto && fonte.resumoCompleto != null
+  const resumo = fonte.resumo && {
+    daLeva: Boolean(daLeva),
+    texto: expandido ? fonte.resumoCompleto! : fonte.resumo,
+    expandido,
+    ...(fonte.resumoCompleto != null && { alternar: { key: 'grill:resumo' as const, rotulo: expandido ? 'Recolher' : 'Expandir' } }),
+  }
   return {
     tipo: 'grill',
     historico,
@@ -533,6 +547,7 @@ function grillDaVisao(e: EntradaDaVisao): GrillDaVisao {
         return { tema: p.tema, pergunta: p.pergunta, estado, estadoTexto: DA_PERGUNTA[estado], ...(p.resposta != null && { resposta: p.resposta }) }
       }),
       ...(g.documento && { entendimento: g.documento }),
+      ...(resumo && { resumo }),
       ...(g.tela && !g.linha && { tela: GRILL_NA_TELA }),
     },
   }

@@ -65,6 +65,10 @@ export type Leva = {
   modo?: 'inline' | 'sub-agents' | 'workflow'
   // o branch da leva (marco fase implement), que a aba Codigo segue enquanto o git o acha
   branch?: string
+  // o resumo da leva com o grill dela, que o agente manda no fechamento: o curto e o completo, que a
+  // aba Grill mostra no lugar do resumo do entendimento
+  resumo?: string
+  resumoCompleto?: string
   fechada: boolean
   // a hora em que o /cpv rodou depois do fechamento
   cpv?: number
@@ -125,6 +129,9 @@ export type Grill = {
   // o documento do entendimento gravado, e a hora em que o grill terminou
   documento?: string
   fim?: number
+  // o resumo do grill que o agente manda no entendimento: o curto e o completo, atras do Expandir da aba Grill
+  resumo?: string
+  resumoCompleto?: string
   // a linha da leva que o /faz imprimiu ao fim do grill (marco linha)
   linha?: string
   // fora do Resumo (o inicio da leva); a aba Grill o guarda ate o Limpar painel
@@ -219,6 +226,8 @@ declare module 'claude-code' {
       aba: 'resumo' | 'grill' | 'execucao' | 'codigo' | 'uso'
       // os ids dos tickets abertos na aba Execucao, que mostram as notas
       ticketsAbertos: string[]
+      // o resumo da aba Grill expandido no completo
+      resumoAberto: boolean
       // por loop: 'sessao' para o principal, o agentId para cada sub-agente
       uso: Record<string, UsoDoLoop>
       medida: LevaMedida | null

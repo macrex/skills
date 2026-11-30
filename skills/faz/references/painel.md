@@ -42,7 +42,10 @@ Cada marco é uma chamada de `mcp__macrex-skills__faz_marco`:
   a leva aberta, e o `fechamento` a fecha. O resultado traz a tabela dos tempos, previsto contra
   o real da máquina (a espera pelo usuário numa linha à parte), que vai à seção `## Tempos` da nota
   de evolução como veio. O `time.md` do vault a `fase` `fechamento` já gravou; sem ela, o
-  `fechamento` o grava.
+  `fechamento` o grava. O `fechamento` leva o resumo que a aba Grill passa a mostrar no lugar do
+  resumo do entendimento: `resumo`, o pedido e o que a leva entregou em até 600 caracteres, e
+  `completo`, as decisões do grill, os tickets com o que cada um entregou, o que a revisão achou
+  e as pendências, em até 6000.
 
 **Retomada:** resposta do `inicio` que começa com `retomada na fase` traz a leva aberta do mesmo
 documento. Diga ao usuário em uma linha de onde retomou, pule as fases já passadas, comece o

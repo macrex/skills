@@ -18,6 +18,12 @@ const grill: Grill = {
   fim: min(14),
   documento: DOC,
   linha: `/macrex-skills:faz ${DOC}`,
+  resumo: 'O painel da leva vai para a coluna da direita do herdr-app, no lugar do pane, e cai no pane quando o layout não tem o bloco Faz. Os cliques voltam pela key de cada botão. Roda em sub-agents, uma onda por dependência.',
+  resumoCompleto:
+    'O painel da leva vai para a coluna da direita do herdr-app, no lugar do pane do Claude Code, como o mod painel-macrex do painel-faz-herdr.\n\n' +
+    'Decisões: o layout sem o bloco Faz cai no pane de sempre; os cliques do painel voltam para a sessão pela mesma tabela de elementos, com o efeito de cada botão guardado pela key; a sessão e o mod conversam por arquivos na pasta do terminal.\n\n' +
+    'Fora desta leva: os terminais de uma máquina remota, que ficaram sem resposta.\n\n' +
+    'Execução: sub-agents, uma onda por dependência.',
   fora: true,
   perguntas: [
     { id: 'p1', tema: 'Canal', pergunta: 'O painel aparece no lugar do pane ou ao lado dele?', resposta: 'No lugar do pane, na coluna da direita' },
@@ -103,6 +109,7 @@ const base: EntradaDaVisao = {
   filtro: '',
   soAlterados: null,
   ticketsAbertos: [],
+  resumoAberto: false,
   uso: {
     sessao: { modelo: 'claude-fable-5-2', input_tokens: 38200, output_tokens: 21600, cache_read_input_tokens: 1000000, cache_creation_input_tokens: 60000 },
     a1: { modelo: 'claude-sonnet-5-5', input_tokens: 6000, output_tokens: 4000, cache_read_input_tokens: 190000, cache_creation_input_tokens: 4000 },
@@ -162,7 +169,7 @@ const semLeva = { ...base, leva: null, agentes: [], aba: 'codigo', git, base: { 
 const semAlerta = { ...base, agentes: agentes.map(a => (a.id === 'a5' ? { ...a, estado: 'concluido' as const, duracao: 60000 } : a)) }
 const grillNaTela: Grill = { ...grill, fora: undefined, tela: 'http://127.0.0.1:4321/g/skills-publico/20261128-142900?t=abc123' }
 // o grill em curso, aguardando a resposta da terceira pergunta
-const grillEmCurso: Grill = { ...grill, fora: undefined, documento: undefined, fim: undefined, linha: undefined, perguntas: [...grill.perguntas.slice(0, 2), { ...grill.perguntas[2]!, resposta: undefined }] }
+const grillEmCurso: Grill = { ...grill, fora: undefined, documento: undefined, fim: undefined, linha: undefined, resumo: undefined, resumoCompleto: undefined, perguntas: [...grill.perguntas.slice(0, 2), { ...grill.perguntas[2]!, resposta: undefined }] }
 const concluidos = agentes.map(a => ({ ...a, estado: 'concluido' as const, duracao: a.duracao ?? 120000 }))
 const verdes = leva.tickets.map(t => ({ ...t, estado: 'verde' as const, fimEm: t.fimEm ?? min(0.5), inicioEm: t.inicioEm ?? min(2) }))
 
@@ -170,6 +177,8 @@ export const EXEMPLOS: Record<string, EntradaDaVisao> = {
   // cada aba com a leva em implement; o agente sem saida da o alerta da barra
   resumo: base,
   grill: { ...base, aba: 'grill' },
+  // o resumo do grill expandido no completo
+  'grill-expandido': { ...base, aba: 'grill', resumoAberto: true },
   // a aba Grill com o grill em curso e a rodada na pagina da grill-tela: o Grill na tela vem no corpo
   'grill-tela': { ...base, aba: 'grill', leva: null, agentes: [], codigo: [], grill: { ...grillEmCurso, tela: grillNaTela.tela } },
   execucao: { ...base, aba: 'execucao', ticketsAbertos: ['T2'] },

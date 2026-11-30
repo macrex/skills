@@ -27,6 +27,7 @@ export type Acoes = {
   parar: (key: string) => unknown
   // o ticket da aba Execucao, que abre e fecha as notas
   alternarTicket: (id: string) => unknown
+  alternarResumo: () => unknown
   abrirTela: () => unknown
   abrirHistorico: () => unknown
   clear: () => unknown

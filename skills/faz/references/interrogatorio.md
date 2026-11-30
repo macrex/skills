@@ -33,7 +33,9 @@ e no Claude Code registre nela também o marco `grill` no painel da leva: ferram
 Elas conduzem, não perguntas suas: o `grilling`, as rodadas; o `domain-modeling`, o vocabulário
 dentro delas. As perguntas do `AskUserQuestion` entram no painel pelo `header`, que nomeia o tema
 (nunca `Q1`). No mesmo painel, depois: `entendimento` com o `documento`, quando ele estiver
-gravado. A linha da leva o painel pega sozinho do localizador.
+gravado, e o resumo do grill que a aba Grill mostra: `resumo`, o pedido e as decisões em até 600
+caracteres, e `completo`, as decisões com o porquê, o que ficou fora e a execução, em até 6000. A
+linha da leva o painel pega sozinho do localizador.
 
 O canal do grill é o configurado (no Claude Code, a opção **Canal do grill** do plugin), salvo
 quando o pedido nomeia outro para este grill — "pelo terminal", "pelo CLI", "pelo

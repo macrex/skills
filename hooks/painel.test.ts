@@ -356,7 +356,7 @@ describe('painel da leva', () => {
 
   // a sessao num terminal do herdr-app: os arquivos da pasta que ela divide com o mod painel-macrex
   // de la, e os herdr-app do que ela pede; o `git` responde os comandos do git, quando o teste os conta
-  function noHerdr(on: On, git: (comando: string) => string = () => '') {
+  function noHerdr(on: On, git: (comando: string) => string | Promise<string> = () => '') {
     const arquivos: Record<string, string> = {}
     const pedidos: string[] = []
     let select = 0
@@ -371,11 +371,11 @@ describe('painel da leva', () => {
     const gravados: string[] = []
     on('fs.write', ($, e) => { gravados.push(barra(e.path)); arquivos[barra(e.path)] = e.text; return { value: undefined } })
     on('fs.read', ($, e) => (barra(e.path) in arquivos ? { value: arquivos[barra(e.path)] } : { deny: 'ENOENT' }) as never)
-    on('process.run', ($, e) => {
+    on('process.run', async ($, e) => {
       if (e.argv[0] === 'herdr-app') pedidos.push(`${e.argv[2]} ${e.argv[3]}`)
       if (e.argv[0] === 'node') reparos.push(e.argv[1])
       const exitCode = e.argv[0] === 'node' ? reparo : e.argv[2] === 'layout.select' ? select : 0
-      return { value: { exitCode, stdout: e.argv[0] === 'git' ? git(e.argv.join(' ')) : '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+      return { value: { exitCode, stdout: e.argv[0] === 'git' ? await git(e.argv.join(' ')) : '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     })
     const dir = 'C:/Users/eu/.config/herdr-app/painel-macrex/t7'
     // o painel de la a vista: o mod grava a vista.json, e a sessao a le no tique seguinte
@@ -442,7 +442,7 @@ describe('painel da leva', () => {
     expect(herdr.arquivos[`${herdr.dir}/arvore.json`]).toContain('Resumo')
   })
 
-  test('no herdr-app, a arvore do pane e a visao vao ao painel de la so com ele a vista, cada arquivo so quando muda, e o clique dele volta como o do pane', async ($, on) => {
+  test('no herdr-app, a visao vai ao painel de la tambem fechado e a arvore do pane so com ele a vista, cada arquivo so quando muda, e o clique dele volta como o do pane', async ($, on) => {
     const { relogio, sessao, marco } = mundo($, on)
     const herdr = noHerdr(on)
     const colados: string[] = []
@@ -455,7 +455,9 @@ describe('painel da leva', () => {
     const arvore = () => herdr.arquivos[`${herdr.dir}/arvore.json`]
     const dados = () => herdr.arquivos[`${herdr.dir}/dados.json`]
     await relogio.advance(segundos(1))
-    expect([arvore(), dados()]).toEqual([undefined, undefined])
+    // fechado, o painel ja recebe a visao, para abrir com ela e nao com o repouso; a arvore espera a vista
+    expect(arvore()).toBeUndefined()
+    expect(JSON.parse(dados()).aba).toBe('resumo')
     // o pedido que ja estava na fila quando a sessao comecou a ler nao roda de novo
     herdr.arquivos[`${herdr.dir}/pedidos.json`] = JSON.stringify({ fila: [{ id: 1, key: 'aba:uso', tipo: 'press' }] })
     await herdr.tique(relogio)
@@ -479,6 +481,53 @@ describe('painel da leva', () => {
     expect(deDados()).toBe(2)
     const ui = await $.ui.mount(PANE)
     expect(await ui.find({ type: 'Text', text: /^nenhuma leva neste workspace/ })).toBeDefined()
+  })
+
+  test('o entendimento e o fechamento levam o resumo do agente a aba Grill, com o Expandir para o completo', async ($, on) => {
+    const { sessao, marco } = mundo($, on)
+    await sessao()
+    await marco({ marco: 'grill', pedido: 'abas no painel' })
+    expect((await marco({ marco: 'entendimento', documento: 'doc', completo: 'tudo' })).deny).toMatch(/completo vai com o resumo/)
+    expect((await marco({ marco: 'entendimento', documento: 'doc', resumo: 'x'.repeat(601) })).deny).toMatch(/ate 600 caracteres/)
+    await marco({ marco: 'entendimento', documento: 'doc', resumo: 'O curto do grill.', completo: 'O completo do grill.' })
+    const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:grill' })
+    await ui.redraw()
+    expect(await quadro(ui)).toContain('O curto do grill.')
+    await ui.press({ key: 'grill:resumo' })
+    await ui.redraw()
+    expect(await quadro(ui)).toContain('O completo do grill.')
+    expect(await quadro(ui)).not.toContain('O curto do grill.')
+    // o fechamento da leva deste grill traz o resumo dela, que soma o que ela fez
+    await marco({ marco: 'inicio', documento: 'doc' })
+    await marco({ marco: 'fechamento', resumo: 'O curto da leva.' })
+    await ui.redraw()
+    expect(await quadro(ui)).toContain('Resumo do grill e da leva')
+    expect(await quadro(ui)).toContain('O curto da leva.')
+  })
+
+  test('no herdr-app, abrir o painel e trocar de aba nao esperam o git: a aba nova vai ao painel com o git ainda rodando', async ($, on) => {
+    const { relogio, sessao } = mundo($, on)
+    // depois do inicio da sessao, todo git fica preso ate o fim do teste
+    let prender = false
+    let soltar = () => {}
+    const preso = new Promise<string>(r => { soltar = () => r('') })
+    const herdr = noHerdr(on, () => (prender ? preso : ''))
+    await sessao()
+    prender = true
+    const pedidos = `${herdr.dir}/pedidos.json`
+    const aba = () => JSON.parse(herdr.arquivos[`${herdr.dir}/dados.json`]!).aba
+    herdr.arquivos[pedidos] = JSON.stringify({ fila: [{ id: 1, key: 'aba:resumo', tipo: 'press' }] })
+    // o painel que passa a aparecer refaz o git sem segurar o tique
+    await herdr.tique(relogio)
+    // um tique so (100 ms) depois de cada clique: o que roda o efeito e o que grava a aba nova
+    herdr.arquivos[pedidos] = JSON.stringify({ fila: [{ id: 1, key: 'aba:resumo', tipo: 'press' }, { id: 2, key: 'aba:uso', tipo: 'press' }] })
+    await relogio.advance(100)
+    expect(aba()).toBe('uso')
+    herdr.arquivos[pedidos] = JSON.stringify({ fila: [{ id: 1, key: 'aba:resumo', tipo: 'press' }, { id: 2, key: 'aba:uso', tipo: 'press' }, { id: 3, key: 'aba:codigo', tipo: 'press' }] })
+    await relogio.advance(100)
+    expect(aba()).toBe('codigo')
+    soltar()
   })
 
   test('no herdr-app, o clique no ticket volta pela key dele e abre as notas, na arvore e nos dados', async ($, on) => {

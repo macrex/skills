@@ -1,5 +1,6 @@
 // A aba Grill: o pedido com o estado, o tempo e quantas foram respondidas, o Historico e o Grill na
-// tela, cada pergunta inteira com a resposta embaixo e o entendimento. O Prompt fica na barra de acao.
+// tela, o resumo do agente com o Expandir, cada pergunta inteira com a resposta embaixo e o
+// entendimento. O Prompt fica na barra de acao.
 
 import { LARANJA, APAGADO, VERDE } from '../dominio/vocabulario.ts'
 import type { GrillDaVisao, PerguntaDaVisao } from '../dominio/visao.ts'
@@ -18,8 +19,14 @@ export function abaGrill({ Box, Text, tela, cartao, apagado, negrito, botao }: P
     return h(Text, { color }, `${marca} ${p.resposta ?? p.estadoTexto}`)
   }
   const par = (p: PerguntaDaVisao, i: number) => h(Box, { flexDirection: 'column', marginTop: i > 0 ? 1 : 0 }, apagado(p.tema), negrito(p.pergunta), resposta(p))
+  const r = g.resumo
+  const doResumo = r && cartao(
+    h(Box, { gap: 2 }, negrito(r.daLeva ? 'Resumo do grill e da leva' : 'Resumo do grill'), r.alternar && botao(r.alternar, () => acoes.alternarResumo())),
+    h(Text, {}, r.texto),
+  )
   return tela(
     cartao(comHistorico(g.pedido), h(Text, { color: g.estado === 'concluido' ? VERDE : LARANJA }, `${g.estadoTexto} · ${g.tempo} · ${g.respondidasTexto}`)),
+    doResumo,
     cartao('Perguntas e respostas', ...g.perguntas.map(par), vazio && apagado(vazio)),
     g.entendimento && cartao('Entendimento', h(Text, { color: VERDE }, g.entendimento)),
   )

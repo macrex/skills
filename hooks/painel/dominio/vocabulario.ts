@@ -102,4 +102,6 @@ export type Marco = {
   testes?: string
   notas?: string
   sujos?: string[]
+  resumo?: string
+  completo?: string
 }

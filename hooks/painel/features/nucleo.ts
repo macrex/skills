@@ -11,7 +11,7 @@ import { FERRAMENTA, MARCOS, MARCOS_DO_GRILL, RONCO, FASES, PORTOES, MODOS, PERF
 import type { Aba, Marco } from '../dominio/vocabulario.ts'
 import { nomeDa, somar, porcento, custoDosTokens, tabelaDeTempos, prevista } from '../dominio/formato.ts'
 import { TIME_MD, calibracao, comCalibracao, comLeva, medianas, pelaBase, previsaoDaLeva } from '../dominio/tempos.ts'
-import { novoId, semSkill, retoma, doInicio, aplicar, aplicarNoGrill, naTela } from '../dominio/marcos.ts'
+import { novoId, semSkill, retoma, doInicio, aplicar, aplicarNoGrill, naTela, RESUMO_MAX, COMPLETO_MAX } from '../dominio/marcos.ts'
 import { vivo, idDeParar, keyDeParar, alertas } from '../dominio/alertas.ts'
 import { arquivosDoDiff } from '../dominio/diff.ts'
 import { semBarra } from '../dominio/arvore.ts'
@@ -56,6 +56,8 @@ const ABA = atom({ plugin: 'macrex-skills', key: 'aba' }, 'resumo')
 // Os tickets abertos na aba Execucao, que mostram as notas, so na sessao.
 // shortcut: o id aberto numa leva segue aberto na seguinte que o repetir; limpar no inicio da leva, se incomodar
 const TICKETS_ABERTOS = atom({ plugin: 'macrex-skills', key: 'ticketsAbertos' }, [])
+// O resumo da aba Grill expandido no completo, so na sessao.
+const RESUMO_ABERTO = atom({ plugin: 'macrex-skills', key: 'resumoAberto' }, false)
 // A base do diff da sessao, tirada no inicio dela; os arquivos que a sessao mudou desde ela, e o
 // que esta com o diff aberto (um so: abrir outro fecha o anterior).
 const BASE = atom({ plugin: 'macrex-skills', key: 'base' }, null)
@@ -683,9 +685,10 @@ function refazerSemEsperar($: EngineInterface, ctx: Contexto) {
   rodar().catch(() => {})
 }
 
+// a aba troca na hora: o diff, a arvore e o git que ela mostra chegam depois, sem segurar o clique
 const trocarAba = async ($: EngineInterface, ctx: Contexto, aba: Aba) => {
   await update($, ABA, () => aba)
-  await refazer($, ctx, aba)
+  refazerSemEsperar($, ctx)
 }
 
 // copiada em agentes.ts: o validate nao segue o $ por um import; mudou aqui, muda la
@@ -890,6 +893,8 @@ export function registrarSessao(on: On, ctx: Contexto) {
           reparos: { type: 'integer', minimum: 0, maximum: 2 },
           testes: { type: 'string', maxLength: 20, description: 'portao: contagem de testes, ex. 3/4' },
           notas: { type: 'string', maxLength: 500, description: 'portao: o que o ticket entregou, para a retomada' },
+          resumo: { type: 'string', maxLength: RESUMO_MAX, description: 'entendimento e fechamento: o resumo curto que a aba Grill mostra; no entendimento, o do grill; no fechamento, o do grill e do que a leva fez' },
+          completo: { type: 'string', maxLength: COMPLETO_MAX, description: 'entendimento e fechamento, com o resumo: o resumo completo, atras do Expandir da aba Grill' },
           sujos: {
             type: 'array',
             items: { type: 'string' },
@@ -1305,9 +1310,12 @@ export function registrarFerramentas(on: On, ctx: Contexto) {
 // na barra de abas): a sessao num terminal dele divide uma pasta com o mod, por terminal. O mod grava a
 // vista.json (o tamanho, a cada segundo em que aparece) e os pedidos.json (cliques e digitacao); a
 // sessao grava a arvore.json, a arvore do pane em JSON, e o dados.json, a visao do painel
-// (dominio/visao.ts) sem embrulho. O painel sem vista ha VISTA_MS esta fechado
+// (dominio/visao.ts) sem embrulho. O painel sem vista ha VISTA_MS esta fechado. O tique curto e o
+// do clique, que espera por ele; fechado, o painel recebe so a visao, sem os git, a cada FECHADO_MS,
+// para abrir ja com ela
 const VISTA_MS = 3000
-const HERDR_MS = 400
+const HERDR_MS = 100
+const FECHADO_MS = 400
 const lerJson = async <T>($: EngineInterface, caminho: string): Promise<T | null> => {
   try {
     return JSON.parse(await $.fs.read(caminho)) as T
@@ -1323,7 +1331,7 @@ async function noHerdr($: EngineInterface): Promise<Contexto['herdr']> {
   const terminal = await $.env.get('HC_TERMINAL_ID').catch(() => undefined)
   if (!terminal) return null
   const casa = (await $.env.get('HERDR_APP_HOME')) || `${(await $.env.get('USERPROFILE')) || (await $.env.get('HOME'))}/.config/herdr-app`
-  return { dir: `${casa.replace(/\\/g, '/')}/painel-macrex/${terminal}`, ultimo: -1, texto: '', dados: '', visivel: false, sessaoEm: 0 }
+  return { dir: `${casa.replace(/\\/g, '/')}/painel-macrex/${terminal}`, ultimo: -1, texto: '', dados: '', visivel: false, sessaoEm: 0, fechadoEm: 0 }
 }
 // a marca de que o terminal tem uma sessao viva com o painel, que o mod do herdr-app procura para
 // segui-lo: de quem traz o renova ele exige a hora recente (45 s), e a sessao a renova a cada SESSAO_MS
@@ -1353,10 +1361,15 @@ async function espelharNoHerdr($: EngineInterface, ctx: Contexto) {
   if (ctx.herdado) return
   const vista = await lerJson<{ em: number; colunas?: number; linhas?: number }>($, `${herdr.dir}/vista.json`)
   const jaVisivel = herdr.visivel
-  herdr.visivel = Boolean(vista && (await $.clock.now()) - vista.em < VISTA_MS)
-  if (!vista || !herdr.visivel) return
-  // o painel que passa a aparecer refaz o diff e a arvore
-  if (!jaVisivel) await refazer($, ctx, await read($, ABA))
+  const agora = await $.clock.now()
+  herdr.visivel = Boolean(vista && agora - vista.em < VISTA_MS)
+  if (!vista || !herdr.visivel) {
+    if (agora - herdr.fechadoEm < FECHADO_MS) return
+    herdr.fechadoEm = agora
+    return gravarDados($, herdr, (await lerPainel($)).visao)
+  }
+  // o painel que passa a aparecer ja tem a visao; o diff e a arvore chegam depois dele
+  if (!jaVisivel) refazerSemEsperar($, ctx)
   const fila = (await lerJson<{ fila?: Pedido[] }>($, `${herdr.dir}/pedidos.json`))?.fila ?? []
   // a primeira leitura so marca onde a fila esta: o hot reload nao roda de novo o que ja rodou
   const novos = herdr.ultimo < 0 ? [] : fila.filter(p => p.id > herdr.ultimo)
@@ -1381,11 +1394,13 @@ async function espelharNoHerdr($: EngineInterface, ctx: Contexto) {
     await $.fs.write(`${herdr.dir}/arvore.json`, texto)
     herdr.texto = texto
   }
+  await gravarDados($, herdr, visao)
+}
+async function gravarDados($: EngineInterface, herdr: NonNullable<Contexto['herdr']>, visao: Visao) {
   const dados = JSON.stringify(visao)
-  if (dados !== herdr.dados) {
-    await $.fs.write(`${herdr.dir}/dados.json`, dados)
-    herdr.dados = dados
-  }
+  if (dados === herdr.dados) return
+  await $.fs.write(`${herdr.dir}/dados.json`, dados)
+  herdr.dados = dados
 }
 
 // o comando que abre e fecha o pane, e o desenho dele; no herdr-app, o painel de la no lugar do pane
@@ -1449,6 +1464,7 @@ async function lerPainel($: EngineInterface) {
     filtro: await read($, FILTRO),
     soAlterados: await read($, SO_ALTERADOS),
     ticketsAbertos: await read($, TICKETS_ABERTOS),
+    resumoAberto: await read($, RESUMO_ABERTO),
     uso: await read($, USO),
     medida: await read($, MEDIDA),
     permissao: await read($, PERMISSAO),
@@ -1495,6 +1511,7 @@ async function desenharPane($: EngineInterface, ctx: Contexto, elementos: Elemen
       if (a) await parar($, a)
     },
     alternarTicket: id => update($, TICKETS_ABERTOS, l => (l.includes(id) ? l.filter(i => i !== id) : [...l, id])),
+    alternarResumo: () => update($, RESUMO_ABERTO, aberto => !aberto),
     abrirTela: async () => {
       if (grill?.tela) await abrirTela($, grill.tela)
     },
