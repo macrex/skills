@@ -54,7 +54,10 @@ export const dolares = (usd: number) => `US$ ${usd.toFixed(2).replace('.', ',')}
 // o custo do item da revisao, das correcoes ou da qualidade entre o marco que o abriu e o do
 // portao; o que se cruzou com outro da fase fica sem: o custo da sessao mede os dois juntos
 const comCustoMedido = (i: LevaItem): i is LevaItem & { custoInicio: number; custoFim: number } => i.custoInicio != null && i.custoFim != null
-const cruzam = (a: LevaItem, b: LevaItem) => a.inicioEm < (b.fimEm ?? Infinity) && b.inicioEm < (a.fimEm ?? Infinity)
+// a folga e a dos marcos mandados juntos numa resposta (fechar um item e abrir o seguinte), que chegam
+// em qualquer ordem: sobrepor por menos que ela nao e rodar junto
+const FOLGA_MS = 2000
+const cruzam = (a: LevaItem, b: LevaItem) => Math.min(a.fimEm ?? Infinity, b.fimEm ?? Infinity) - Math.max(a.inicioEm, b.inicioEm) > FOLGA_MS
 export const custoDoItem = (i: LevaItem, daFase: LevaItem[]) => (comCustoMedido(i) && !daFase.some(j => j !== i && cruzam(i, j)) ? i.custoFim - i.custoInicio : undefined)
 // os tokens do item fechado, com a mesma regra: o que se cruzou com outro da fase fica sem, e o que reabriu, ate o portao
 export const tokensDoItem = (i: LevaItem, daFase: LevaItem[]) => (i.fimEm != null && !daFase.some(j => j !== i && cruzam(i, j)) ? i.tokens : undefined)

@@ -48,6 +48,10 @@ export const VERDE = '#9ece6a'
 export const AZUL = '#7aa2f7'
 export const VERMELHO = '#f7768e'
 export const AMARELO = '#e0af68'
+// o valor em dolar e o quantitativo de tokens, cada um com a sua cor, fora das do estado (verde, amarelo,
+// vermelho) e da do modelo (azul): duas informacoes lado a lado que nao se confundem
+export const COR_DOLAR = '#73daca'
+export const COR_TOKENS = '#bb9af7'
 export const SKILL_DA_FASE: Record<string, string> = { spec: 'to-spec', tickets: 'to-tickets', implement: 'implement-spec', revisao: 'code-review' }
 // o nome de cada fase na faixa e no spinner, o da skill que a cumpre (o implement, curto, sem o
 // -spec); o fechamento nao tem nome, vira o aviso do /cpv

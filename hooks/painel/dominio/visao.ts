@@ -145,9 +145,9 @@ export type Resumo = {
   execucao: BlocoDoResumo<'execucao'> & { segmentos: LevaTicket['estado'][]; texto?: string }
   // texto: o total do projeto
   codigo: BlocoDoResumo<'codigo'> & { mais: number; menos: number; texto?: string }
-  // numero: o custo; saidaECache: os tokens de saida e os em cache, num texto so, depois dele; a janela
-  // de 5 h e o contexto, cada um com o nome (5 h, contexto) e a porcentagem no texto
-  uso: BlocoDoResumo<'uso'> & { saidaECache?: string; janela?: Medidor & { nome: string }; contexto?: Medidor & { nome: string } }
+  // numero: o custo; tokens: o total e os em cache, depois dele; a janela de 5 h e o contexto, cada um
+  // com o nome (5 h, contexto) e a porcentagem no texto
+  uso: BlocoDoResumo<'uso'> & { tokens?: TokensDoUso; janela?: Medidor & { nome: string }; contexto?: Medidor & { nome: string } }
   limpar: Acao & { key: 'painel:limpar' }
   // as ultimas levas, uma linha cada, so com a leva fechada
   historico?: string[]
@@ -362,8 +362,8 @@ export type Uso = {
   tokensDesde: string
   // Custo da leva, ou da sessao; texto: 3 modelos · 6 agentes
   custo?: { titulo: string; valor: string; texto: string }
-  // os tokens de saida e os em cache, como no bloco Uso do Resumo: embaixo do custo ou, sem custo medido, do total
-  saidaECache?: string
+  // os em cache e a parte deles no total (1,8M em cache · 95%), embaixo do total de tokens
+  cache?: string
   // a janela de 5 h (reinicio: reseta em 2h14) e o contexto, cada um com o nome
   janela?: Medidor & { nome: string; reinicio?: string }
   contexto?: Medidor & { nome: string }
@@ -401,13 +401,15 @@ function contraPrevisto(previsao: number, real: number) {
   return { pct: `${pct}%`, tempo: `${duracao(real)} de ≈${prevista(previsao)}`, fracao: Math.min(1, real / (previsao * 60000)), acima: pct > 100 }
 }
 const naAba = (aba: string): Aba => (aba in ABAS ? (aba as Aba) : 'resumo')
-// os tokens de saida e os em cache de todos os loops (saída 43,3k · cache 1,8M); o cache soma o lido
-// e o escrito, como a coluna cache da aba Uso. Sem turno medido, nada
-function comSaidaECache(uso: Record<string, UsoDoLoop>): { saidaECache?: string } {
+// os tokens de todos os loops: o total, os em cache (o lido e o escrito, como a coluna cache da aba Uso)
+// e a parte deles no total. Sem turno medido, nada
+export type TokensDoUso = { total: string; cache: string; parteCache: string }
+function tokensDoUso(uso: Record<string, UsoDoLoop>): TokensDoUso | undefined {
   const loops = Object.values(uso)
-  if (loops.length === 0) return {}
-  const soma = (de: (u: UsoDoLoop) => number) => tokens(loops.reduce((n, u) => n + de(u), 0))
-  return { saidaECache: `saída ${soma(u => u.output_tokens)} · cache ${soma(u => u.cache_read_input_tokens + u.cache_creation_input_tokens)}` }
+  if (loops.length === 0) return undefined
+  const tudo = loops.reduce((n, u) => n + total(u), 0)
+  const cache = loops.reduce((n, u) => n + u.cache_read_input_tokens + u.cache_creation_input_tokens, 0)
+  return { total: tokens(tudo), cache: tokens(cache), parteCache: porcento(tudo ? Math.round((cache / tudo) * 100) : 0) }
 }
 
 export function visao(e: EntradaDaVisao): Visao {
@@ -560,7 +562,7 @@ function resumo(e: EntradaDaVisao, grill: Grill | null): Resumo {
           vazio: false,
           // so o custo da leva, como na aba Uso: o da sessao inteira (a medida) nao e o dela
           ...(leva.custo != null ? { numero: dolares(leva.custo) } : { rotulo: 'sem custo medido' }),
-          ...comSaidaECache(e.uso),
+          ...(tokensDoUso(e.uso) && { tokens: tokensDoUso(e.uso) }),
           ...(m?.janela && { janela: { nome: '5 h', ...medidor(m.janela.percentUsed) } }),
           ...(m?.contexto != null && { contexto: { nome: 'contexto', ...medidor(m.contexto) } }),
         }
@@ -980,7 +982,7 @@ function uso(e: EntradaDaVisao): Uso {
     tokens: tokens(tudo),
     tokensDesde: leva ? 'desde o início da leva' : 'desde o início da sessão',
     ...(custo && { custo: { titulo: custo[0], valor: dolares(custo[1]), texto: `${plural(modelos, 'modelo', 'modelos')} · ${plural(loops.length, 'agente', 'agentes')}` } }),
-    ...comSaidaECache(e.uso),
+    ...(tokensDoUso(e.uso) && { cache: `${tokensDoUso(e.uso)!.cache} em cache · ${tokensDoUso(e.uso)!.parteCache}` }),
     ...(m?.janela && {
       janela: {
         nome: 'Janela de 5 h',

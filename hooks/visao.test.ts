@@ -150,20 +150,20 @@ describe('visao do painel', () => {
     expect(r.grill).toEqual({ key: 'resumo:grill', vazio: false, numero: '5/5', rotulo: 'respondidas', estado: 'concluido', texto: 'concluído em 3m00s' })
     expect(r.execucao).toEqual({ key: 'resumo:execucao', vazio: false, numero: '3/5', rotulo: 'tickets verdes', segmentos: ['verde', 'verde', 'verde', 'em-curso', 'pendente'], texto: 'T4 em curso · 2 agentes vivos' })
     expect(r.codigo).toEqual({ key: 'resumo:codigo', vazio: false, numero: '6', rotulo: 'arquivos alterados', mais: 184, menos: 34, texto: 'de 214 no projeto' })
-    // no Uso o numero e o custo, sem rotulo; depois dele, os tokens de saida e os em cache (lidos e
-    // escritos) de todos os loops; a janela e o contexto trazem o nome separado da porcentagem
-    const saidaECache = 'saída 43,3k · cache 1,8M'
-    expect(r.uso).toEqual({ key: 'resumo:uso', vazio: false, numero: 'US$ 4,12', saidaECache, janela: { nome: '5 h', texto: '62%', fracao: 0.62 }, contexto: { nome: 'contexto', texto: '41%', fracao: 0.41 } })
+    // no Uso o numero e o custo, sem rotulo; depois dele, o total de tokens de todos os loops e os em
+    // cache (lidos e escritos), com a parte deles; a janela e o contexto trazem o nome separado da porcentagem
+    const tokens = { total: '1,9M', cache: '1,8M', parteCache: '94%' }
+    expect(r.uso).toEqual({ key: 'resumo:uso', vazio: false, numero: 'US$ 4,12', tokens, janela: { nome: '5 h', texto: '62%', fracao: 0.62 }, contexto: { nome: 'contexto', texto: '41%', fracao: 0.41 } })
     expect(r.uso.rotulo).toBeUndefined()
     expect(corpo<Resumo>(com({ codigo: base.codigo.slice(0, 1) })).codigo).toMatchObject({ numero: '1', rotulo: 'arquivo alterado' })
     // sem numero, o rotulo diz o porque: o custo que ninguem mediu, e o bloco vazio do Resumo que o grill tomou
     const semCusto = corpo<Resumo>(com({ leva: { ...leva, custo: undefined }, medida: null })).uso
-    expect(semCusto).toEqual({ key: 'resumo:uso', vazio: false, rotulo: 'sem custo medido', saidaECache })
+    expect(semCusto).toEqual({ key: 'resumo:uso', vazio: false, rotulo: 'sem custo medido', tokens })
     expect(semCusto.numero).toBeUndefined()
     // sem turno medido ainda, os tokens nao vem
     expect(corpo<Resumo>(com({ uso: {}, medida: null })).uso).toEqual({ key: 'resumo:uso', vazio: false, numero: 'US$ 4,12' })
     // o custo e so o da leva: o da sessao inteira (a medida) nao passa por ele
-    expect(corpo<Resumo>(com({ leva: { ...leva, custo: undefined } })).uso).toEqual({ key: 'resumo:uso', vazio: false, rotulo: 'sem custo medido', saidaECache, janela: { nome: '5 h', texto: '62%', fracao: 0.62 }, contexto: { nome: 'contexto', texto: '41%', fracao: 0.41 } })
+    expect(corpo<Resumo>(com({ leva: { ...leva, custo: undefined } })).uso).toEqual({ key: 'resumo:uso', vazio: false, rotulo: 'sem custo medido', tokens, janela: { nome: '5 h', texto: '62%', fracao: 0.62 }, contexto: { nome: 'contexto', texto: '41%', fracao: 0.41 } })
     const tomado = corpo<Resumo>(com({ grill: { ...grill, fora: undefined } }))
     expect([tomado.execucao, tomado.codigo, tomado.uso].map(b => [b.vazio, b.numero, b.rotulo])).toEqual([[true, undefined, 'sem leva'], [true, undefined, 'sem leva'], [true, undefined, 'sem leva']])
     expect(corpo<Resumo>(com({ grill: null })).grill).toEqual({ key: 'resumo:grill', vazio: true, rotulo: 'sem grill' })
@@ -299,6 +299,10 @@ describe('visao do painel', () => {
     expect(tokensDe([medido])).toEqual(['42,5k tokens'])
     expect(tokensDe([{ ...medido, estado: 'em-curso' as const, fimEm: undefined }])).toEqual([undefined])
     expect(tokensDe([medido, { ...medido, titulo: 'Spec' }])).toEqual([undefined, undefined])
+    // fechar um item e abrir o seguinte na mesma resposta os sobrepoe por menos de 2 s: nao e rodar junto
+    const seguinte = { ...medido, titulo: 'Spec', inicioEm: medido.fimEm! - 1500, fimEm: medido.fimEm! + 60_000 }
+    expect(tokensDe([medido, seguinte])).toEqual(['42,5k tokens', '42,5k tokens'])
+    expect(tokensDe([medido, { ...seguinte, inicioEm: medido.fimEm! - 3000 }])).toEqual([undefined, undefined])
     expect(tokensDe([{ ...medido, tokens: 0 }])).toEqual([undefined])
     expect(corpo<Execucao>(com({ aba: 'execucao' })).ondas[0]!.conciliacao).toMatchObject({ titulo: 'Conciliação 1', tokens: '84,3k tokens' })
     // o total da fase e o que o transcript mediu nela (tokensDasFases), os que rodaram juntos inclusive,
@@ -449,12 +453,12 @@ describe('visao do painel', () => {
   test('a aba Uso: os tokens e o custo, a janela de 5 horas com o reinicio e o contexto, por modelo e por agente', async () => {
     const u = corpo<Uso>(com({ aba: 'uso' }))
     expect(u).toMatchObject({ tokens: '1,9M', tokensDesde: 'desde o início da leva' })
-    // depois do custo, os tokens de saida e os em cache: a soma das colunas saida e cache da tabela por modelo
+    // embaixo do total, os em cache: a soma da coluna cache da tabela por modelo, e a parte dela no total
     expect(u.custo).toEqual({ titulo: 'Custo da leva', valor: 'US$ 4,12', texto: '3 modelos · 6 agentes' })
-    expect(u.saidaECache).toBe('saída 43,3k · cache 1,8M')
-    // sem custo medido, eles vem do mesmo jeito, embaixo do total de tokens
+    expect(u.cache).toBe('1,8M em cache · 94%')
+    // sem custo medido, vem do mesmo jeito
     const semCusto = corpo<Uso>(com({ aba: 'uso', leva: { ...leva, custo: undefined }, medida: null }))
-    expect([semCusto.custo, semCusto.saidaECache]).toEqual([undefined, 'saída 43,3k · cache 1,8M'])
+    expect([semCusto.custo, semCusto.cache]).toEqual([undefined, '1,8M em cache · 94%'])
     // a janela e o contexto trazem o nome de cada um, como no Resumo
     expect(u.janela).toEqual({ nome: 'Janela de 5 h', texto: '62%', fracao: 0.62, reinicio: 'reseta em 2h14' })
     expect(u.contexto).toEqual({ nome: 'Contexto', texto: '41%', fracao: 0.41 })
@@ -469,7 +473,7 @@ describe('visao do painel', () => {
     // sem leva, o custo da sessao; sem turno, o vazio
     const sessao = corpo<Uso>(com({ aba: 'uso', leva: null, uso: {} }))
     expect(sessao).toMatchObject({ tokensDesde: 'desde o início da sessão', custo: { titulo: 'Custo da sessão', valor: 'US$ 5,12' }, vazio: 'nenhum turno terminou ainda', modelos: [], agentes: [] })
-    expect(sessao.saidaECache).toBeUndefined()
+    expect(sessao.cache).toBeUndefined()
   })
 
   test('a aba Changes sem leva: as vistas, o branch com as acoes, os dois lados do commit com a caixa, o de antes da sessao e o diff aberto com o Copiar e o Descartar', async () => {

@@ -1,7 +1,7 @@
 // A aba Resumo: o bloco Fases, com o trilho, a marca da fase sem a skill e a previsao; os quatro
 // blocos, cada um com o botao que leva a aba dele; o Historico, sob a leva fechada; e o Limpar painel.
 
-import { ABAS, LARANJA, TEXTO, APAGADO, VERDE, VERMELHO, AMARELO, DO_PORTAO } from '../dominio/vocabulario.ts'
+import { ABAS, LARANJA, TEXTO, APAGADO, VERDE, VERMELHO, AMARELO, COR_TOKENS, DO_PORTAO } from '../dominio/vocabulario.ts'
 import type { Aba } from '../dominio/vocabulario.ts'
 import type { BlocoDoResumo, FaseDoTrilho, Resumo } from '../dominio/visao.ts'
 import type { Acoes, Primitivas } from './primitivas.ts'
@@ -39,7 +39,7 @@ export function abaResumo({ Box, Text, tela, cartao, apagado, botao }: Primitiva
       // um segmento por ticket, na cor do portao dele
       bloco('execucao', execucao, execucao.segmentos.length > 0 && h(Text, {}, ' ', ...execucao.segmentos.map(s => h(Text, { color: DO_PORTAO[s][1] }, '■'))), mais(execucao.texto)),
       bloco('codigo', codigo, codigo.mais + codigo.menos > 0 && h(Text, {}, h(Text, { color: VERDE }, ` +${codigo.mais}`), h(Text, { color: VERMELHO }, ` -${codigo.menos}`)), mais(codigo.texto)),
-      bloco('uso', uso, mais(uso.saidaECache), mais(uso.janela && `${uso.janela.nome} ${uso.janela.texto}`), mais(uso.contexto && `${uso.contexto.nome} ${uso.contexto.texto}`)),
+      bloco('uso', uso, mais(uso.tokens && `${uso.tokens.total} tokens · ${uso.tokens.parteCache} em cache`, COR_TOKENS), mais(uso.janela && `${uso.janela.nome} ${uso.janela.texto}`), mais(uso.contexto && `${uso.contexto.nome} ${uso.contexto.texto}`)),
     ),
     r.historico && cartao('Histórico', ...r.historico.map(apagado)),
     h(Box, { marginTop: 1 }, botao(r.limpar, () => acoes.limpar())),

@@ -1,7 +1,7 @@
 // A aba Uso: os tokens desde o inicio da leva (ou da sessao), o custo e os limites, e as tabelas por
 // modelo e por agente.
 
-import { TEXTO, APAGADO, AZUL } from '../dominio/vocabulario.ts'
+import { TEXTO, APAGADO, AZUL, COR_DOLAR, COR_TOKENS } from '../dominio/vocabulario.ts'
 import type { Uso } from '../dominio/visao.ts'
 import type { Primitivas, Parte } from './primitivas.ts'
 
@@ -12,10 +12,10 @@ export function abaUso({ Text, tela, cartao, apagado, linhaLarga, largura }: Pri
   return tela(
     cartao(
       null,
-      linhaLarga(largura, [['Tokens '], [u.tokensDesde, { color: APAGADO }]], [[u.tokens, { bold: true }]]),
-      u.custo && linhaLarga(largura, [[`${u.custo.titulo} `], [u.custo.texto, { color: APAGADO }]], [[u.custo.valor, { bold: true }]]),
-      // os tokens de saida e os em cache, apagados, embaixo do custo ou, sem custo medido, do total
-      u.saidaECache && linhaLarga(largura, [['']], [[u.saidaECache]], { color: APAGADO }),
+      linhaLarga(largura, [['Tokens '], [u.tokensDesde, { color: APAGADO }]], [[u.tokens, { bold: true, color: COR_TOKENS }]]),
+      // os em cache, apagados, embaixo do total
+      u.cache && linhaLarga(largura, [['']], [[u.cache]], { color: APAGADO }),
+      u.custo && linhaLarga(largura, [[`${u.custo.titulo} `], [u.custo.texto, { color: APAGADO }]], [[u.custo.valor, { bold: true, color: COR_DOLAR }]]),
       limites !== '' && h(Text, { color: TEXTO }, limites),
     ),
     ...(u.vazio

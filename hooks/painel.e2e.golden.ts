@@ -523,7 +523,7 @@ fase 7 de 7 · qualidade há 5s
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
 [ Changes ]  0 arquivos alterados
-[ Uso ]  US$ 1,40 · saída 5,5k · cache 299,2k · 5 h 92% · contexto 45%
+[ Uso ]  US$ 1,40 · 324,7k tokens · 92% em cache · 5 h 92% · contexto 45%
 [ Limpar painel ]`,
   "31 leva qualidade resumo · desktop": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
@@ -535,7 +535,7 @@ fase 7 de 7 · qualidade há 5s
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
 [ Changes ]  0 arquivos alterados
-[ Uso ]  US$ 1,40 · saída 5,5k · cache 299,2k · 5 h 92% · contexto 45%
+[ Uso ]  US$ 1,40 · 324,7k tokens · 92% em cache · 5 h 92% · contexto 45%
 [ Limpar painel ]`,
   "32 leva qualidade resumo estreito · terminal": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
@@ -547,7 +547,7 @@ fase 7 de 7 · qualidade há 5s
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
 [ Changes ]  0 arquivos alterados
-[ Uso ]  US$ 1,40 · saída 5,5k · cache 299,2k · 5 h 92% · contexto 45%
+[ Uso ]  US$ 1,40 · 324,7k tokens · 92% em cache · 5 h 92% · contexto 45%
 [ Limpar painel ]`,
   "32 leva qualidade resumo estreito · desktop": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
@@ -559,7 +559,7 @@ fase 7 de 7 · qualidade há 5s
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
 [ Changes ]  0 arquivos alterados
-[ Uso ]  US$ 1,40 · saída 5,5k · cache 299,2k · 5 h 92% · contexto 45%
+[ Uso ]  US$ 1,40 · 324,7k tokens · 92% em cache · 5 h 92% · contexto 45%
 [ Limpar painel ]`,
   "33 execucao · terminal": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
@@ -668,8 +668,8 @@ Painel em módulos  qualidade · em curso
 [ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
 ━━━
 Tokens desde o início da leva                                     324,7k
+                                                   299,2k em cache · 92%
 Custo da leva 2 modelos · 3 agentes                             US$ 1,40
-                                               saída 5,5k · cache 299,2k
 Janela de 5 h 92% · reseta em 1h40 · Contexto 45%
 Por modelo
                                         parte  entrada    saída    cache
@@ -684,8 +684,8 @@ Painel em módulos  qualidade · em curso
 [ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
 ━━━
 Tokens desde o início da leva                                     324,7k
+                                                   299,2k em cache · 92%
 Custo da leva 2 modelos · 3 agentes                             US$ 1,40
-                                               saída 5,5k · cache 299,2k
 Janela de 5 h 92% · reseta em 1h40 · Contexto 45%
 Por modelo
                                         parte  entrada    saída    cache
@@ -1017,7 +1017,7 @@ leva fechada
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
 [ Changes ]  3 arquivos alterados +3 -1 · de 7 no projeto
-[ Uso ]  US$ 2,00 · saída 5,5k · cache 299,2k · 5 h 92% · contexto 45%
+[ Uso ]  US$ 2,00 · 324,7k tokens · 92% em cache · 5 h 92% · contexto 45%
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
 Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5
@@ -1033,7 +1033,7 @@ leva fechada
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
 [ Changes ]  3 arquivos alterados +3 -1 · de 7 no projeto
-[ Uso ]  US$ 2,00 · saída 5,5k · cache 299,2k · 5 h 92% · contexto 45%
+[ Uso ]  US$ 2,00 · 324,7k tokens · 92% em cache · 5 h 92% · contexto 45%
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
 Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5
@@ -1052,7 +1052,7 @@ leva fechada
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
 [ Changes ]  3 arquivos alterados +3 -1 · de 7 no projeto
-[ Uso ]  US$ 2,00 · saída 5,5k · cache 299,2k · 5 h 92% · contexto 45%
+[ Uso ]  US$ 2,00 · 324,7k tokens · 92% em cache · 5 h 92% · contexto 45%
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
 Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5
@@ -1067,7 +1067,7 @@ leva fechada
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
 [ Changes ]  3 arquivos alterados +3 -1 · de 7 no projeto
-[ Uso ]  US$ 2,00 · saída 5,5k · cache 299,2k · 5 h 92% · contexto 45%
+[ Uso ]  US$ 2,00 · 324,7k tokens · 92% em cache · 5 h 92% · contexto 45%
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
 Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5
@@ -1077,8 +1077,8 @@ Painel em módulos  leva fechada · /cpv rodou
 [ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 3 ]  [ Uso ]
 ━━━
 Tokens desde o início da leva                                     324,7k
+                                                   299,2k em cache · 92%
 Custo da leva 2 modelos · 3 agentes                             US$ 2,00
-                                               saída 5,5k · cache 299,2k
 Janela de 5 h 92% · reseta em 1h40 · Contexto 45%
 Por modelo
                                         parte  entrada    saída    cache
@@ -1093,8 +1093,8 @@ Painel em módulos  leva fechada · /cpv rodou
 [ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 3 ]  [ Uso ]
 ━━━
 Tokens desde o início da leva                                     324,7k
+                                                   299,2k em cache · 92%
 Custo da leva 2 modelos · 3 agentes                             US$ 2,00
-                                               saída 5,5k · cache 299,2k
 Janela de 5 h 92% · reseta em 1h40 · Contexto 45%
 Por modelo
                                         parte  entrada    saída    cache
@@ -1109,8 +1109,8 @@ Painel em módulos  leva fechada · /cpv rodou
 [ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
 ━━━
 Tokens desde o início da leva                                     324,7k
+                                                   299,2k em cache · 92%
 Custo da leva 2 modelos · 3 agentes                             US$ 2,00
-                                               saída 5,5k · cache 299,2k
 Por modelo
                                         parte  entrada    saída    cache
 opus-5-5                                  84%    12,0k     3,4k   258,0k
@@ -1124,8 +1124,8 @@ Painel em módulos  leva fechada · /cpv rodou
 [ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
 ━━━
 Tokens desde o início da leva                                     324,7k
+                                                   299,2k em cache · 92%
 Custo da leva 2 modelos · 3 agentes                             US$ 2,00
-                                               saída 5,5k · cache 299,2k
 Por modelo
                                         parte  entrada    saída    cache
 opus-5-5                                  84%    12,0k     3,4k   258,0k
@@ -1220,7 +1220,7 @@ leva fechada
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
 [ Changes ]  0 arquivos alterados · de 7 no projeto
-[ Uso ]  US$ 2,00 · saída 5,5k · cache 299,2k
+[ Uso ]  US$ 2,00 · 324,7k tokens · 92% em cache
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
 Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5
@@ -1235,7 +1235,7 @@ leva fechada
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
 [ Changes ]  0 arquivos alterados · de 7 no projeto
-[ Uso ]  US$ 2,00 · saída 5,5k · cache 299,2k
+[ Uso ]  US$ 2,00 · 324,7k tokens · 92% em cache
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
 Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5

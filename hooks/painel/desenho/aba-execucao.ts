@@ -4,7 +4,7 @@
 // os agentes fora dos tickets; e os itens da Revisao, das Correcoes e da Qualidade, com o custo e os
 // tokens de cada um e, no titulo do cartao, os da fase.
 
-import { TEXTO, APAGADO, VERDE, AMARELO, AZUL, DO_AGENTE, DO_PORTAO } from '../dominio/vocabulario.ts'
+import { TEXTO, APAGADO, VERDE, AMARELO, AZUL, COR_DOLAR, COR_TOKENS, DO_AGENTE, DO_PORTAO } from '../dominio/vocabulario.ts'
 import type { AgenteDaVisao, EstadoDoPortao, Execucao, ItemDaVisao, TicketDaVisao } from '../dominio/visao.ts'
 import type { Acoes, Primitivas, Parte } from './primitivas.ts'
 
@@ -41,15 +41,15 @@ export function abaExecucao({ Box, Text, Button, tela, cartao, apagado, negrito,
         a && a.modelo !== '' && h(Text, { color: AZUL }, a.modelo),
         a && a.estado !== 'concluido' && h(Text, { color: DO_AGENTE[a.estado][1] }, a.estadoTexto),
         tempo && h(Text, { color: t.contra?.acima ? AMARELO : t.tempo ? TEXTO : APAGADO }, tempo),
-        t.custo && apagado(t.custo),
-        t.tokens && apagado(t.tokens),
+        t.custo && h(Text, { color: COR_DOLAR }, t.custo),
+        t.tokens && h(Text, { color: COR_TOKENS }, t.tokens),
         ...(a ? doVivo(a) : []),
       ),
       t.aberto && h(Box, { paddingLeft: recuo }, t.notas ? h(Text, { color: TEXTO }, t.notas) : t.semNotas && apagado(t.semNotas)),
     )
   }
   const item = (i: ItemDaVisao) =>
-    linhaLarga(largura, [[i.titulo]], [portao(i, i.detalhe), ['  '], ...[i.custo, i.tokens].flatMap((v): Parte[] => (v ? [[v, { color: APAGADO }], ['  ']] : [])), [(i.tempo ?? '').padStart(6), { color: APAGADO }]])
+    linhaLarga(largura, [[i.titulo]], [portao(i, i.detalhe), ['  '], ...([[i.custo, COR_DOLAR], [i.tokens, COR_TOKENS]] as const).flatMap(([v, color]): Parte[] => (v ? [[v, { color }], ['  ']] : [])), [(i.tempo ?? '').padStart(6), { color: APAGADO }]])
   const agente = (a: AgenteDaVisao) =>
     h(
       Box,
@@ -68,6 +68,11 @@ export function abaExecucao({ Box, Text, Button, tela, cartao, apagado, negrito,
     // a conciliacao de cada onda, embaixo dos tickets que ela juntou
     ...x.ondas.map(o => cartao(o.nome, ...o.tickets.map(ticket), o.conciliacao && h(Box, { marginTop: 1 }, item(o.conciliacao)))),
     x.fora.length > 0 && cartao('Fora dos tickets', ...x.fora.map(agente)),
-    ...x.fases.map(f => cartao([f.nome, f.custo, f.tokens].filter(Boolean).join(' · '), ...f.itens.map(item))),
+    ...x.fases.map(f =>
+      cartao(
+        h(Text, { color: APAGADO }, f.nome, ...([[f.custo, COR_DOLAR], [f.tokens, COR_TOKENS]] as const).flatMap(([v, color]) => (v ? [' · ', h(Text, { color }, v)] : []))),
+        ...f.itens.map(item),
+      ),
+    ),
   )
 }

@@ -3737,6 +3737,15 @@ describe('painel da leva', () => {
     q = await quadro(ui)
     expect(q).toMatch(/01 \] {2}Mod do painel {2,}✓\n2s {2}US\$ 0,24 {2}24,0k tokens\n/)
     expect(pedidos.at(-1)!.consultas.map(c => c.chave)).toEqual(['ticket:01', 'item:implement:Conciliação 1', 'fase:implement'])
+    // o fechamento de novo, com a leva fechada, so refaz os tokens: o tempo da leva nao anda
+    const fechada = q.match(/Leva · inline  (\S+)/)?.[1]
+    resposta(6000, 'a1')
+    await relogio.advance(segundos(30))
+    await marco({ marco: 'fechamento' })
+    await ui.redraw()
+    q = await quadro(ui)
+    expect(q).toMatch(/01 \] {2}Mod do painel {2,}✓\n2s {2}US\$ 0,24 {2}30,0k tokens\n/)
+    expect(q.match(/Leva · inline  (\S+)/)?.[1]).toBe(fechada)
   })
 
   test('no inline, o ticket que o sub-agente abre e a sessao fecha guarda os tokens do agente, sem os do laco principal', async ($, on) => {
@@ -4021,7 +4030,7 @@ describe('painel da leva', () => {
     expect((await ui.find({ type: 'Text', text: /^sonnet-review/ }))?.text).toMatch(/\ssonnet-5-5\s+3,5k$/)
   })
 
-  test('o bloco Uso do Resumo e o custo da aba Uso mostram, depois do custo, os tokens de saida e os em cache de todos os loops', async ($, on) => {
+  test('o bloco Uso do Resumo mostra, depois do custo, o total de tokens e a parte em cache, e a aba Uso os em cache embaixo do total', async ($, on) => {
     const { marco, usar } = mundo($, on)
     on('turn.complete', () => ({ text: '' }))
     const turno = (saida: number, lido: number, criado: number, agentId?: string) =>
@@ -4035,17 +4044,17 @@ describe('painel da leva', () => {
     const ui = await $.ui.mount(PANE)
     // sem turno medido ainda, so o custo
     expect(await quadro(ui)).toMatch(/\n\[ Uso \] {2}US\$ 1,25/)
-    expect(await quadro(ui)).not.toMatch(/saída/)
+    expect(await quadro(ui)).not.toMatch(/em cache/)
     // o cache soma o lido e o escrito, como a coluna cache da tabela por modelo
     await turno(200, 30000, 0)
     await turno(1300, 0, 1500, 'ag1')
     await ui.redraw()
-    expect(await quadro(ui)).toMatch(/\n\[ Uso \] {2}US\$ 1,25 · saída 1,5k · cache 31,5k/)
+    expect(await quadro(ui)).toMatch(/\n\[ Uso \] {2}US\$ 1,25 · 35,0k tokens · 90% em cache/)
     await ui.press({ key: 'aba:uso' })
-    expect(await quadro(ui)).toMatch(/\nCusto da leva 1 modelo · 2 agentes +US\$ 1,25\n +saída 1,5k · cache 31,5k\n/)
+    expect(await quadro(ui)).toMatch(/\nTokens desde o início da leva +35,0k\n +31,5k em cache · 90%\nCusto da leva 1 modelo · 2 agentes +US\$ 1,25\n/)
   })
 
-  test('sem custo medido, a aba Uso mostra os tokens de saida e os em cache embaixo do total de tokens', async ($, on) => {
+  test('sem custo medido, a aba Uso mostra os em cache embaixo do total de tokens', async ($, on) => {
     const { marco } = mundo($, on)
     on('turn.complete', () => ({ text: '' }))
     // a sessao nao mede custo: a leva fica sem ele
@@ -4058,7 +4067,7 @@ describe('painel da leva', () => {
     await ui.press({ key: 'aba:uso' })
     const q = await quadro(ui)
     expect(q).not.toContain('Custo da leva')
-    expect(q).toMatch(/\nTokens desde o início da leva +31,2k\n +saída 200 · cache 30,0k\n/)
+    expect(q).toMatch(/\nTokens desde o início da leva +31,2k\n +30,0k em cache · 96%\n/)
   })
 
   test('a aba Uso mostra o custo medido da leva, a janela de 5 h e o contexto; o historico guarda o custo', async ($, on) => {

@@ -256,6 +256,8 @@ function aplicarSemHora(leva: Leva | null, m: Marco, agora: number, usd: number 
     case 'fechamento': {
       const resumo = resumoDo(m)
       if ('erro' in resumo) return resumo
+      // o fechamento de novo, com a leva ja fechada, so refaz os tokens (o marco os mede): o fim e o custo ficam
+      if (leva.fechada) return { ...leva, ...resumo }
       return { ...comCusto(fase('fechamento'), usd), ...resumo, fechada: true, fim: agora }
     }
   }
