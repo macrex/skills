@@ -8,7 +8,7 @@ allowed-tools: Bash(git:*) Bash(node:*) Read Write Edit Glob Grep Skill mcp__vau
 
 # /cpv — fecha a leva
 
-# Versao: 1.6
+# Versao: 1.7
 
 **Só vale digitado pelo usuário**: invocar `/cpv` é o pedido expresso de commit e push desta
 leva, e só dela; nenhum agente, skill ou workflow o dispara.
@@ -36,6 +36,11 @@ repositório. Lista vazia → **pare** e diga isso; é o único caso que para o 
 **`NAO INCLUIDOS` só se lê**: são repositórios sujos que a sessão não tocou. Ficam sem `add`,
 commit ou push, mesmo que a mudança pareça relacionada, até o usuário mandar por escrito, nesta
 conversa.
+
+**`CITADOS EM COMANDO` pede pergunta**: são repositórios sujos que um comando da sessão citou (um
+script de patch, um gerador, um `git -C`) sem Edit nem Write, e o comando pode só ter lido. Mostre os
+pendentes de cada um e pergunte se entram (no Claude Code, pelo `AskUserQuestion`); os que o usuário
+incluir seguem os passos como os da leva.
 
 ## Quando pular um repositório
 
@@ -121,6 +126,7 @@ tocado fora do `cwd` pode ter ficado de fora. Depois, três linhas **por reposit
 - vault: nota criada, atualizada ou já existente, com o caminho, ou "pulado"; erro do `validar`
   entra aqui (é o vault que ficou inconsistente, não a leva)
 
-Feche com uma linha só se houve repositório pulado ou `NAO INCLUIDOS` não vazio, e então ela é
+Feche com uma linha só se houve repositório pulado, citado em comando que ficou de fora ou
+`NAO INCLUIDOS` não vazio, e então ela é
 obrigatória, com motivo e contagem: silêncio sobre um repo que a descoberta viu lê como "não havia
 mais nada".

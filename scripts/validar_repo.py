@@ -12,7 +12,8 @@ README e o registro do MCP em skills/obsidian-docs/references/registrar-mcp.md â
 harness novo entra no teste ao ganhar o arquivo, e falha ate os outros dois o conhecerem. Por fim, que a
 pasta de skill mexida subiu a `# Versao` do seu SKILL.md e o plugin mexido subiu a
 patch ou a minor do plugin.json (checar_versoes), e que o tsconfig.json tem o noEmit. Mostra ainda
-quantas palavras cada .md mexido em skills/ ganhou ou perdeu contra o HEAD, sem reprovar.
+quantas palavras cada .md mexido em skills/ ganhou ou perdeu contra o HEAD, e a versao do plugin
+instalado no Claude Code quando difere da do repo, sem reprovar.
 Sai com 1 se algo falhar â€” e o que a CI roda.
 """
 import json
@@ -171,6 +172,24 @@ def mostrar_palavras():
         print(f"palavras: {rel} {antes} -> {depois} ({depois - antes:+d})")
 
 
+def mostrar_instalado(plugin):
+    """A sessao roda a copia do cache, e nao a pasta: sem o update, o painel segue com o codigo antigo
+    e parece quebrado. Compara a versao instalada com a do repo. So informa; na CI nao ha instalacao."""
+    try:
+        with open(os.path.expanduser("~/.claude/plugins/installed_plugins.json"), encoding="utf-8") as f:
+            instalados = json.load(f).get("plugins", {})
+    except (OSError, ValueError):
+        return
+    for chave, entradas in instalados.items():
+        nome, _, mercado = chave.partition("@")
+        if nome != plugin.get("name"):
+            continue
+        for e in entradas:
+            if e.get("version") != plugin.get("version"):
+                print(f"instalado: {chave} {e.get('version')} no Claude Code, {plugin.get('version')} no repo; depois do commit, "
+                      f"claude plugin marketplace update {mercado}, claude plugin update {chave} e /reload-plugins na sessao")
+
+
 def main():
     plugin = carregar_json(".claude-plugin/plugin.json")
     mercado = carregar_json(".claude-plugin/marketplace.json")
@@ -235,6 +254,8 @@ def main():
     checar_harnesses()
     checar_versoes(plugin)
     mostrar_palavras()
+    if plugin:
+        mostrar_instalado(plugin)
 
     if falhas:
         print("\n".join("FALHA " + f for f in falhas))

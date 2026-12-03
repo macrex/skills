@@ -210,6 +210,26 @@ function escritosClaude(texto) {
   return achados;
 }
 
+// O Bash e o PowerShell mexem fora do Edit/Write (um script de patch, um gerador, um git -C), e o
+// repo tocado so assim sumia da lista. Todo caminho absoluto de um comando vira candidato; o que nao
+// cai num repo sujo some depois, e o que cai so se lista, porque comando tambem le.
+const RODAM_CLAUDE = new Set(['Bash', 'PowerShell']);
+const CAMINHO_NO_COMANDO = /(?<=^|[\s"'=(])(?:[A-Za-z]:[\\/]|\/)[^\s"'`;|&<>()]*/g;
+// /d/workspace do Git Bash e D:/workspace no Windows
+const doGitBash = (p) => (process.platform === 'win32' && /^\/[a-zA-Z]\//.test(p) ? `${p[1].toUpperCase()}:${p.slice(2)}` : p);
+
+function citadosClaude(texto) {
+  const achados = [];
+  for (const registro of linhasComJson(texto, ['"command"'])) {
+    const blocos = registro.message && Array.isArray(registro.message.content) ? registro.message.content : [];
+    for (const b of blocos) {
+      if (b.type !== 'tool_use' || !RODAM_CLAUDE.has(b.name) || !b.input || typeof b.input.command !== 'string') continue;
+      for (const [caminho] of b.input.command.matchAll(CAMINHO_NO_COMANDO)) achados.push(doGitBash(caminho));
+    }
+  }
+  return achados;
+}
+
 const ESCREVEM_PI = new Set(['edit', 'write']);
 
 function escritosPi(texto) {
@@ -263,10 +283,10 @@ function caminhosEscritos({ harness, arquivo }) {
   try {
     texto = fs.readFileSync(arquivo, 'utf8');
   } catch {
-    return [];
+    return { escritos: [], citados: [] };
   }
   const leitor = { 'claude-code': escritosClaude, pi: escritosPi, codex: escritosCodex }[harness];
-  return [...new Set(leitor(texto))];
+  return { escritos: [...new Set(leitor(texto))], citados: harness === 'claude-code' ? [...new Set(citadosClaude(texto))] : [] };
 }
 
 // -------------------------------------------------------------- a varredura
@@ -337,7 +357,7 @@ function estado(raiz, origens, raizDoCwd) {
     vault: ehVault(raiz),
     doCwd: raiz === raizDoCwd,
     semCommit: git(raiz, 'rev-parse', '--verify', 'HEAD') === null,
-    bloqueios: origens.has('sessao') || raiz === raizDoCwd ? bloqueios(raiz, branch) : [],
+    bloqueios: origens.has('sessao') || origens.has('comando') || raiz === raizDoCwd ? bloqueios(raiz, branch) : [],
     // "Nada a fazer" e limpo E em dia. Limpo mas adiantado ainda pede push, que
     // e metade do que o /cpv promete.
     parado: pendentes.length === 0 && (ahead === 0 || ahead === null && !remoto),
@@ -353,7 +373,8 @@ function texto(repos, info) {
   // a nota do vault continua faltando —, mais o repo do proprio cwd quando tem
   // o que fechar.
   const fazer = repos.filter((r) => !r.vault && (r.origens.includes('sessao') || (r.doCwd && !r.parado)));
-  const vizinhos = repos.filter((r) => !fazer.includes(r) && !r.vault && !r.parado);
+  const citados = repos.filter((r) => !fazer.includes(r) && !r.vault && !r.parado && r.origens.includes('comando'));
+  const vizinhos = repos.filter((r) => !fazer.includes(r) && !citados.includes(r) && !r.vault && !r.parado);
 
   const t = info.transcript;
   linhas.push(`transcript: ${t.arquivo ? t.harness : `nao encontrado (${t.harness}) — so a varredura do cwd`}`);
@@ -361,7 +382,7 @@ function texto(repos, info) {
   linhas.push(`REPOSITORIOS DA LEVA (${fazer.length})`);
   if (!fazer.length) linhas.push('  (nenhum com mudanca pendente)');
 
-  fazer.forEach((r, i) => {
+  const bloco = (r, i) => {
     const ahead = r.ahead === null ? 'sem upstream' : `ahead ${r.ahead}`;
     linhas.push('');
     linhas.push(`[${i + 1}] ${r.raiz}   (${r.origens.join('+')})`);
@@ -372,7 +393,14 @@ function texto(repos, info) {
     linhas.push(`    origin: ${r.remoto || '(sem remoto)'}`);
     for (const p of r.pendentes.slice(0, 40)) linhas.push(`      ${p}`);
     if (r.pendentes.length > 40) linhas.push(`      ... e mais ${r.pendentes.length - 40}`);
-  });
+  };
+  fazer.forEach(bloco);
+
+  if (citados.length) {
+    linhas.push('');
+    linhas.push(`CITADOS EM COMANDO (${citados.length}) — pendentes num repo que um comando da sessao citou: pergunte se entram`);
+    citados.forEach(bloco);
+  }
 
   if (vizinhos.length) {
     linhas.push('');
@@ -402,10 +430,13 @@ function main() {
 
   if (transcript.arquivo) {
     const jaVisto = new Map();        // dir -> raiz, para nao subir a arvore duas vezes
-    for (const alvo of caminhosEscritos(transcript)) {
-      const dir = path.dirname(alvo);
-      if (!jaVisto.has(dir)) jaVisto.set(dir, raizDe(alvo));
-      marcar(jaVisto.get(dir), 'sessao');
+    const { escritos, citados } = caminhosEscritos(transcript);
+    for (const [alvos, origem] of [[escritos, 'sessao'], [citados, 'comando']]) {
+      for (const alvo of alvos) {
+        const dir = path.dirname(alvo);
+        if (!jaVisto.has(dir)) jaVisto.set(dir, raizDe(alvo));
+        marcar(jaVisto.get(dir), origem);
+      }
     }
   }
   for (const raiz of varrer(cwd)) marcar(raiz, 'varredura');

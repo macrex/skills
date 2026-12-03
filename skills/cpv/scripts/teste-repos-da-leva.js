@@ -77,6 +77,28 @@ assert.strictEqual(claude.repos[0].vault, true, 'repo com .obsidian na raiz e o 
 assert.strictEqual(claude.repos[2].semCommit, true, 'repo sem commit entra marcado como semCommit');
 assert.strictEqual(claude.info.transcript.harness, 'claude-code');
 
+// 3b) repo que so um comando citou (script de patch, git -C): sujo, sai em CITADOS EM COMANDO, para
+// o /cpv perguntar; limpo, nao sai em secao nenhuma; e nao entra na leva sozinho
+const citado = repo('citado');
+const citadoLimpo = repo('citado-limpo');
+execFileSync('git', ['-C', citadoLimpo, 'checkout', '--', 'a.txt']);
+const comando = (name, command) =>
+  JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name, input: { command } }] } });
+fs.writeFileSync(path.join(projetos, 'teste-cpv-comando.jsonl'), [
+  uso('Edit', path.join(editado, 'a.txt')),
+  comando('Bash', `cd "${citado}" && python patch.py; git -C ${citadoLimpo.replace(/\\/g, '/')} status`),
+].join('\n') + '\n');
+const porComando = roda(['--sessao', 'teste-cpv-comando'], {});
+const doCitado = porComando.repos.find((r) => r.raiz === citado);
+assert.deepStrictEqual(doCitado && doCitado.origens, ['comando'], `o repo citado em comando entra com a origem comando; veio: ${JSON.stringify(porComando.raizes)}`);
+const textoComando = execFileSync(process.execPath, [path.join(__dirname, 'repos-da-leva.js'), '--cwd', vazio, '--sessao', 'teste-cpv-comando'], {
+  encoding: 'utf8',
+  env: { ...process.env, HOME: base, USERPROFILE: base, CLAUDECODE: '', CLAUDE_CODE_SESSION_ID: '', PI_SESSION_ID: '', PI_SESSION_FILE: '' },
+});
+const [daLeva, citadosTexto = ''] = textoComando.split('CITADOS EM COMANDO');
+assert.ok(daLeva.includes(editado) && !daLeva.includes(citado), `o citado fica fora da leva:\n${textoComando}`);
+assert.ok(citadosTexto.includes(citado) && !textoComando.includes(citadoLimpo), `o citado sujo pede a pergunta, o limpo some:\n${textoComando}`);
+
 // 4a) transcript do Pi: cabecalho com o cwd da sessao, edit relativo a ele
 const piSessao = path.join(base, 'pi.jsonl');
 const chamada = (name, p) =>
@@ -133,4 +155,4 @@ fs.writeFileSync(path.join(preso, '.git', 'MERGE_HEAD'), execFileSync('git', ['-
 fs.writeFileSync(path.join(projetos, 'paradas.jsonl'), [uso('Edit', path.join(solto, 'a.txt')), uso('Edit', path.join(preso, 'a.txt'))].join('\n') + '\n');
 assert.deepStrictEqual(roda(['--sessao', 'paradas'], {}).repos.map((r) => r.bloqueios), [['MERGE OU REBASE EM ANDAMENTO'], ['HEAD DESTACADO']]);
 
-console.log('ok: Read nao marca o repo, Edit marca; repo sem commit aparece marcado; .obsidian marca o vault; Pi e Codex marcam pelo transcript deles');
+console.log('ok: Read nao marca o repo, Edit marca; repo sem commit aparece marcado; .obsidian marca o vault; repo so citado em comando pede pergunta; Pi e Codex marcam pelo transcript deles');
