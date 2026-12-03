@@ -301,13 +301,13 @@ describe('visao do painel', () => {
     expect(tokensDe([medido, { ...medido, titulo: 'Spec' }])).toEqual([undefined, undefined])
     expect(tokensDe([{ ...medido, tokens: 0 }])).toEqual([undefined])
     expect(corpo<Execucao>(com({ aba: 'execucao' })).ondas[0]!.conciliacao).toMatchObject({ titulo: 'Conciliação 1', tokens: '84,3k tokens' })
-    // o total da fase soma os itens dela, os que rodaram juntos inclusive; a medida cortada na troca de
-    // sessao (null) tira o do item e o da fase, que sairia pela metade, e a do ticket
-    const tokensDaFase = (daLeva: NonNullable<typeof leva.itens>) => corpo<Execucao>(com({ aba: 'execucao', leva: { ...leva, itens: daLeva } })).fases[0]!.tokens
-    expect(tokensDaFase([medido])).toBe('42,5k tokens')
-    expect(tokensDaFase([medido, { ...medido, titulo: 'Spec', tokens: 5000 }])).toBe('47,5k tokens')
-    expect(tokensDaFase([{ ...medido, tokens: undefined }])).toBeUndefined()
-    expect(tokensDaFase([medido, { ...medido, titulo: 'Spec', tokens: null }])).toBeUndefined()
+    // o total da fase e o que o transcript mediu nela (tokensDasFases), os que rodaram juntos inclusive,
+    // e nao a soma dos itens; sem a medida, ou com zero, fica sem. A medida cortada (null) que o plugin
+    // 1.25.0 gravou tira o do item e o do ticket
+    const tokensDaFase = (tokensDasFases?: Record<string, number>) => corpo<Execucao>(com({ aba: 'execucao', leva: { ...leva, itens: [medido], ...(tokensDasFases && { tokensDasFases }) } })).fases[0]!.tokens
+    expect(tokensDaFase({ revisao: 47_500 })).toBe('47,5k tokens')
+    expect(tokensDaFase()).toBeUndefined()
+    expect(tokensDaFase({ revisao: 0, correcoes: 5000 })).toBeUndefined()
     expect(tokensDe([{ ...medido, tokens: null }])).toEqual([undefined])
     expect(corpo<Execucao>(com({ aba: 'execucao', leva: { ...leva, tickets: leva.tickets.map(t => ({ ...t, tokens: null })) } })).ondas[0]!.tickets[0]!.tokens).toBeUndefined()
     const fases = corpo<Execucao>(EXEMPLOS['execucao-fases']!).fases

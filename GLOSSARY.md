@@ -86,6 +86,10 @@ _Evitar_: log, métricas
 Um grill respondido na página da grill-tela, de qualquer projeto da máquina, com endereço próprio que segue valendo depois do sim.
 _Evitar_: sessão da tela, página do grill
 
+**Grill no painel**:
+Um grill na tela respondido no painel da leva do herdr-app, na aba Grill, uma questão por vez; é o mesmo grill da página da grill-tela, com o mesmo endereço, e fora do herdr-app segue na página.
+_Evitar_: grill no mod, grill no herdr, grill no Faz
+
 **Grill no terminal**:
 Um grill respondido no diálogo do terminal, que o plugin registra no histórico de grills rodada a rodada e que lá aparece como No terminal; o grill na tela que voltou ao terminal aparece como Voltou ao CLI.
 _Evitar_: grill do CLI, grill registrado

@@ -9,7 +9,7 @@ import type { Arvore, CodigoArquivo, CodigoBase, Git, GitAberto, GitArquivo, Git
 import { haQuanto } from './git.ts'
 import { ABAS, TRILHO, FASES_COM_ITENS, DO_AGENTE } from './vocabulario.ts'
 import type { Aba, Tokens } from './vocabulario.ts'
-import { duracao, dolares, porcento, tokens, prevista, daMaquina, verdes, custoDoItem, tokensDoItem, custoDaFase, tokensDaFase, ateResetar, somar, total, nomeDa, modeloCurto } from './formato.ts'
+import { duracao, dolares, porcento, tokens, prevista, daMaquina, verdes, custoDoItem, tokensDoItem, custoDaFase, ateResetar, somar, total, nomeDa, modeloCurto } from './formato.ts'
 import { alertas, vivo, semSaida, textoSemSaida, keyDeParar } from './alertas.ts'
 import { semSkill, naTela } from './marcos.ts'
 import { linhasDaArvore } from './arvore.ts'
@@ -786,7 +786,7 @@ function execucao(e: EntradaDaVisao, _grill: Grill | null, daBarra: BarraDeAcao)
       // do implement, so os itens que nenhuma onda mostra (o segundo da mesma onda, os da leva sem tickets)
       const itens = daFase.filter(i => !nasOndas.includes(i))
       const custo = custoDaFase(itens)
-      return itens.length > 0 ? [{ fase: f, nome, ...(custo != null && { custo: dolares(custo) }), ...comTokens(tokensDaFase(itens)), itens: itens.map(i => item(i, daFase)) }] : []
+      return itens.length > 0 ? [{ fase: f, nome, ...(custo != null && { custo: dolares(custo) }), ...comTokens(leva.tokensDasFases?.[f]), itens: itens.map(i => item(i, daFase)) }] : []
     }),
   }
 }

@@ -31,7 +31,7 @@ export function register(on: On, options: PluginOptions) {
   registrarSessao(on, ctx) // session.start, session.end, classic.SessionStart
   registrarMarcosEGrill(on, ctx) // tool.call do marco, skill.prompt, tool.call da Skill e do AskUserQuestion
   registrarAgentes(on) // tool.call do Agent e do Workflow
-  registrarPermissaoETurno(on) // classic.PermissionRequest, turn.step, turn.complete
+  registrarPermissaoETurno(on) // classic.PermissionRequest, turn.complete
   registrarMedida(on) // session.measure
   registrarTeammate(on) // classic.TeammateIdle
   registrarCompactacao(on) // session.compact

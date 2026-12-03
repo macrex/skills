@@ -23,9 +23,10 @@ Cada marco é uma chamada de `mcp__macrex-skills__faz_marco`:
   ele entregou (até 500 caracteres). Nos modos workflow e sub-agents quem marca `ticket` e
   `portao` são os agentes de cada ticket (as linhas de `marcos`, em `workflow-tickets.md`, vão no
   prompt deles), porque só eles veem a hora real do começo e do fim, e o painel soma ao ticket o
-  custo e os tokens dos turnos do agente que o marcou. Quando a notificação do fim chegar, a sessão
-  só acerta o que diverge do retorno: `portao` vermelho para os `parados` e os `pendentes`, e
-  `ticket` e `portao` para o fechado que nenhum agente marcou. O verde já marcado não se reenvia.
+  custo dos turnos do agente que o marcou e mede os tokens dele no transcript da sessão e dos
+  agentes. Quando a notificação do fim chegar, a sessão só acerta o que diverge do retorno:
+  `portao` vermelho para os `parados` e os `pendentes`, e `ticket` e `portao` para o fechado que
+  nenhum agente marcou. O verde já marcado não se reenvia.
 - `item` na conciliação de cada onda, na fase implement: `Conciliação <n>`, com o `<n>` da onda,
   ao começar e de novo, com `portao` e a contagem de tickets conciliados sobre os da onda em
   `detalhe` (ex. `3/3`), quando ela terminar. A conciliação que fica esperando o ticket seguinte (no

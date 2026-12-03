@@ -22,12 +22,13 @@ export type LevaTicket = {
   custoInicio?: number
   custo?: number
   agentes?: string[]
-  // os tokens do ticket, no total (entrada, saida e cache): no modo inline, o contador da sessao no
-  // marco ticket que abriu o trecho em curso e a soma dos trechos fechados no portao; no que um
-  // sub-agente marca, a soma dos turnos dos agentes que o marcaram. O null e a medida que a troca de
-  // sessao cortou com o trecho em curso: fica sem tokens, que o total nao sai pela metade
-  tokensInicio?: number
+  // os tokens do ticket, no total (entrada, saida e cache), medidos no transcript no portao e no
+  // fechamento: os dos agentes que o marcaram, ou, sem agente, os da sessao entre o inicio e o fim
+  // dele (hooks/tokens-do-transcript.js). O null e a medida cortada que o plugin 1.25.0 gravou
   tokens?: number | null
+  // os trechos [inicio, fim] em que o ticket esteve aberto, do marco ticket ao portao (null: o aberto),
+  // que os tokens sem agente medem; sem o campo, a leva gravada antes vale [inicioEm, fimEm]
+  trechos?: [number, number | null][]
 }
 
 // Um item da implementacao (a Conciliacao), da revisao, das correcoes ou da qualidade (marco item).
@@ -46,11 +47,12 @@ export type LevaItem = {
   // a diferenca como no ticket: o desenho cruza os itens da fase e soma a fase do primeiro ao ultimo
   custoInicio?: number
   custoFim?: number
-  // os tokens do item, no total, como os do ticket do inline: o contador da sessao no marco que abriu
-  // o trecho em curso e a soma dos trechos fechados no portao e na espera (null, a medida cortada). Os
-  // trechos abertos juntos na fase nao contam dobrado: a soma dos itens e o total da fase
-  tokensInicio?: number
+  // o sub-agente que marcou o item, e os tokens dele, como os do ticket: os desse agente, ou, sem
+  // agente, os da sessao, nos trechos em que o item esteve aberto
+  agentes?: string[]
   tokens?: number | null
+  // os trechos [inicio, fim] em que o item esteve aberto, sem as esperas (null: o aberto), como os do ticket
+  trechos?: [number, number | null][]
 }
 
 export type Leva = {
@@ -91,6 +93,10 @@ export type Leva = {
   avisoDaJanela?: boolean
   // a hora do ultimo marco aplicado; o hooks/so-com-pedido.ts libera o commit da leva por ela
   marcadaEm?: number
+  // as sessoes que marcaram a leva (o /clear e a retomada abrem outra), cujos transcripts os tokens
+  // leem, e o total de tokens de cada fase com itens; a leva sem sessoes vale a sessao atual
+  sessoes?: string[]
+  tokensDasFases?: Record<string, number>
 }
 
 // A ultima medida da sessao (session.measure); a janela de 5 h so vem na assinatura.
@@ -281,9 +287,6 @@ declare module 'claude-code' {
       resumoAberto: boolean
       // por loop: 'sessao' para o principal, o agentId para cada sub-agente
       uso: Record<string, UsoDoLoop>
-      // o contador de tokens da sessao, que os marcos da leva fotografam: os de cada resposta do modelo
-      // (turn.step) com a leva aberta, menos as do agente que ja marcou um ticket
-      contador: number
       medida: LevaMedida | null
       base: CodigoBase | null
       codigo: CodigoArquivo[]

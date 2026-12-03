@@ -45,6 +45,7 @@ jobs:
       - name: Hook do grill (PreToolUse da Skill, regra do AGENTS.md e extensao do Pi)
         run: |
           node hooks/teste-grill-canal.js
+          node hooks/teste-tokens-do-transcript.js
           node --experimental-strip-types extensions/teste-grill-canal.mjs
 
       - name: Painel da leva (mod do Claude Code)

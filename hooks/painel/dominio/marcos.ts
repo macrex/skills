@@ -3,7 +3,7 @@
 import type { Grill, Leva, LevaItem, LevaTicket } from '../../../types/index.d.ts'
 import { MARCOS, FASES, PORTOES, MODOS, PERFIS, FASES_COM_ITENS, SKILL_DA_FASE, CONTROLE, CANAIS_DO_GRILL } from './vocabulario.ts'
 import type { Marco } from './vocabulario.ts'
-import { comCusto, maisTokens } from './formato.ts'
+import { comCusto } from './formato.ts'
 
 // a recusa de um marco; o estado aplicado a contrasta pelo erro ausente. Toda recusa e uma frase
 // (tem espaco), nunca vazia: e o que deixa o if (x.erro) separar uma do outro
@@ -41,13 +41,14 @@ export function levaNaCompactacao(leva: Leva) {
 
 // Aplica um marco ao estado na hora `agora`, com o custo da sessao `usd` (no inicio, na fase, no
 // fechamento e, no modo inline, no ticket e no portao), o `agentId` do sub-agente que marcou o
-// proprio ticket e o contador de tokens da sessao `contador` (no item e, no modo inline, no ticket e
-// no portao que o laco principal marca); devolve o estado novo ou { erro } sem tocar no antigo. O switch nao tem default:
+// proprio ticket ou item e a `sessao` que marca; devolve o estado novo ou { erro } sem tocar no antigo. O switch nao tem default:
 // o MARCOS.includes ja recusou o marco de fora dele, e o undefined do tipo nunca sai. O estado
-// aplicado guarda a hora do marco (marcadaEm), que o hooks/so-com-pedido.ts le.
-export function aplicar(leva: Leva | null, m: Marco, agora: number, usd: number | undefined, agentId?: string, contador?: number): Aplicado<Leva> | Erro | undefined {
-  const novo = aplicarSemHora(leva, m, agora, usd, agentId, contador)
-  return novo && !novo.erro ? { ...novo, marcadaEm: agora } : novo
+// aplicado guarda a hora do marco (marcadaEm), que o hooks/so-com-pedido.ts le, e a sessao, cujo transcript os tokens leem.
+export function aplicar(leva: Leva | null, m: Marco, agora: number, usd: number | undefined, agentId?: string, sessao?: string): Aplicado<Leva> | Erro | undefined {
+  const novo = aplicarSemHora(leva, m, agora, usd, agentId)
+  if (!novo || novo.erro) return novo
+  const sessoes = novo.sessoes ?? []
+  return { ...novo, marcadaEm: agora, ...(sessao && !sessoes.includes(sessao) && { sessoes: [...sessoes, sessao] }) }
 }
 
 // O resumo do entendimento e do fechamento, que a aba Grill mostra: o curto, sempre a vista, e o
@@ -65,31 +66,70 @@ function resumoDo(m: Marco): Erro | { resumo?: string; resumoCompleto?: string }
 // a previsao ausente, ou um inteiro de minutos
 const minutos = (v: unknown) => v == null || (Number.isInteger(v) && (v as number) >= 1)
 
-// o agente que marca o ticket entra nos dele: os turnos dele somam o custo e os tokens do ticket (turn.complete)
-const comAgente = (t: LevaTicket, agentId: string | undefined) => (agentId && !t.agentes?.includes(agentId) ? { ...t, agentes: [...(t.agentes ?? []), agentId] } : t)
-// o agente ja marcou um ticket da leva: os turnos dele vao ao ticket, e as respostas dele ficam fora do contador da sessao
+// o agente que marca o ticket ou o item entra nos dele: os turnos dele somam o custo do ticket
+// (turn.complete), e os tokens de um e de outro saem do transcript dele (consultasDeTokens)
+const comAgente = <T extends { agentes?: string[] }>(t: T, agentId: string | undefined) => (agentId && !t.agentes?.includes(agentId) ? { ...t, agentes: [...(t.agentes ?? []), agentId] } : t)
+// o agente ja marcou um ticket da leva: os turnos dele vao ao custo do ticket
 export const agenteDeTicket = (leva: Leva, agentId: string) => leva.tickets.some(t => t.agentes?.includes(agentId))
 
-// Os tokens do ticket e do item pelo contador da sessao, trecho a trecho: o marco que abre guarda o
-// contador, e o que fecha o trecho (o portao e, no item, a espera) soma o que passou ao que ja havia
-// (o que recomeca guarda a medida de antes). Sem o inicio nao ha trecho a somar, e o total fica como
-// esta: o do ticket que um sub-agente abriu sao os turnos dele (custarTickets), e o que a troca de
-// sessao cortou ja vem null do carregar. O em curso sem o inicio nao abre outro no meio, que contaria
-// so do marco para a frente; o item que esperava abre.
-type ComTokens = { estado: string; tokensInicio?: number; tokens?: number | null }
-const tokensAoAbrir = (v: ComTokens | undefined, contador: number | undefined, esperava = false) => (v?.estado === 'em-curso' && !esperava ? v.tokensInicio : contador)
-const tokensAoFechar = (v: ComTokens | undefined, contador: number | undefined) => (contador == null || v?.tokensInicio == null ? v?.tokens : maisTokens(v.tokens, contador - v.tokensInicio))
-// Os trechos abertos juntos na mesma fase nao contam dobrado: o que passou ate este marco vai a um so
-// deles, e todos seguem daqui. A soma dos itens e o que o contador mediu na fase (tokensDaFase), e o
-// item que se cruzou com outro nao mostra o dele (tokensDoItem).
-const semDobra = (itens: LevaItem[], fase: string, contador: number | undefined) => {
-  const juntos = itens.filter(i => i.fase === fase && i.tokensInicio != null)
-  if (contador == null || juntos.length < 2) return itens
-  const passou = contador - Math.min(...juntos.map(i => i.tokensInicio!))
-  return itens.map(i => (juntos.includes(i) ? { ...i, tokens: i === juntos[0] ? maisTokens(i.tokens, passou) : i.tokens, tokensInicio: contador } : i))
+// Os trechos em que o ticket ou o item esteve aberto: o marco que abre abre um (o repetido com um
+// aberto nao abre outro), e o que fecha o fecha na hora dele. A leva gravada sem eles vale o que o
+// tempo ja media: do inicio ao fim, ou ate a espera, e o em curso aberto desde o inicio.
+type Trecho = [number, number | null]
+type ComTrechos = { estado: string; inicioEm?: number; fimEm?: number; esperaDesde?: number; trechos?: Trecho[] }
+const trechosDe = (v: ComTrechos | undefined): Trecho[] =>
+  v?.trechos ?? (v?.inicioEm == null ? [] : [[v.inicioEm, v.estado === 'em-curso' ? (v.esperaDesde ?? null) : (v.fimEm ?? null)]])
+const aberto = (trechos: Trecho[]) => trechos.length > 0 && trechos.at(-1)![1] === null
+const abrir = (trechos: Trecho[], agora: number): Trecho[] => (aberto(trechos) ? trechos : [...trechos, [agora, null]])
+const fechar = (trechos: Trecho[], agora: number): Trecho[] => (aberto(trechos) ? [...trechos.slice(0, -1), [trechos.at(-1)![0], agora]] : trechos)
+const janelasDe = (v: ComTrechos) => trechosDe(v).filter((t): t is [number, number] => t[1] != null)
+
+// As consultas de tokens que o marco faz ao transcript (hooks/tokens-do-transcript.js), pela chave
+// que o comTokensMedidos le: o portao mede o ticket, o item que fecha mede ele e o total da fase dele,
+// e o fechamento refaz todos os fechados, porque a leva atravessa sessoes e o turno de um agente pode
+// acabar depois do portao. O ticket com agente e o arquivo desses agentes, sem janela (a primeira
+// resposta do agente vem antes do marco dele), e o item com agente, esses agentes nos trechos dele;
+// sem agente, a sessao e os agentes fora dos tickets, nos trechos fechados. A fase soma os trechos
+// dos itens fechados, sem contar duas vezes o que eles dividiram; o item que se cruzou com outro nao
+// mostra o dele (tokensDoItem).
+export type ConsultaDeTokens = { chave: string; agentes?: string[]; fora?: string[]; janelas?: [number, number][] }
+const chaveDoItem = (i: LevaItem) => `item:${i.fase}:${i.titulo}`
+export function consultasDeTokens(leva: Leva, m: Marco): ConsultaDeTokens[] {
+  const fora = [...new Set(leva.tickets.flatMap(t => t.agentes ?? []))]
+  const fechados = (leva.itens ?? []).filter(i => i.fimEm != null)
+  const doTicket = (t: LevaTicket): ConsultaDeTokens[] => {
+    if (t.agentes?.length) return [{ chave: `ticket:${t.id}`, agentes: t.agentes }]
+    const janelas = janelasDe(t)
+    return janelas.length > 0 ? [{ chave: `ticket:${t.id}`, fora, janelas }] : []
+  }
+  const doItem = (i: LevaItem): ConsultaDeTokens => ({ chave: chaveDoItem(i), ...(i.agentes?.length ? { agentes: i.agentes } : { fora }), janelas: janelasDe(i) })
+  const daFase = (f: string): ConsultaDeTokens => ({ chave: `fase:${f}`, fora, janelas: fechados.filter(i => i.fase === f).flatMap(janelasDe) })
+  if (m.marco === 'portao') return leva.tickets.filter(t => t.id === String(m.ticket) && t.fimEm != null).flatMap(doTicket)
+  if (m.marco === 'item' && m.portao) {
+    const f = m.fase ?? leva.fase
+    return fechados.filter(i => i.fase === f && i.titulo === m.item).flatMap(i => [doItem(i), daFase(f)])
+  }
+  if (m.marco !== 'fechamento') return []
+  return [...leva.tickets.filter(t => t.fimEm != null).flatMap(doTicket), ...fechados.map(doItem), ...[...new Set(fechados.map(i => i.fase))].map(daFase)]
+}
+// Os tokens medidos (a chave pelo numero) nos tickets, nos itens e nas fases. A chave sem medida, ou
+// com zero, guarda o que havia: a leva gravada pelo plugin 1.25.0 nao tem as sessoes de antes, e o
+// transcript so desta sessao zeraria o ticket que ja tinha os tokens dele.
+export function comTokensMedidos(leva: Leva, medidos: Record<string, unknown>): Pick<Leva, 'tickets' | 'itens' | 'tokensDasFases'> {
+  const medido = (n: unknown): n is number => typeof n === 'number' && n > 0
+  const de = (chave: string) => {
+    const n = medidos[chave]
+    return medido(n) ? { tokens: n } : {}
+  }
+  const fases = Object.entries(medidos).flatMap(([chave, n]) => (chave.startsWith('fase:') && medido(n) ? [[chave.slice(5), n]] : []))
+  return {
+    tickets: leva.tickets.map(t => ({ ...t, ...de(`ticket:${t.id}`) })),
+    ...(leva.itens && { itens: leva.itens.map(i => ({ ...i, ...de(chaveDoItem(i)) })) }),
+    ...(fases.length > 0 && { tokensDasFases: { ...leva.tokensDasFases, ...Object.fromEntries(fases) } }),
+  }
 }
 
-function aplicarSemHora(leva: Leva | null, m: Marco, agora: number, usd: number | undefined, agentId: string | undefined, contador: number | undefined): Aplicado<Leva> | Erro | undefined {
+function aplicarSemHora(leva: Leva | null, m: Marco, agora: number, usd: number | undefined, agentId: string | undefined): Aplicado<Leva> | Erro | undefined {
   if (m.marco === 'inicio') {
     if (typeof m.documento !== 'string' || !m.documento.trim()) return { erro: 'inicio exige documento (titulo da nota ou caminho)' }
     if (m.sujos != null && !(Array.isArray(m.sujos) && m.sujos.every(s => typeof s === 'string'))) {
@@ -155,9 +195,8 @@ function aplicarSemHora(leva: Leva | null, m: Marco, agora: number, usd: number 
     case 'ticket':
       return {
         ...leva,
-        // o custo do ticket conta do primeiro inicio, como o tempo, e so no inline; os tokens, trecho a
-        // trecho e so no marco do laco principal (tokensAoAbrir)
-        tickets: leva.tickets.map(t => (t.id === String(m.ticket) ? comAgente({ ...t, estado: 'em-curso', inicioEm: t.inicioEm ?? agora, custoInicio: t.custoInicio ?? usd, tokensInicio: tokensAoAbrir(t, contador) }, agentId) : t)),
+        // o custo do ticket conta do primeiro inicio, como o tempo, e so no inline
+        tickets: leva.tickets.map(t => (t.id === String(m.ticket) ? comAgente({ ...t, estado: 'em-curso', inicioEm: t.inicioEm ?? agora, custoInicio: t.custoInicio ?? usd, trechos: abrir(trechosDe(t), agora) }, agentId) : t)),
       }
     case 'portao': {
       if (!PORTOES.includes(m.portao as string)) return { erro: `portao deve ser verde ou vermelho, veio ${m.portao}` }
@@ -170,7 +209,10 @@ function aplicarSemHora(leva: Leva | null, m: Marco, agora: number, usd: number 
       // o mesmo portao de novo (a sessao reenviando o que o agente do workflow ja marcou) guarda o
       // fim e o custo do primeiro e so acrescenta o que veio
       const veio = Object.fromEntries(Object.entries(portao).filter(([, v]) => v !== undefined))
-      const aplicado = (t: LevaTicket) => (t.estado === portao.estado && t.fimEm != null ? { ...t, ...veio, fimEm: t.fimEm } : { ...t, ...portao, ...custo(t), tokensInicio: undefined, tokens: tokensAoFechar(t, contador) })
+      const aplicado = (t: LevaTicket) => ({
+        ...(t.estado === portao.estado && t.fimEm != null ? { ...t, ...veio, fimEm: t.fimEm } : { ...t, ...portao, ...custo(t) }),
+        trechos: fechar(trechosDe(t), agora),
+      })
       return { ...leva, tickets: leva.tickets.map(t => (t.id === String(m.ticket) ? comAgente(aplicado(t), agentId) : t)) }
     }
     case 'item': {
@@ -183,7 +225,7 @@ function aplicarSemHora(leva: Leva | null, m: Marco, agora: number, usd: number 
       if (m.item.trim() === FASES_COM_ITENS[f]) return { erro: `item repete o titulo do cartao (${m.item}): nomeie o passo, ex. Achados da revisao, Testes, Build` }
       // o mesmo item da mesma fase e atualizado, e guarda a hora em que comecou; o que ja
       // chega com o portao, sem ter aberto em curso, conta da entrada na fase
-      const itens = semDobra(leva.itens ?? [], f, contador)
+      const itens = leva.itens ?? []
       const velho = itens.find(i => i.fase === f && i.titulo === m.item)
       // a espera abre com espera true e fecha no marco seguinte do item, o do portao inclusive
       const parado = velho?.esperaDesde
@@ -201,11 +243,15 @@ function aplicarSemHora(leva: Leva | null, m: Marco, agora: number, usd: number 
         // o custo conta do primeiro marco em curso; o que chega com o portao nao abriu, ate reabrir
         custoInicio: velho?.custoInicio ?? (m.portao ? undefined : usd),
         custoFim: m.portao ? usd : undefined,
-        // a espera fecha o trecho de tokens, como para o relogio, e o marco seguinte sem ela abre outro
-        tokensInicio: m.portao || m.espera ? undefined : tokensAoAbrir(velho, contador, parado != null),
-        tokens: m.portao || m.espera ? tokensAoFechar(velho, contador) : velho?.tokens,
+        // a medida de antes fica ate o portao medir de novo (consultasDeTokens)
+        tokens: velho?.tokens,
       }
-      return { ...leva, itens: velho ? itens.map(i => (i === velho ? novo : i)) : [...itens, novo] }
+      // a espera e o portao fecham o trecho, como param o relogio, e o marco sem eles abre outro; o que
+      // chega ja com o portao, sem trecho nenhum, vale do inicio dele
+      const antes = trechosDe(velho)
+      const trechos = m.portao ? fechar(antes.length > 0 ? antes : [[novo.inicioEm, null]], agora) : m.espera ? fechar(antes, agora) : abrir(antes, agora)
+      const marcado = comAgente({ ...novo, agentes: velho?.agentes, trechos }, agentId)
+      return { ...leva, itens: velho ? itens.map(i => (i === velho ? marcado : i)) : [...itens, marcado] }
     }
     case 'fechamento': {
       const resumo = resumoDo(m)

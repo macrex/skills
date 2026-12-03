@@ -262,6 +262,7 @@ export const EXEMPLOS: Record<string, EntradaDaVisao> = {
         { fase: 'qualidade', titulo: 'Build', estado: 'em-curso', inicioEm: min(1) },
         { fase: 'qualidade', titulo: 'Validação do repositório', estado: 'em-curso', inicioEm: min(1), esperaDesde: min(0.5) },
       ],
+      tokensDasFases: { revisao: 460_500, correcoes: 96_000, qualidade: 940 },
     },
   },
   codigo: { ...base, aba: 'codigo', aberto: 'hooks/painel/features/nucleo.ts' },

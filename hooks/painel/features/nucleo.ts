@@ -9,9 +9,9 @@ import type { Git, GitArquivo, Grill, GrillNoPainel, Leva, LevaAgente, LevaHisto
 import { lerStatus, lerNumstat, arquivosDoStatus, lerBranches, lerCommits } from '../dominio/git.ts'
 import { FERRAMENTA, MARCOS, MARCOS_DO_GRILL, CANAIS_DO_GRILL, RONCO, FASES, PORTOES, MODOS, PERFIS, NO_HISTORICO, SKILL_DA_FASE, DA_LISTA, VIVOS, MUDAM, URL_DA_TELA, RETOMAR, FINAL_DA_TELA, FINAL_PUBLICADA } from '../dominio/vocabulario.ts'
 import type { Aba, Marco } from '../dominio/vocabulario.ts'
-import { nomeDa, somar, total, maisTokens, porcento, custoDosTokens, tabelaDeTempos, prevista } from '../dominio/formato.ts'
+import { nomeDa, somar, porcento, custoDosTokens, tabelaDeTempos, prevista } from '../dominio/formato.ts'
 import { TIME_MD, calibracao, comCalibracao, comLeva, medianas, pelaBase, previsaoDaLeva } from '../dominio/tempos.ts'
-import { novoId, semSkill, retoma, doInicio, aplicar, aplicarNoGrill, naTela, agenteDeTicket, RESUMO_MAX, COMPLETO_MAX } from '../dominio/marcos.ts'
+import { novoId, semSkill, retoma, doInicio, aplicar, aplicarNoGrill, naTela, agenteDeTicket, consultasDeTokens, comTokensMedidos, RESUMO_MAX, COMPLETO_MAX } from '../dominio/marcos.ts'
 import { vivo, idDeParar, keyDeParar, alertas } from '../dominio/alertas.ts'
 import { arquivosDoDiff } from '../dominio/diff.ts'
 import { semBarra } from '../dominio/arvore.ts'
@@ -74,9 +74,6 @@ const FILTRO = atom({ plugin: 'macrex-skills', key: 'filtro' }, '')
 const SO_ALTERADOS = atom({ plugin: 'macrex-skills', key: 'soAlterados' }, null)
 // Os tokens de cada turno desde o inicio da leva (ou da sessao, antes dela), so na sessao.
 const USO = atom({ plugin: 'macrex-skills', key: 'uso' }, {})
-// O contador de tokens da sessao, que os marcos da leva fotografam como o custo: os de cada resposta
-// do modelo com a leva aberta (turn.step), menos as do agente que ja marcou um ticket. So na sessao, e so cresce.
-const CONTADOR = atom({ plugin: 'macrex-skills', key: 'contador' }, 0)
 // A ultima medida da sessao (session.measure): o custo, o contexto e a janela de 5 h, so na sessao.
 const MEDIDA = atom({ plugin: 'macrex-skills', key: 'medida' }, null)
 // As chaves dos alertas ja avisados num toast, so na sessao: a chave que volta depois de sumir avisa de novo.
@@ -376,11 +373,8 @@ async function abrirHistorico($: EngineInterface) {
 // antes do primeiro session.measure dela. Os tickets perdem o inicio do custo: o portao do ticket
 // em curso sai sem custo, que a sessao velha nao deixou medido ate o fim. Os itens e as entradas
 // das fases andam o mesmo que o inicio da leva, para o fechado guardar o custo e a fase somar numa
-// base so; sem o inicio velho da leva, nao ha quanto andar, e eles perdem o custo. O contador de
-// tokens e do $.state e tambem recomeca: num processo novo nao ha de onde rebasear; no /clear, no
-// /resume e no hot reload ele poderia atravessar, e o plugin escolheu nao o carregar. Em todos, o
-// ticket e o item perdem o inicio do trecho em curso, e a medida deles fica cortada (null, sem tokens:
-// nem o que ja tinham somado sai sozinho); os tokens de quem nao tinha trecho em curso ficam.
+// base so; sem o inicio velho da leva, nao ha quanto andar, e eles perdem o custo. Os tokens nao
+// rebaseiam: saem do transcript de cada sessao da leva (consultasDeTokens).
 async function carregar($: EngineInterface, raiz: string, idDoGrill: string | undefined) {
   // o store devolve unknown: cada chave guarda o que o mod gravou nela
   const salva = (await $.store.get(chave(raiz))) as Leva | undefined
@@ -392,9 +386,7 @@ async function carregar($: EngineInterface, raiz: string, idDoGrill: string | un
     const entradas = salva.custoEntradas && { custoEntradas: Object.fromEntries(Object.entries(salva.custoEntradas).flatMap(([f, c]) => (andar(c) == null ? [] : [[f, andar(c)!]]))) }
     return { ...salva, custoInicio, tickets: salva.tickets.map(({ custoInicio, ...t }) => t), ...itens, ...entradas }
   }
-  const semTrecho = <T extends { tokensInicio?: number }>({ tokensInicio, ...t }: T) => (tokensInicio == null ? t : { ...t, tokens: null })
-  const semTrechoEmCurso = (l: Leva): Leva => ({ ...l, tickets: l.tickets.map(semTrecho), ...(l.itens && { itens: l.itens.map(semTrecho) }) })
-  if (salva) await update($, LEVA, () => semTrechoEmCurso(usd == null ? salva : rebaseada(salva, usd)))
+  if (salva) await update($, LEVA, () => (usd == null ? salva : rebaseada(salva, usd)))
   const historico = (await $.store.get(chaveDoHistorico(raiz))) as LevaHistorico[] | undefined
   if (historico) await update($, HISTORICO, () => historico)
   const antigo = (await $.store.get(chaveAntigaDoGrill(raiz))) as Grill | undefined
@@ -880,16 +872,28 @@ async function anotarEspera($: EngineInterface, desde: number) {
   await $.store.set(chave(await $.session.root()), nova)
   await update($, LEVA, () => nova)
 }
-// O turno do sub-agente que marcou tickets da leva aberta soma a cada um deles os tokens dele e o
-// custo, pelos tokens e o preco do modelo (o modelo fora da tabela soma so os tokens); o do laco
-// principal o custo e o contador de tokens da sessao ja medem (no inline).
+// O turno do sub-agente que marcou tickets da leva aberta soma a cada um deles o custo, pelos tokens
+// e o preco do modelo (o modelo fora da tabela nao soma); o do laco principal o custo da sessao ja
+// mede (no inline). Os tokens saem do transcript (tokensDoTranscript).
 async function custarTickets($: EngineInterface, agentId: string, uso: Parameters<typeof custoDosTokens>[0]) {
   const usd = custoDosTokens(uso)
-  const gasto = total(uso)
-  const dele = (l: Leva | null) => l != null && !l.fechada && agenteDeTicket(l, agentId)
+  const dele = (l: Leva | null) => usd != null && l != null && !l.fechada && agenteDeTicket(l, agentId)
   if (!dele(await read($, LEVA))) return
-  const leva = await update($, LEVA, l => (dele(l) ? { ...l!, tickets: l!.tickets.map(t => (t.agentes?.includes(agentId) ? { ...t, tokens: maisTokens(t.tokens, gasto), ...(usd != null && { custo: (t.custo ?? 0) + usd }) } : t)) } : l))
+  const leva = await update($, LEVA, l => (dele(l) ? { ...l!, tickets: l!.tickets.map(t => (t.agentes?.includes(agentId) ? { ...t, custo: (t.custo ?? 0) + usd! } : t)) } : l))
   if (leva) await $.store.set(chave(await $.session.root()), leva)
+}
+// Os tokens que o marco mede no transcript da sessao e dos agentes (hooks/tokens-do-transcript.js,
+// que le acima do teto do $.fs.read), numa chamada so; falha do script ou saida ilegivel = sem tokens.
+async function tokensDoTranscript($: EngineInterface, leva: Leva, m: Marco): Promise<Record<string, unknown>> {
+  const consultas = consultasDeTokens(leva, m)
+  if (consultas.length === 0) return {}
+  const r = await $.process.run(['node', `${$.plugin.root}/hooks/tokens-do-transcript.js`], { stdin: JSON.stringify({ sessoes: leva.sessoes ?? [], consultas }) }).catch(() => ({ exitCode: 1, stdout: '' }))
+  try {
+    const medidos: unknown = r.exitCode === 0 ? JSON.parse(r.stdout) : {}
+    return medidos && typeof medidos === 'object' ? (medidos as Record<string, unknown>) : {}
+  } catch {
+    return {}
+  }
 }
 // Avisa num toast os alertas novos e redesenha a faixa quando a lista muda; diz se ha algum.
 async function alertar($: EngineInterface) {
@@ -1117,11 +1121,9 @@ export function registrarMarcosEGrill(on: On, ctx: Contexto) {
     const noInline = ['ticket', 'portao'].includes(e.marco) && antes?.modo === 'inline'
     const comUsd = ['inicio', 'fase', 'item', 'fechamento'].includes(e.marco) || noInline
     const usd = comUsd ? await $.session.usage().then(u => u.cost?.usd, () => undefined) : undefined
-    // o contador de tokens da sessao, que o item fotografa e, no inline, o ticket que o laco principal
-    // marca: o que um sub-agente marca soma os turnos dele (custarTickets), e os dois juntos contariam dobrado
-    const comContador = e.marco === 'item' || (noInline && !chamada.agentId)
-    const contador = comContador ? await read($, CONTADOR) : undefined
-    const leva = aplicar(antes, e, await $.clock.now(), usd, chamada.agentId, contador)!
+    // a sessao que marca entra nas da leva, cujos transcripts os tokens leem
+    const sessao = await $.session.id().catch(() => undefined)
+    const leva = aplicar(antes, e, await $.clock.now(), usd, chamada.agentId, sessao)!
     // deny e a forma de um hook devolver erro de ferramenta: o modelo recebe o texto como erro
     if (leva.erro) return { deny: leva.erro }
     // o marco tickets da a previsao dos tickets pela base do time.md do vault e calcula a da leva pelas ondas
@@ -1165,6 +1167,7 @@ export function registrarMarcosEGrill(on: On, ctx: Contexto) {
     const avisa = e.marco === 'fase' && comAgentes && janela >= 90 && !leva.avisoDaJanela
     // o objeto e novo, o aplicar acabou de cria-lo
     if (avisa) leva.avisoDaJanela = true
+    Object.assign(leva, comTokensMedidos(leva, await tokensDoTranscript($, leva, e)))
     const raiz = await $.session.root()
     await $.store.set(chave(raiz), leva)
     await update($, LEVA, () => leva)
@@ -1295,7 +1298,7 @@ export function registrarMarcosEGrill(on: On, ctx: Contexto) {
   })
 }
 
-// a permissao pendente, cada resposta do modelo e o fim de cada turno
+// a permissao pendente e o fim de cada turno
 export function registrarPermissaoETurno(on: On) {
   // o pedido de permissao acende o alerta; o mod so observa, a decisao segue com o Claude Code
   on('classic.PermissionRequest', async ($, e, next) => {
@@ -1322,24 +1325,7 @@ export function registrarPermissaoETurno(on: On) {
     return next(e)
   })
 
-  // cada resposta do modelo, do principal ou de um sub-agente, soma o uso dela ao contador de tokens
-  // da sessao: o turn.complete so chega no fim do turno, e varios tickets e itens cabem num so. So com
-  // a leva aberta; a do agente que ja marcou um ticket fica fora, que o turno dele vai ao ticket (custarTickets)
-  // shortcut: as respostas do agente ate ele marcar o ticket entram no contador e, pelo turno dele, de novo no ticket; ligar o agente ao ticket ja no Agent que o abre, se o desvio pesar
-  // shortcut: a resposta que emite um marco cai antes ou depois da fotografia dele, como no custo: a API nao diz a ordem do turn.step contra o tool.call; acertar a fotografia pela ordem, se ela passar a dizer
-  on('turn.step', async function* ($, e, next) {
-    const r = yield* next(e)
-    if (!r.usage) return r
-    const { agentId } = e
-    const leva = await read($, LEVA)
-    if (leva && !leva.fechada && !(agentId && agenteDeTicket(leva, agentId))) {
-      const gasto = total(r.usage)
-      await update($, CONTADOR, n => n + gasto)
-    }
-    return r
-  })
-
-  // o fim de cada turno: soma os tokens do loop para a aba Uso e os tokens e o custo do sub-agente aos tickets
+  // o fim de cada turno: soma os tokens do loop para a aba Uso e o custo do sub-agente aos tickets
   // dele, fecha o sub-agente em background e apaga a permissao pendente; o do principal com a leva
   // aberta marca a hora em que ele parou
   on('turn.complete', async ($, e, next) => {

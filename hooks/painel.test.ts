@@ -41,16 +41,34 @@ function mundo($: Engine, on: On, store: Record<string, unknown> = {}, cwd = 'D:
 
 const segundos = (n: number) => n * 1000
 
-// As respostas do modelo sob o mod: cada turn.step devolve `tokens` de uso, espalhados pelas quatro
-// contagens, no laco principal ou no do sub-agente `agentId`.
-function respostas($: Engine, on: On) {
-  let total = 0
-  on('turn.step', async function* ($, e) {
-    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'end_turn' as const, usage: { model: 'claude-opus-5-5', input_tokens: 1, output_tokens: 2, cache_read_input_tokens: total - 6, cache_creation_input_tokens: 3 } }
+// O transcript da leva sob o mod: `resposta(tokens, agentId?)` grava uma resposta do modelo na hora do
+// relogio, na sessao atual, do laco principal ou do sub-agente, e o script dos tokens responde as
+// consultas do marco como o hooks/tokens-do-transcript.js; `pedidos` guarda o que o marco mandou,
+// `sessao(id)` troca a sessao que marca e grava, e `falhar()` faz o script sair com erro.
+type Consulta = { chave: string; agentes?: string[]; fora?: string[]; janelas?: [number, number][] }
+function transcript(on: On, relogio: { now: () => number }) {
+  let atual = 's1'
+  let falha = false
+  const respostas: { sessao: string; agente?: string; em: number; tokens: number }[] = []
+  const pedidos: { sessoes: string[]; consultas: Consulta[] }[] = []
+  const dela = (sessoes: string[], c: Consulta) => (r: (typeof respostas)[number]) =>
+    sessoes.includes(r.sessao) &&
+    (c.agentes ? r.agente != null && c.agentes.includes(r.agente) : r.agente == null || !c.fora?.includes(r.agente)) &&
+    (!c.janelas || c.janelas.some(([a, b]) => r.em >= a && r.em <= b))
+  on('session.id', () => ({ value: atual }))
+  on('process.run', ($, e) => {
+    const fim = { stderr: '', isStdoutTruncated: false, isStderrTruncated: false }
+    if (!/tokens-do-transcript\.js$/.test(e.argv[1] ?? '')) return { value: { ...fim, exitCode: 1, stdout: '' } }
+    const pedido = JSON.parse(e.init?.stdin ?? '') as (typeof pedidos)[number]
+    pedidos.push(pedido)
+    const medidos = Object.fromEntries(pedido.consultas.map(c => [c.chave, respostas.filter(dela(pedido.sessoes, c)).reduce((n, r) => n + r.tokens, 0)]))
+    return { value: { ...fim, exitCode: falha ? 1 : 0, stdout: falha ? '' : JSON.stringify(medidos) } }
   })
-  return async (tokens: number, agentId?: string) => {
-    total = tokens
-    for await (const _ of $.turn.step({ turnId: 't', index: 0, model: 'claude-opus-5-5', messageCount: 1, ...(agentId && { agentId }) })) { /* a resposta inteira */ }
+  return {
+    pedidos,
+    sessao: (id: string) => { atual = id },
+    falhar: () => { falha = true },
+    resposta: (tokens: number, agentId?: string) => { respostas.push({ sessao: atual, ...(agentId && { agente: agentId }), em: relogio.now(), tokens }) },
   }
 }
 
@@ -3590,6 +3608,7 @@ describe('painel da leva', () => {
 
   test('a aba Execucao junta os tickets por onda, cada um com o agente dele (o modelo e, vivo, o estado e o Parar), o tempo contra o previsto, o custo e os tokens, e a conciliacao embaixo dos tickets da onda', async ($, on) => {
     const { relogio, marco } = mundo($, on)
+    const { resposta } = transcript(on, relogio)
     const ids: Record<string, string> = { 'sonnet-01': 'a1', 'sonnet-02': 'a2' }
     on('tool.call', { tool: 'Agent' }, ($, e) => ({ result: { status: 'async_launched', agentId: ids[e.name] } }) as never)
     on('turn.complete', () => ({ text: '' }))
@@ -3601,6 +3620,7 @@ describe('painel da leva', () => {
     await marco({ marco: 'fase', fase: 'implement', modo: 'sub-agents' })
     await agente('sonnet-01')
     await doAgente('a1', { marco: 'ticket', ticket: '01' })
+    resposta(560_000, 'a1')
     await relogio.advance(segundos(90))
     await doAgente('a1', { marco: 'portao', ticket: '01', portao: 'verde', testes: '3/3' })
     // Sonnet 5.5: 20k de saida a US$ 10, 0,5M lido a US$ 0,20 e 40k escritos no cache a 1,25 x US$ 2
@@ -3631,122 +3651,145 @@ describe('painel da leva', () => {
     expect(await ui.find({ type: 'Text', text: /^Fora dos tickets$/ })).toBeUndefined()
   })
 
-  test('a aba Execucao mostra os tokens do ticket do inline e de cada item: o que as respostas do modelo gastaram entre o marco que abre e o do portao', async ($, on) => {
+  test('a aba Execucao mostra os tokens do ticket do inline e de cada item: os do transcript da sessao entre o marco que abre e o do portao, com os sub-agentes fora dos tickets', async ($, on) => {
     const { marco, relogio } = mundo($, on)
-    const resposta = respostas($, on)
+    const { resposta, pedidos } = transcript(on, relogio)
     await marco({ marco: 'inicio', documento: 'doc' })
     await marco({ marco: 'tickets', tickets: TICKETS })
     await marco({ marco: 'fase', fase: 'implement', modo: 'inline' })
     // a resposta de antes do ticket nao e de nenhum
-    await resposta(5000)
+    resposta(5000)
+    await relogio.advance(segundos(1))
+    const comeco = relogio.now()
     await marco({ marco: 'ticket', ticket: '01' })
-    await resposta(1200)
+    resposta(1200)
     // o sub-agente que nao marcou ticket trabalha para o que esta aberto
-    await resposta(300, 'explorador')
+    resposta(300, 'explorador')
     await relogio.advance(segundos(5))
     await marco({ marco: 'portao', ticket: '01', portao: 'vermelho' })
-    await resposta(700)
+    // o reparo logo em seguida abre outro trecho, e o ticket mede a uniao dos dois
+    await marco({ marco: 'ticket', ticket: '01' })
+    resposta(500)
+    await marco({ marco: 'portao', ticket: '01', portao: 'verde', reparos: 1 })
+    expect(pedidos.at(-1)!.consultas).toEqual([{ chave: 'ticket:01', fora: [], janelas: [[comeco, comeco + segundos(5)], [comeco + segundos(5), comeco + segundos(5)]] }])
+    await relogio.advance(segundos(1))
     // sem resposta nenhuma entre os dois marcos, o ticket fica sem a contagem
     await marco({ marco: 'ticket', ticket: '02' })
     await marco({ marco: 'portao', ticket: '02', portao: 'verde' })
-    // o ticket que recomeca (o reparo) soma o trecho novo ao que ja tinha
-    await marco({ marco: 'ticket', ticket: '01' })
-    await resposta(500)
-    await marco({ marco: 'portao', ticket: '01', portao: 'verde', reparos: 1 })
+    await relogio.advance(segundos(1))
+    resposta(700)
+    await relogio.advance(segundos(1))
     await marco({ marco: 'fase', fase: 'revisao' })
     await marco({ marco: 'item', item: 'Standards' })
-    await resposta(40_000, 'revisor')
-    await resposta(2500)
+    resposta(40_000, 'revisor')
+    resposta(2500)
     await relogio.advance(segundos(9))
     await marco({ marco: 'item', item: 'Standards', portao: 'verde', detalhe: '2 achados' })
-    // o item que chega ja com o portao nao abriu: sem a contagem
+    // o item que chega ja com o portao, sem resposta no tempo dele, fica sem a contagem
     await marco({ marco: 'item', fase: 'correcoes', item: 'Ajustes', portao: 'verde' })
     const ui = await $.ui.mount(PANE)
     await ui.press({ key: 'aba:execucao' })
     const q = await quadro(ui)
     expect(q).toMatch(/01 \] {2}Mod do painel {2,}1 reparo {2}✓\n5s {2}2,0k tokens\n/)
     expect(q).toMatch(/02 \] {2}Ferramenta faz_marco {2,}✓\n0s\n/)
-    expect(q).toMatch(/\nStandards {2,}2 achados ✓ {2}42,5k tokens {2,}9s\n/)
+    expect(q).toMatch(/\nRevisão · 42,5k tokens\nStandards {2,}2 achados ✓ {2}42,5k tokens {2,}9s\n/)
     expect(q).toMatch(/\nAjustes {2,}✓ {2,}0s$/)
   })
 
-  test('os tokens do ticket que um sub-agente marca sao os dos turnos dele, mesmo no inline, e as respostas dele ficam fora do item aberto ao mesmo tempo', async ($, on) => {
-    const { marco } = mundo($, on)
-    const resposta = respostas($, on)
+  test('os tokens do ticket que um sub-agente marca sao os do transcript dele, mesmo no inline, e o fechamento refaz a medida com os de depois do portao; as respostas dele ficam fora do item aberto ao mesmo tempo', async ($, on) => {
+    const { marco, relogio } = mundo($, on)
+    const { resposta, pedidos } = transcript(on, relogio)
     on('turn.complete', () => ({ text: '' }))
     const doAgente = (agentId: string, input: Record<string, unknown>) => $.tool.call({ tool: MARCO, agentId, ...input } as never)
     const turno = (agentId: string, model: string, saida: number) =>
       $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't', reason: 'answer', agentId, usage: { model, input_tokens: 0, output_tokens: saida, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } as never)
     await marco({ marco: 'inicio', documento: 'doc' })
     await marco({ marco: 'tickets', tickets: TICKETS })
-    // no inline, o ticket que o sub-agente marca nao conta pelo contador da sessao: o que o laco principal
-    // gasta enquanto ele roda nao e do ticket
     await marco({ marco: 'fase', fase: 'implement', modo: 'inline' })
     await doAgente('a1', { marco: 'ticket', ticket: '01' })
     await doAgente('a2', { marco: 'ticket', ticket: '02' })
-    // a conciliacao aberta enquanto o agente do ticket 02 ainda trabalha: as respostas dele sao do ticket
+    await relogio.advance(segundos(1))
+    // a conciliacao aberta enquanto os agentes dos tickets trabalham: as respostas deles sao dos tickets
     await marco({ marco: 'item', item: 'Conciliação 1' })
-    await resposta(8000, 'a2')
-    await resposta(1500)
+    resposta(8000, 'a2')
+    resposta(1500)
+    resposta(20_000, 'a1')
+    await relogio.advance(segundos(1))
     await marco({ marco: 'item', item: 'Conciliação 1', portao: 'verde' })
     await doAgente('a1', { marco: 'portao', ticket: '01', portao: 'verde' })
-    // os turnos do mesmo agente somam; o modelo fora da tabela de precos soma os tokens sem o custo
+    // o ticket do agente e o arquivo dele, sem janela: a primeira resposta vem antes do marco ticket
+    expect(pedidos.at(-1)!.consultas).toEqual([{ chave: 'ticket:01', agentes: ['a1'] }])
+    // o turno que termina depois do portao: o custo soma na hora, os tokens so no fechamento; o modelo
+    // fora da tabela de precos nao soma custo
+    resposta(4000, 'a1')
     await turno('a1', 'claude-sonnet-5-5', 20_000)
     await turno('a1', 'claude-sonnet-5-5', 4_000)
     await turno('a2', 'modelo-novo', 8_000)
     const ui = await $.ui.mount(PANE)
     await ui.press({ key: 'aba:execucao' })
-    const q = await quadro(ui)
-    expect(q).toMatch(/01 \] {2}Mod do painel {2,}✓\n0s {2}US\$ 0,24 {2}24,0k tokens\n/)
-    expect(q).toMatch(/02 \] {2}Ferramenta faz_marco {2,}em curso ◐\n0s {2}8,0k tokens\n/)
-    expect(q).toMatch(/\nConciliação 1 {2,}✓ {2}1,5k tokens {2,}0s$/)
+    let q = await quadro(ui)
+    expect(q).toMatch(/01 \] {2}Mod do painel {2,}✓\n2s {2}US\$ 0,24 {2}20,0k tokens\n/)
+    // o ticket em curso fica sem contagem ao vivo
+    expect(q).toMatch(/02 \] {2}Ferramenta faz_marco {2,}em curso ◐\n2s\n/)
+    expect(q).toMatch(/\nConciliação 1 {2,}✓ {2}1,5k tokens {2,}1s$/)
+    await marco({ marco: 'fechamento' })
+    await ui.redraw()
+    q = await quadro(ui)
+    expect(q).toMatch(/01 \] {2}Mod do painel {2,}✓\n2s {2}US\$ 0,24 {2}24,0k tokens\n/)
+    expect(pedidos.at(-1)!.consultas.map(c => c.chave)).toEqual(['ticket:01', 'item:implement:Conciliação 1', 'fase:implement'])
   })
 
-  test('no inline, o ticket que o sub-agente abre e a sessao fecha guarda os tokens dos turnos dele, ate os do turno que termina depois do portao', async ($, on) => {
-    const { marco } = mundo($, on)
-    const resposta = respostas($, on)
+  test('no inline, o ticket que o sub-agente abre e a sessao fecha guarda os tokens do agente, sem os do laco principal', async ($, on) => {
+    const { marco, relogio } = mundo($, on)
+    const { resposta } = transcript(on, relogio)
     on('turn.complete', () => ({ text: '' }))
-    const turno = (agentId: string, saida: number) =>
-      $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't', reason: 'answer', agentId, usage: { model: 'claude-sonnet-5-5', input_tokens: 0, output_tokens: saida, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } as never)
     await marco({ marco: 'inicio', documento: 'doc' })
     await marco({ marco: 'tickets', tickets: TICKETS })
     await marco({ marco: 'fase', fase: 'implement', modo: 'inline' })
     await $.tool.call({ tool: MARCO, agentId: 'a1', marco: 'ticket', ticket: '01' } as never)
     // o que o laco principal gasta enquanto o agente roda nao e do ticket
-    await resposta(9000)
-    await turno('a1', 20_000)
+    resposta(9000)
+    resposta(20_000, 'a1')
+    await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't', reason: 'answer', agentId: 'a1', usage: { model: 'claude-sonnet-5-5', input_tokens: 0, output_tokens: 20_000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } as never)
     // o agente parou sem marcar: a sessao marca o portao vermelho dele
     await marco({ marco: 'portao', ticket: '01', portao: 'vermelho' })
     const ui = await $.ui.mount(PANE)
     await ui.press({ key: 'aba:execucao' })
     expect(await quadro(ui)).toMatch(/01 \] {2}Mod do painel {2,}✗\n0s {2}US\$ 0,20 {2}20,0k tokens\n/)
-    await turno('a1', 4_000)
-    expect(await quadro(ui)).toMatch(/01 \] {2}Mod do painel {2,}✗\n0s {2}US\$ 0,24 {2}24,0k tokens\n/)
   })
 
   test('os itens que rodam juntos na fase ficam sem os tokens de cada um, e o titulo do cartao mostra o total da fase, sem contar dobrado o que os dois dividiram', async ($, on) => {
     const { marco, relogio } = mundo($, on)
-    const resposta = respostas($, on)
+    const { resposta, pedidos } = transcript(on, relogio)
     await marco({ marco: 'inicio', documento: 'doc' })
     await marco({ marco: 'fase', fase: 'implement', modo: 'inline' })
     await marco({ marco: 'fase', fase: 'revisao' })
+    await relogio.advance(segundos(1))
+    const comeco = relogio.now()
     // os dois eixos da revisao abrem juntos, cada um no sub-agente dele
     await marco({ marco: 'item', item: 'Standards' })
-    await resposta(1000)
+    resposta(1000)
     await marco({ marco: 'item', item: 'Spec' })
-    await resposta(40_000, 'r1')
-    await resposta(30_000, 'r2')
+    resposta(40_000, 'r1')
+    resposta(30_000, 'r2')
     await relogio.advance(segundos(60))
     await marco({ marco: 'item', item: 'Standards', portao: 'verde', detalhe: '6 achados' })
-    await resposta(6500, 'r2')
+    resposta(6500, 'r2')
     await relogio.advance(segundos(30))
     await marco({ marco: 'item', item: 'Spec', portao: 'verde', detalhe: '2 achados' })
+    // o total da fase e a uniao das janelas dos itens fechados: o que os dois dividiram conta uma vez
+    expect(pedidos.at(-1)!.consultas).toEqual([
+      { chave: 'item:revisao:Spec', fora: [], janelas: [[comeco, comeco + segundos(90)]] },
+      { chave: 'fase:revisao', fora: [], janelas: [[comeco, comeco + segundos(60)], [comeco, comeco + segundos(90)]] },
+    ])
+    await relogio.advance(segundos(1))
     // o que vem depois do ultimo portao nao e da fase
-    await resposta(5000)
+    resposta(5000)
+    await relogio.advance(segundos(1))
     // as correcoes, com um item so: o total da fase e o dele
     await marco({ marco: 'fase', fase: 'correcoes' })
     await marco({ marco: 'item', item: 'Ajustes' })
-    await resposta(2500)
+    resposta(2500)
     await marco({ marco: 'item', item: 'Ajustes', portao: 'verde' })
     const ui = await $.ui.mount(PANE)
     await ui.press({ key: 'aba:execucao' })
@@ -3755,75 +3798,166 @@ describe('painel da leva', () => {
     expect(q).toMatch(/\nCorreções · 2,5k tokens\nAjustes {2,}✓ {2}2,5k tokens {2,}0s$/)
   })
 
-  test('o item em espera para de somar tokens, como o relogio dele, e volta a somar no marco seguinte', async ($, on) => {
+  test('no inline, o reparo que vem depois de outro ticket mede so os trechos em que o ticket esteve aberto: o ticket do meio fica fora da conta do primeiro', async ($, on) => {
     const { marco, relogio } = mundo($, on)
-    const resposta = respostas($, on)
+    const { resposta, pedidos } = transcript(on, relogio)
+    await marco({ marco: 'inicio', documento: 'doc' })
+    await marco({ marco: 'tickets', tickets: TICKETS })
+    await marco({ marco: 'fase', fase: 'implement', modo: 'inline' })
+    await relogio.advance(segundos(1))
+    const t0 = relogio.now()
+    await marco({ marco: 'ticket', ticket: '01' })
+    resposta(1000)
+    await relogio.advance(segundos(2))
+    await marco({ marco: 'portao', ticket: '01', portao: 'vermelho' })
+    await relogio.advance(segundos(1))
+    await marco({ marco: 'ticket', ticket: '02' })
+    resposta(7000)
+    await relogio.advance(segundos(3))
+    await marco({ marco: 'portao', ticket: '02', portao: 'verde' })
+    await relogio.advance(segundos(1))
+    await marco({ marco: 'ticket', ticket: '01' })
+    resposta(500)
+    await relogio.advance(segundos(2))
+    await marco({ marco: 'portao', ticket: '01', portao: 'verde', reparos: 1 })
+    expect(pedidos.at(-1)!.consultas).toEqual([{ chave: 'ticket:01', fora: [], janelas: [[t0, t0 + segundos(2)], [t0 + segundos(7), t0 + segundos(9)]] }])
+    const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
+    const q = await quadro(ui)
+    expect(q).toMatch(/01 \] {2}Mod do painel {2,}1 reparo {2}✓\n9s {2}1,5k tokens\n/)
+    expect(q).toMatch(/02 \] {2}Ferramenta faz_marco {2,}✓\n3s {2}7,0k tokens(\n|$)/)
+  })
+
+  test('o item que a sessao poe em espera fecha o trecho dele, e a volta abre outro: o que o laco principal gasta na espera fica fora; o marco repetido com o trecho aberto nao abre outro', async ($, on) => {
+    const { marco, relogio } = mundo($, on)
+    const { resposta, pedidos } = transcript(on, relogio)
     await marco({ marco: 'inicio', documento: 'doc' })
     await marco({ marco: 'tickets', tickets: TICKETS })
     await marco({ marco: 'fase', fase: 'implement', modo: 'sub-agents' })
+    await relogio.advance(segundos(1))
+    const t0 = relogio.now()
     await marco({ marco: 'item', item: 'Conciliação 1' })
-    await resposta(1000)
-    await relogio.advance(segundos(10))
+    resposta(1000)
+    await relogio.advance(segundos(4))
+    await marco({ marco: 'item', item: 'Conciliação 1', detalhe: '1/2' })
+    await relogio.advance(segundos(6))
     // a conciliacao espera o ticket seguinte: o que o laco principal gasta ate ele pousar nao e dela
     await marco({ marco: 'item', item: 'Conciliação 1', espera: true, detalhe: 'esperando 02' })
-    await resposta(90_000)
+    await relogio.advance(segundos(1))
+    resposta(90_000)
     await relogio.advance(segundos(300))
     await marco({ marco: 'item', item: 'Conciliação 1' })
-    await resposta(1500)
+    resposta(1500)
     await relogio.advance(segundos(5))
     await marco({ marco: 'item', item: 'Conciliação 1', portao: 'verde', detalhe: '2/2' })
+    const janelas = [[t0, t0 + segundos(10)], [t0 + segundos(311), t0 + segundos(316)]]
+    expect(pedidos.at(-1)!.consultas).toEqual([{ chave: 'item:implement:Conciliação 1', fora: [], janelas }, { chave: 'fase:implement', fora: [], janelas }])
     const ui = await $.ui.mount(PANE)
     await ui.press({ key: 'aba:execucao' })
     expect(await quadro(ui)).toMatch(/\nConciliação 1 {2,}2\/2 ✓ {2}2,5k tokens {2,}15s$/)
   })
 
-  test('a troca de sessao no meio tira os tokens do ticket e do item em curso, que nao saem pela metade nem negativos; o fechado guarda os dele', async ($, on) => {
+  test('a leva gravada sem os trechos mede o ticket e o item como antes, do inicio ao fim, e o trecho novo soma a eles', async ($, on) => {
+    // o ticket 01 fechado, o 02 em curso e a conciliacao em espera desde 5 s, todos sem trechos
+    const tickets = [
+      { id: '01', titulo: 'Mod do painel', estado: 'verde', inicioEm: 0, fimEm: segundos(1) },
+      { id: '02', titulo: 'Ferramenta faz_marco', estado: 'em-curso', inicioEm: segundos(2) },
+    ]
+    const itens = [{ fase: 'implement', titulo: 'Conciliação 1', estado: 'em-curso', inicioEm: segundos(2), esperaDesde: segundos(5) }]
+    const leva = { documento: 'doc', fase: 'implement', fases: ['spec', 'implement'], entradas: {}, inicio: 0, tickets, itens, sujos: [], fechada: false, modo: 'inline' }
+    const { marco, sessao, relogio } = mundo($, on, { 'leva:D:/ws/a': leva })
+    const { pedidos } = transcript(on, relogio)
+    await relogio.advance(segundos(60))
+    await sessao()
+    await marco({ marco: 'portao', ticket: '02', portao: 'verde' })
+    expect(pedidos.at(-1)!.consultas).toEqual([{ chave: 'ticket:02', fora: [], janelas: [[segundos(2), segundos(60)]] }])
+    await marco({ marco: 'item', item: 'Conciliação 1' })
+    await relogio.advance(segundos(1))
+    await marco({ marco: 'item', item: 'Conciliação 1', portao: 'verde' })
+    expect(pedidos.at(-1)!.consultas[0]).toEqual({ chave: 'item:implement:Conciliação 1', fora: [], janelas: [[segundos(2), segundos(5)], [segundos(60), segundos(61)]] })
+    await marco({ marco: 'fechamento' })
+    expect(pedidos.at(-1)!.consultas[0]).toEqual({ chave: 'ticket:01', fora: [], janelas: [[0, segundos(1)]] })
+  })
+
+  test('o script dos tokens que falha deixa o ticket e o item sem tokens, e o marco segue sem erro', async ($, on) => {
+    const { marco, relogio } = mundo($, on)
+    const { resposta, falhar } = transcript(on, relogio)
+    falhar()
+    await marco({ marco: 'inicio', documento: 'doc' })
+    await marco({ marco: 'tickets', tickets: TICKETS })
+    await marco({ marco: 'fase', fase: 'implement', modo: 'inline' })
+    await marco({ marco: 'ticket', ticket: '01' })
+    resposta(4000)
+    await relogio.advance(segundos(2))
+    expect(JSON.stringify(await marco({ marco: 'portao', ticket: '01', portao: 'verde' }))).toContain('marco registrado')
+    await marco({ marco: 'item', item: 'Conciliação 1' })
+    resposta(1000)
+    expect(JSON.stringify(await marco({ marco: 'item', item: 'Conciliação 1', portao: 'verde' }))).toContain('marco registrado')
+    const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
+    const q = await quadro(ui)
+    expect(q).toMatch(/01 \] {2}Mod do painel {2,}✓\n2s\n/)
+    expect(q).not.toMatch(/tokens/)
+  })
+
+  test('a leva que atravessa a troca de sessao mede os tokens nos transcripts das duas: o ticket que andou nas duas soma o de cada uma', async ($, on) => {
     const novaSessao = estadoPorSessao(on)
     const { marco, sessao, relogio } = mundo($, on)
-    const resposta = respostas($, on)
+    const t = transcript(on, relogio)
     await sessao()
     await marco({ marco: 'inicio', documento: 'doc' })
     await marco({ marco: 'tickets', tickets: TICKETS })
     await marco({ marco: 'fase', fase: 'implement', modo: 'inline' })
     await marco({ marco: 'ticket', ticket: '01' })
-    await resposta(4000)
+    t.resposta(4000)
+    await relogio.advance(segundos(1))
     await marco({ marco: 'portao', ticket: '01', portao: 'verde' })
+    await relogio.advance(segundos(1))
     await marco({ marco: 'ticket', ticket: '02' })
-    await resposta(9000)
-    await marco({ marco: 'fase', fase: 'revisao' })
-    await marco({ marco: 'item', item: 'Standards' })
-    await resposta(1000)
-    // a sessao nova recomeca a contagem dela: o que o ticket e o item gastaram ate ali ninguem mais sabe
+    t.resposta(9000)
+    await relogio.advance(segundos(1))
+    // a sessao nova, pelo /clear ou pela retomada, grava noutro transcript
     novaSessao()
+    t.sessao('s2')
     await sessao()
     await marco({ marco: 'inicio', documento: 'doc' })
-    await marco({ marco: 'ticket', ticket: '02' })
-    await resposta(500)
+    t.resposta(500)
+    await relogio.advance(segundos(1))
     await marco({ marco: 'portao', ticket: '02', portao: 'verde' })
+    expect(t.pedidos.at(-1)!.sessoes).toEqual(['s1', 's2'])
+    await marco({ marco: 'fase', fase: 'revisao' })
     await marco({ marco: 'item', item: 'Standards' })
-    await resposta(300)
-    await relogio.advance(segundos(2))
-    await marco({ marco: 'item', item: 'Standards', portao: 'verde' })
-    // o item que abre na sessao nova e medido nela
-    await marco({ marco: 'item', item: 'Spec' })
-    await resposta(700)
+    t.resposta(700)
     await relogio.advance(segundos(3))
-    await marco({ marco: 'item', item: 'Spec', portao: 'verde' })
-    // o ticket cortado que recomeca depois segue sem tokens: o trecho novo sozinho seria a metade
-    await marco({ marco: 'ticket', ticket: '02' })
-    await resposta(2000)
-    await marco({ marco: 'portao', ticket: '02', portao: 'verde', reparos: 1 })
+    await marco({ marco: 'item', item: 'Standards', portao: 'verde' })
     const ui = await $.ui.mount(PANE)
     // o estado simulado nao avisa quem le: o teste redesenha depois da troca
     await ui.press({ key: 'aba:execucao' })
     await ui.redraw()
     const q = await quadro(ui)
-    expect(q).toMatch(/01 \] {2}Mod do painel {2,}✓\n0s {2}4,0k tokens\n/)
-    expect(q).toMatch(/02 \] {2}Ferramenta faz_marco {2,}1 reparo {2}✓\n\d+s\n/)
-    // a fase com um item cortado tambem fica sem o total: so com o Spec, ele sairia pela metade
-    expect(q).toMatch(/\nRevisão\nStandards {2,}✓ {2,}2s\n/)
-    expect(q).toMatch(/\nSpec {2,}✓ {2}700 tokens {2,}3s$/)
-    expect(q.match(/tokens/g)).toHaveLength(2)
+    expect(q).toMatch(/01 \] {2}Mod do painel {2,}✓\n1s {2}4,0k tokens\n/)
+    expect(q).toMatch(/02 \] {2}Ferramenta faz_marco {2,}✓\n2s {2}9,5k tokens\n/)
+    expect(q).toMatch(/\nStandards {2,}✓ {2}700 tokens {2,}3s$/)
+  })
+
+  test('a leva gravada pelo plugin 1.25.0, sem as sessoes, guarda no fechamento os tokens que o transcript desta sessao nao alcanca, e a medida cortada (null) segue sem tokens', async ($, on) => {
+    const tickets = [
+      { id: '01', titulo: 'Mod do painel', estado: 'verde', inicioEm: 0, fimEm: segundos(1), tokens: 4000, tokensInicio: undefined },
+      { id: '02', titulo: 'Ferramenta faz_marco', estado: 'verde', inicioEm: segundos(1), fimEm: segundos(2), tokens: null },
+    ]
+    const leva = { documento: 'doc', fase: 'qualidade', fases: ['spec', 'implement', 'qualidade'], entradas: {}, inicio: 0, tickets, sujos: [], fechada: false, modo: 'inline' }
+    const { marco, sessao, relogio } = mundo($, on, { 'leva:D:/ws/a': leva })
+    const { resposta, pedidos } = transcript(on, relogio)
+    await relogio.advance(segundos(60))
+    await sessao()
+    resposta(900)
+    await marco({ marco: 'fechamento' })
+    expect(pedidos.at(-1)!.sessoes).toEqual(['s1'])
+    const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
+    const q = await quadro(ui)
+    expect(q).toMatch(/01 \] {2}Mod do painel {2,}✓\n1s {2}4,0k tokens\n/)
+    expect(q).toMatch(/02 \] {2}Ferramenta faz_marco {2,}✓\n1s$/)
   })
 
   test('os tickets abertos na aba Execucao atravessam o /clear e o /resume', async ($, on) => {
@@ -4011,8 +4145,9 @@ describe('painel da leva', () => {
     expect(await ui.find({ text: /US\$/ })).toBeUndefined()
   })
 
-  test('no workflow, o ticket mostra o custo dos turnos do agente que o marcou, pelos tokens e o preco do modelo, e os tokens deles; o laco principal fica fora, e o modelo sem preco soma so os tokens', async ($, on) => {
+  test('no workflow, o ticket mostra o custo dos turnos do agente que o marcou, pelos tokens e o preco do modelo, e os tokens do transcript dele; o laco principal fica fora, e o modelo sem preco nao soma custo', async ($, on) => {
     const { marco, relogio } = mundo($, on)
+    const { resposta } = transcript(on, relogio)
     on('turn.complete', () => ({ text: '' }))
     const turno = (model: string, entrada: number, saida: number, lido: number, criado: number, agentId?: string) =>
       $.turn.complete({
@@ -4025,6 +4160,10 @@ describe('painel da leva', () => {
     await marco({ marco: 'fase', fase: 'implement', modo: 'workflow' })
     await doAgente('a1', { marco: 'ticket', ticket: '01' })
     await doAgente('a2', { marco: 'ticket', ticket: '02' })
+    resposta(1_110_000, 'a1')
+    resposta(1_000_000, 'a1')
+    resposta(560_000, 'a2')
+    resposta(1_000_000)
     await relogio.advance(segundos(60))
     await doAgente('a1', { marco: 'portao', ticket: '01', portao: 'verde' })
     await doAgente('a2', { marco: 'portao', ticket: '02', portao: 'verde' })
