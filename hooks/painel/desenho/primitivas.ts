@@ -32,6 +32,8 @@ export type Acoes = {
   abrirHistorico: () => unknown
   clear: () => unknown
   executar: (texto: string) => unknown
+  // o grill no painel: cada botao e campo da rodada e da tela final leva a acao na key (rodada:<acao>[:<argumento>], final:<acao>[:<indice>]), e o campo, o texto
+  grill: (key: string, texto?: string) => unknown
   // a aba Changes: cada botao e campo dela leva a acao na key (changes:<acao>[:<argumento>]), e o campo, o texto
   changes: (key: string, texto?: string, press?: UiPressArgument) => unknown
 }
@@ -86,6 +88,22 @@ export function primitivas(elementos: Elementos, { visao, linhas, colunas }: { v
     }
     if (b.tipo === 'grill') return faixa(h(Text, { color: LARANJA }, b.texto), botao(b.abrir, () => acoes.trocarAba('grill')))
     if (b.tipo === 'cpv') return faixa(h(Text, { color: AMARELO }, b.texto))
+    if (b.tipo === 'rodada' || b.tipo === 'final') {
+      const doGrill = (a: Acao | undefined) => a && botao(a, () => acoes.grill(a.key))
+      const texto = h(Text, { color: LARANJA }, b.texto)
+      if (b.tipo === 'rodada') return faixa(texto, ...[b.terminal, b.anterior, b.proxima, b.enviar].map(doGrill))
+      // na tela final, o campo do ajuste aberto e a recusa do envio ficam entre o texto e os botoes
+      const { ajuste } = b
+      return h(
+        Box,
+        { flexDirection: 'column', backgroundColor: CHIP, paddingX: 1 },
+        texto,
+        ajuste && apagado('O que precisa mudar?'),
+        ajuste && h(Input, { key: ajuste.key, placeholder: ajuste.placeholder, value: ajuste.valor, onInput: (t: string) => acoes.grill(ajuste.key, t), onSubmit: (t: string) => acoes.grill(ajuste.key, t) }),
+        b.erro && h(Text, { color: VERMELHO }, b.erro),
+        h(Box, { columnGap: 2, flexWrap: 'wrap' }, ...[b.confirmar, b.ajustar, b.enviar, b.cancelar].map(doGrill)),
+      )
+    }
     const doChanges = (a: Acao) => botao(a, press => acoes.changes(a.key, undefined, press))
     if (b.tipo === 'push') return faixa(h(Text, { color: LARANJA }, b.texto), doChanges(b.push))
     if (b.tipo === 'commit') {
@@ -128,5 +146,5 @@ export function primitivas(elementos: Elementos, { visao, linhas, colunas }: { v
   // a troca de vista da aba Changes: a ligada cheia, as outras apagadas, com o selo ao lado
   const vistasDe = (vistas: VistaDaBarra[]) =>
     h(Box, { columnGap: 2, flexWrap: 'wrap', marginTop: 1 }, ...vistas.map(v => h(Button, { key: v.key, label: v.selo ? `${v.rotulo} ${v.selo}` : v.rotulo, plain: true, ...(!v.ligada && { dimColor: true }), onPress: () => acoes.changes(v.key) })))
-  return { Box, Text, Button, Input, largura, linhas, colunas, apagado, negrito, botao, tela, cartao, linhaLarga, diffDe, vistasDe }
+  return { Box, Text, Button, Code, Input, largura, linhas, colunas, apagado, negrito, botao, tela, cartao, linhaLarga, diffDe, vistasDe }
 }

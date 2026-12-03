@@ -39,12 +39,15 @@ linha da leva o painel pega sozinho do localizador.
 
 O canal do grill é o configurado (no Claude Code, a opção **Canal do grill** do plugin), salvo
 quando o pedido nomeia outro para este grill — "pelo terminal", "pelo CLI", "pelo
-`AskUserQuestion`", "na tela". Esse vale só para este grill: **nunca** mude a opção, os
+`AskUserQuestion`", "na tela", "no painel". Esse vale só para este grill: **nunca** mude a opção, os
 `settings.json`, o `GRILL_CANAL` nem o bloco `<grill-canal>` por causa dele, e não discuta o
 configurado. O terminal no lugar da tela, no Claude Code, é o marco `grill` com `canal: "cli"`,
 chamado **sozinho e antes** do `grilling` e do `domain-modeling`: o plugin não sobe a página e o
 `AskUserQuestion` pergunta no terminal. A tela no lugar do terminal é a skill `grill-tela`
-conduzindo o ciclo inteiro.
+conduzindo o ciclo inteiro. O painel, no Claude Code, é o marco `grill` com `canal: "painel"`,
+também **sozinho e antes** das duas skills: daí em diante, o resultado de cada `AskUserQuestion`
+diz onde a rodada está e o que fazer. Com a opção já em `painel`, o "na tela" não tem marco: a
+instrução do canal diz o que fazer. Nos outros harnesses, "no painel" vale "na tela".
 
 ## A rodada da execução
 

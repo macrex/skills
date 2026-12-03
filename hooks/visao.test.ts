@@ -150,16 +150,20 @@ describe('visao do painel', () => {
     expect(r.grill).toEqual({ key: 'resumo:grill', vazio: false, numero: '5/5', rotulo: 'respondidas', estado: 'concluido', texto: 'concluído em 3m00s' })
     expect(r.execucao).toEqual({ key: 'resumo:execucao', vazio: false, numero: '3/5', rotulo: 'tickets verdes', segmentos: ['verde', 'verde', 'verde', 'em-curso', 'pendente'], texto: 'T4 em curso · 2 agentes vivos' })
     expect(r.codigo).toEqual({ key: 'resumo:codigo', vazio: false, numero: '6', rotulo: 'arquivos alterados', mais: 184, menos: 34, texto: 'de 214 no projeto' })
-    // no Uso o numero e o custo, sem rotulo; a janela e o contexto trazem o nome separado da porcentagem
-    expect(r.uso).toEqual({ key: 'resumo:uso', vazio: false, numero: 'US$ 4,12', janela: { nome: '5 h', texto: '62%', fracao: 0.62 }, contexto: { nome: 'contexto', texto: '41%', fracao: 0.41 } })
+    // no Uso o numero e o custo, sem rotulo; depois dele, os tokens de saida e os em cache (lidos e
+    // escritos) de todos os loops; a janela e o contexto trazem o nome separado da porcentagem
+    const saidaECache = 'saída 43,3k · cache 1,8M'
+    expect(r.uso).toEqual({ key: 'resumo:uso', vazio: false, numero: 'US$ 4,12', saidaECache, janela: { nome: '5 h', texto: '62%', fracao: 0.62 }, contexto: { nome: 'contexto', texto: '41%', fracao: 0.41 } })
     expect(r.uso.rotulo).toBeUndefined()
     expect(corpo<Resumo>(com({ codigo: base.codigo.slice(0, 1) })).codigo).toMatchObject({ numero: '1', rotulo: 'arquivo alterado' })
     // sem numero, o rotulo diz o porque: o custo que ninguem mediu, e o bloco vazio do Resumo que o grill tomou
     const semCusto = corpo<Resumo>(com({ leva: { ...leva, custo: undefined }, medida: null })).uso
-    expect(semCusto).toEqual({ key: 'resumo:uso', vazio: false, rotulo: 'sem custo medido' })
+    expect(semCusto).toEqual({ key: 'resumo:uso', vazio: false, rotulo: 'sem custo medido', saidaECache })
     expect(semCusto.numero).toBeUndefined()
+    // sem turno medido ainda, os tokens nao vem
+    expect(corpo<Resumo>(com({ uso: {}, medida: null })).uso).toEqual({ key: 'resumo:uso', vazio: false, numero: 'US$ 4,12' })
     // o custo e so o da leva: o da sessao inteira (a medida) nao passa por ele
-    expect(corpo<Resumo>(com({ leva: { ...leva, custo: undefined } })).uso).toEqual({ key: 'resumo:uso', vazio: false, rotulo: 'sem custo medido', janela: { nome: '5 h', texto: '62%', fracao: 0.62 }, contexto: { nome: 'contexto', texto: '41%', fracao: 0.41 } })
+    expect(corpo<Resumo>(com({ leva: { ...leva, custo: undefined } })).uso).toEqual({ key: 'resumo:uso', vazio: false, rotulo: 'sem custo medido', saidaECache, janela: { nome: '5 h', texto: '62%', fracao: 0.62 }, contexto: { nome: 'contexto', texto: '41%', fracao: 0.41 } })
     const tomado = corpo<Resumo>(com({ grill: { ...grill, fora: undefined } }))
     expect([tomado.execucao, tomado.codigo, tomado.uso].map(b => [b.vazio, b.numero, b.rotulo])).toEqual([[true, undefined, 'sem leva'], [true, undefined, 'sem leva'], [true, undefined, 'sem leva']])
     expect(corpo<Resumo>(com({ grill: null })).grill).toEqual({ key: 'resumo:grill', vazio: true, rotulo: 'sem grill' })
@@ -243,14 +247,14 @@ describe('visao do painel', () => {
     expect(comPrompt.barra?.tipo === 'prompt' && comPrompt.barra.tela).toEqual({ key: 'tela:abrir', rotulo: 'Grill na tela' })
   })
 
-  test('a aba Execucao: os verdes e a previsao, os tickets por onda com o portao, o agente, o tempo contra o previsto, o custo e as notas do aberto', async () => {
+  test('a aba Execucao: os verdes e a previsao, os tickets por onda com o portao, o agente, o tempo contra o previsto, o custo, os tokens e as notas do aberto', async () => {
     const x = corpo<Execucao>(com({ aba: 'execucao', ticketsAbertos: ['T2'] }))
     expect(x.verdes).toBe('3 de 5 tickets verdes')
     expect(x.previsao?.texto).toBe('56% do previsto · 14m00s de ≈25m')
     expect(x.ondas.map(o => [o.nome, o.tickets.map(t => t.id)])).toEqual([['Onda 1', ['T1', 'T2', 'T3']], ['Onda 2', ['T4']], ['Onda 3', ['T5']]])
     const [t1, t2] = x.ondas[0]!.tickets
     // o modelo do agente vem curto, sem o claude-
-    expect(t1).toMatchObject({ key: 'ticket:T1', aberto: false, estado: 'verde', testes: '14/14 testes', tempo: '3m12s', previsto: '≈4m', contra: { texto: '3m12s de ≈4m · 80%', fracao: 0.8, acima: false }, custo: 'US$ 0,38', agente: { modelo: 'sonnet-5-5', estadoTexto: 'concluído' } })
+    expect(t1).toMatchObject({ key: 'ticket:T1', aberto: false, estado: 'verde', testes: '14/14 testes', tempo: '3m12s', previsto: '≈4m', contra: { texto: '3m12s de ≈4m · 80%', fracao: 0.8, acima: false }, custo: 'US$ 0,38', tokens: '412,0k tokens', agente: { modelo: 'sonnet-5-5', estadoTexto: 'concluído' } })
     expect(t1!.notas).toBeUndefined()
     expect(t2).toMatchObject({ aberto: true, reparos: '1 reparo', contra: { acima: true, fracao: 1 }, notas: leva.tickets[1]!.notas })
     expect(t2!.semNotas).toBeUndefined()
@@ -258,6 +262,10 @@ describe('visao do painel', () => {
     expect(t4).toMatchObject({ estado: 'em-curso', estadoTexto: 'em curso', tempo: '2m48s', agente: { estado: 'rodando', parar: { key: 'agente:parar:a4', rotulo: 'Parar' } } })
     expect(x.ondas[2]!.tickets[0]).toMatchObject({ estado: 'pendente', previsto: '≈6m' })
     expect(x.ondas[2]!.tickets[0]!.tempo).toBeUndefined()
+    // os tokens do ticket vem prontos, no total; o ticket sem medida, e o de medida zero (nenhuma resposta contada), fica sem eles
+    expect([t2!.tokens, t4.tokens, x.ondas[2]!.tickets[0]!.tokens]).toEqual(['1,3M tokens', undefined, undefined])
+    const emCurso = corpo<Execucao>(com({ aba: 'execucao', leva: { ...leva, tickets: leva.tickets.map(t => (t.id === 'T4' ? { ...t, tokens: 120_500 } : t.id === 'T5' ? { ...t, tokens: 0 } : t)) } }))
+    expect([emCurso.ondas[1]!.tickets[0]!.tokens, emCurso.ondas[2]!.tickets[0]!.tokens]).toEqual(['120,5k tokens', undefined])
     // o aberto sem notas ainda: o texto do vazio no lugar delas
     const semNotas = corpo<Execucao>(com({ aba: 'execucao', ticketsAbertos: ['T3'] })).ondas[0]!.tickets[2]!
     expect(semNotas.notas).toBeUndefined()
@@ -272,7 +280,7 @@ describe('visao do painel', () => {
     expect(corpo<Execucao>(com({ aba: 'execucao', leva: { ...leva, tickets: [], itens: [] } }))).toMatchObject({ verdes: '0 de 0 tickets verdes', semTickets: 'nenhum ticket publicado ainda', ondas: [] })
   })
 
-  test('a aba Execucao: a conciliacao de cada onda, os agentes fora dos tickets com o sem saida, e os itens das fases com o texto do estado e o custo', async () => {
+  test('a aba Execucao: a conciliacao de cada onda, os agentes fora dos tickets com o sem saida, e os itens das fases com o texto do estado, o custo e os tokens', async () => {
     const itens = [
       { fase: 'implement' as const, titulo: 'Conciliação 1', estado: 'verde' as const, detalhe: '3/3', inicioEm: base.agora - 60000, fimEm: base.agora - 12000 },
       { fase: 'implement' as const, titulo: 'Conciliação 2', estado: 'em-curso' as const, detalhe: 'esperando 5', inicioEm: base.agora - 60000, esperaDesde: base.agora - 30000 },
@@ -285,6 +293,26 @@ describe('visao do painel', () => {
     const passos = [{ ...itens[2]!, estado: 'em-curso' as const, fimEm: undefined }, { ...itens[2]!, titulo: 'Ajustes', estado: 'vermelho' as const }]
     expect(corpo<Execucao>(com({ aba: 'execucao', leva: { ...leva, itens: passos } })).fases[0]!.itens.map(i => [i.estado, i.estadoTexto])).toEqual([['em-curso', 'em curso'], ['vermelho', 'vermelho']])
     expect(x.ondas[2]!.conciliacao).toBeUndefined()
+    // os tokens do item fechado, no total; o que reabriu (sem fim), o que rodou junto com outro da fase e o de medida zero ficam sem eles
+    const medido = { ...itens[2]!, tokens: 42_500 }
+    const tokensDe = (daLeva: NonNullable<typeof leva.itens>) => corpo<Execucao>(com({ aba: 'execucao', leva: { ...leva, itens: daLeva } })).fases[0]!.itens.map(i => i.tokens)
+    expect(tokensDe([medido])).toEqual(['42,5k tokens'])
+    expect(tokensDe([{ ...medido, estado: 'em-curso' as const, fimEm: undefined }])).toEqual([undefined])
+    expect(tokensDe([medido, { ...medido, titulo: 'Spec' }])).toEqual([undefined, undefined])
+    expect(tokensDe([{ ...medido, tokens: 0 }])).toEqual([undefined])
+    expect(corpo<Execucao>(com({ aba: 'execucao' })).ondas[0]!.conciliacao).toMatchObject({ titulo: 'Conciliação 1', tokens: '84,3k tokens' })
+    // o total da fase soma os itens dela, os que rodaram juntos inclusive; a medida cortada na troca de
+    // sessao (null) tira o do item e o da fase, que sairia pela metade, e a do ticket
+    const tokensDaFase = (daLeva: NonNullable<typeof leva.itens>) => corpo<Execucao>(com({ aba: 'execucao', leva: { ...leva, itens: daLeva } })).fases[0]!.tokens
+    expect(tokensDaFase([medido])).toBe('42,5k tokens')
+    expect(tokensDaFase([medido, { ...medido, titulo: 'Spec', tokens: 5000 }])).toBe('47,5k tokens')
+    expect(tokensDaFase([{ ...medido, tokens: undefined }])).toBeUndefined()
+    expect(tokensDaFase([medido, { ...medido, titulo: 'Spec', tokens: null }])).toBeUndefined()
+    expect(tokensDe([{ ...medido, tokens: null }])).toEqual([undefined])
+    expect(corpo<Execucao>(com({ aba: 'execucao', leva: { ...leva, tickets: leva.tickets.map(t => ({ ...t, tokens: null })) } })).ondas[0]!.tickets[0]!.tokens).toBeUndefined()
+    const fases = corpo<Execucao>(EXEMPLOS['execucao-fases']!).fases
+    expect(fases.map(f => [f.nome, f.custo, f.tokens])).toEqual([['Revisão', 'US$ 0,35', '460,5k tokens'], ['Correções', undefined, '96,0k tokens'], ['Qualidade', undefined, '940 tokens']])
+    expect(fases[0]!.itens.map(i => i.tokens)).toEqual([undefined, undefined])
     // a conciliacao de uma onda que nenhum ticket tem (os tickets sem onda) nao some: vai a ultima
     const semOnda = corpo<Execucao>(com({ aba: 'execucao', leva: { ...leva, itens: [itens[0]!], tickets: leva.tickets.map(({ onda, ...t }) => t) } }))
     expect(semOnda.ondas.map(o => [o.nome, o.conciliacao?.titulo])).toEqual([['Tickets', 'Conciliação 1']])
@@ -420,7 +448,13 @@ describe('visao do painel', () => {
 
   test('a aba Uso: os tokens e o custo, a janela de 5 horas com o reinicio e o contexto, por modelo e por agente', async () => {
     const u = corpo<Uso>(com({ aba: 'uso' }))
-    expect(u).toMatchObject({ tokens: '1,9M', tokensDesde: 'desde o início da leva', custo: { titulo: 'Custo da leva', valor: 'US$ 4,12', texto: '3 modelos · 6 agentes' } })
+    expect(u).toMatchObject({ tokens: '1,9M', tokensDesde: 'desde o início da leva' })
+    // depois do custo, os tokens de saida e os em cache: a soma das colunas saida e cache da tabela por modelo
+    expect(u.custo).toEqual({ titulo: 'Custo da leva', valor: 'US$ 4,12', texto: '3 modelos · 6 agentes' })
+    expect(u.saidaECache).toBe('saída 43,3k · cache 1,8M')
+    // sem custo medido, eles vem do mesmo jeito, embaixo do total de tokens
+    const semCusto = corpo<Uso>(com({ aba: 'uso', leva: { ...leva, custo: undefined }, medida: null }))
+    expect([semCusto.custo, semCusto.saidaECache]).toEqual([undefined, 'saída 43,3k · cache 1,8M'])
     // a janela e o contexto trazem o nome de cada um, como no Resumo
     expect(u.janela).toEqual({ nome: 'Janela de 5 h', texto: '62%', fracao: 0.62, reinicio: 'reseta em 2h14' })
     expect(u.contexto).toEqual({ nome: 'Contexto', texto: '41%', fracao: 0.41 })
@@ -435,6 +469,7 @@ describe('visao do painel', () => {
     // sem leva, o custo da sessao; sem turno, o vazio
     const sessao = corpo<Uso>(com({ aba: 'uso', leva: null, uso: {} }))
     expect(sessao).toMatchObject({ tokensDesde: 'desde o início da sessão', custo: { titulo: 'Custo da sessão', valor: 'US$ 5,12' }, vazio: 'nenhum turno terminou ainda', modelos: [], agentes: [] })
+    expect(sessao.saidaECache).toBeUndefined()
   })
 
   test('a aba Changes sem leva: as vistas, o branch com as acoes, os dois lados do commit com a caixa, o de antes da sessao e o diff aberto com o Copiar e o Descartar', async () => {
@@ -533,6 +568,70 @@ describe('visao do painel', () => {
     expect((visao({ ...EXEMPLOS.changes!, vistaChanges: 'arvore' }).corpo as Codigo).vistas?.find(v => v.ligada)?.key).toBe('changes:vista:arvore')
   })
 
+  test('o grill no painel: a rodada aberta entra no corpo da aba Grill, uma questao por vez, com o rascunho e a barra dela; fora da aba, a barra avisa do grill aguardando', async () => {
+    const v = visao(EXEMPLOS['grill-rodada']!)
+    const rodada = (v.corpo as GrillDaVisao).grill!.rodada!
+    expect(rodada).toMatchObject({ n: 2, progresso: 'questão 1 de 3', tema: 'Cliques', pergunta: 'Como os cliques do painel voltam para a sessão?', contexto: 'O mod do herdr-app não fala com a sessão: os dois dividem uma pasta por terminal.' })
+    // a marcada e a do rascunho, nao a recomendada; a previa e a descricao vem como a sessao as tem
+    expect(rodada.opcoes.map(o => [o.key, o.recomendada, o.marcada])).toEqual([['rodada:opcao:0', true, false], ['rodada:opcao:1', false, true], ['rodada:opcao:2', false, false]])
+    expect(rodada.opcoes[0]!.previa).toContain('"key": "aba:grill"')
+    expect(rodada.nota).toEqual({ key: 'rodada:nota', valor: 'a porta já existe, a da grill-tela', placeholder: 'o porquê, uma ressalva, um detalhe', dono: '2:Q1' })
+    // o dono da resposta propria leva tambem as trocas: a regra que limpa o texto dela muda o dono
+    expect(rodada.propria.dono).toBe('2:Q1:0')
+    expect((visao({ ...EXEMPLOS['grill-rodada']!, grillNoPainel: { ...EXEMPLOS['grill-rodada']!.grillNoPainel!, trocas: 3 } }).corpo as GrillDaVisao).grill!.rodada).toMatchObject({ propria: { dono: '2:Q1:3' }, nota: { dono: '2:Q1' } })
+    expect(rodada.nao.map(n => n.ligada)).toEqual([false, false, false])
+    // sem texto, a mensagem a parte nao tem o Enviar
+    expect(rodada.aParte).toEqual({ campo: { key: 'rodada:texto', valor: '', placeholder: 'uma dúvida ou um recado ao agente', dono: '0' } })
+    expect(v.barra).toEqual({ tipo: 'rodada', texto: 'rodada 2 · questão 1 de 3', terminal: { key: 'rodada:terminal', rotulo: 'Seguir no terminal' }, proxima: { key: 'rodada:proxima', rotulo: 'Próxima' } })
+    // as perguntas do grill seguem listadas, as da rodada aguardando
+    expect((v.corpo as GrillDaVisao).grill!.perguntas.map(p => p.estado)).toEqual(['respondida', 'respondida', 'aguardando', 'aguardando', 'aguardando'])
+
+    // a ultima questao: a nao-resposta ligada sem opcao marcada, o Anterior e o Enviar, a mensagem escrita e a recusa
+    const u = visao(EXEMPLOS['grill-rodada-ultima']!)
+    const ultima = (u.corpo as GrillDaVisao).grill!.rodada!
+    expect(ultima).toMatchObject({ progresso: 'questão 3 de 3', pergunta: 'Inline, sub-agents ou workflow?', erro: 'a grill-tela não respondeu' })
+    expect(ultima.opcoes.some(o => o.marcada)).toBe(false)
+    expect(ultima.nao.find(n => n.ligada)).toEqual({ key: 'rodada:nao:delegado', rotulo: 'Decida você', ligada: true })
+    expect(ultima.aParte).toMatchObject({ campo: { valor: 'e os terminais remotos?', dono: '1' }, enviar: { key: 'rodada:enviar-texto', rotulo: 'Enviar mensagem' }, enviada: 'mensagem guardada: vai ao agente com as respostas desta rodada' })
+    expect(u.barra).toEqual({ tipo: 'rodada', texto: 'rodada 2 · questão 3 de 3', terminal: { key: 'rodada:terminal', rotulo: 'Seguir no terminal' }, anterior: { key: 'rodada:anterior', rotulo: 'Anterior' }, enviar: { key: 'rodada:enviar', rotulo: 'Enviar rodada 2' } })
+
+    // noutra aba, a barra e a do grill aguardando; sem o grill no painel, a aba Grill e a de leitura
+    expect(visao({ ...EXEMPLOS['grill-rodada']!, aba: 'resumo' }).barra).toMatchObject({ tipo: 'grill', abrir: { key: 'barra:grill' } })
+    const leitura = visao({ ...EXEMPLOS['grill-rodada']!, grillNoPainel: null })
+    expect((leitura.corpo as GrillDaVisao).grill!.rodada).toBeUndefined()
+    expect(leitura.barra).toBeNull()
+  })
+
+  test('o grill no painel: a tela final entra no corpo da aba Grill, com a proveniencia e a caixa de ADR de cada decisao, e a barra dela troca com o ajuste aberto', async () => {
+    const v = visao(EXEMPLOS['grill-final']!)
+    const final = (v.corpo as GrillDaVisao).grill!.final!
+    expect(final.texto).toBe('5 decisões. Confirme o entendimento, ou diga o que mudar: o agente reabre uma rodada só com isso.')
+    expect(final.linhas[0]).toEqual({ n: 1, decisao: 'Canal', escolha: 'No lugar do pane, na coluna da direita', origem: 'recomendada aceita', motivo: 'O herdr-app já tem a coluna, com Files e Changes.', alternativas: ['Ao lado do pane'], adr: { key: 'final:adr:0', rotulo: 'Registrar como ADR', ligado: true } })
+    expect(final.linhas.map(l => l.origem)).toEqual(['recomendada aceita', 'recomendada aceita', 'ditada por você', 'delegada ao agente', 'recomendada aceita'])
+    // a caixa abre marcada nas duraveis, e a marca do usuario ganha: a segunda desmarcada, a quarta marcada
+    expect(final.linhas.map(l => l.adr.ligado)).toEqual([true, false, true, true, false])
+    // o que o agente nao soube dar fica de fora
+    expect(final.linhas[3]).toEqual({ n: 4, decisao: 'Máquina remota', escolha: 'Fica fora desta leva', origem: 'delegada ao agente', adr: { key: 'final:adr:3', rotulo: 'Registrar como ADR', ligado: true } })
+    expect(v.barra).toEqual({ tipo: 'final', texto: 'tela final · 5 decisões · 3 como ADR', confirmar: { key: 'final:confirmar', rotulo: 'Confirmo o entendimento' }, ajustar: { key: 'final:ajustar', rotulo: 'Ajustar' } })
+    // sem rodada aberta, o corpo nao traz uma
+    expect((v.corpo as GrillDaVisao).grill!.rodada).toBeUndefined()
+
+    // com o ajuste aberto, a barra troca para o campo dele, o Enviar ajuste e o Cancelar, e leva a recusa do
+    // envio: nada disso vai no corpo, que rola. O dono do campo e a versao da final com as trocas
+    const a = visao(EXEMPLOS['grill-final-ajuste']!)
+    expect(a.barra).toEqual({
+      tipo: 'final',
+      texto: 'tela final · 5 decisões · 3 como ADR',
+      ajuste: { key: 'final:ajuste', valor: 'A máquina remota entra, sim: é o meu caso de todo dia.', placeholder: 'o que precisa mudar?', dono: '9:0' },
+      enviar: { key: 'final:enviar-ajuste', rotulo: 'Enviar ajuste' },
+      cancelar: { key: 'final:cancelar', rotulo: 'Cancelar' },
+      erro: 'a grill-tela não respondeu',
+    })
+    expect(Object.keys((a.corpo as GrillDaVisao).grill!.final!)).toEqual(['texto', 'linhas'])
+    // noutra aba, a barra avisa que o grill espera o sim
+    expect(visao({ ...EXEMPLOS['grill-final']!, aba: 'uso' }).barra).toEqual({ tipo: 'grill', texto: 'o grill aguarda o seu sim · tela final', abrir: { key: 'barra:grill', rotulo: 'Abrir Grill' } })
+  })
+
   test('toda acao da visao leva a key, e cada exemplo produz uma visao serializavel', async () => {
     for (const [nome, entrada] of Object.entries(EXEMPLOS)) {
       const v = visao(entrada)
@@ -552,7 +651,7 @@ describe('visao do painel', () => {
     const visoes = Object.values(EXEMPLOS).map(visao)
     const distintos = (l: string[]) => [...new Set(l)].sort()
     expect(distintos(visoes.map(v => v.corpo?.tipo ?? 'repouso'))).toEqual(distintos(['resumo', 'grill', 'execucao', 'codigo', 'changes', 'uso', 'repouso']))
-    expect(distintos(visoes.map(v => v.barra?.tipo ?? 'nenhuma'))).toEqual(distintos(['prompt', 'diff', 'grill', 'alerta', 'cpv', 'commit', 'push', 'nenhuma']))
+    expect(distintos(visoes.map(v => v.barra?.tipo ?? 'nenhuma'))).toEqual(distintos(['prompt', 'diff', 'grill', 'rodada', 'final', 'alerta', 'cpv', 'commit', 'push', 'nenhuma']))
     // e a aba Grill com o grill em curso e a pagina da grill-tela aberta, a Execucao com itens das fases e a Codigo fora do git
     expect(visoes.some(v => v.corpo?.tipo === 'grill' && v.corpo.grill?.estado === 'em-curso' && v.corpo.grill.tela != null)).toBe(true)
     expect(visoes.some(v => v.corpo?.tipo === 'execucao' && v.corpo.fases.some(f => f.fase === 'revisao'))).toBe(true)

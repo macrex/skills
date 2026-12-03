@@ -1,10 +1,11 @@
 // Estados de exemplo do painel, um por aba com a leva em implement e um por estado da barra de acao,
-// o repouso, o grill sem leva, o grill em curso com a pagina da grill-tela, a Execucao com os itens das
+// o repouso, o grill sem leva, o grill em curso com a pagina da grill-tela, o grill no painel com a
+// rodada aberta e com a tela final, a Execucao com os itens das
 // fases, a aba Codigo fora de um repositorio git e com o diff aberto acima do teto, e a leva fechada sem o /cpv: o
 // scripts/exemplos-da-visao.ts grava a visao de cada um para o mod do herdr-app ter o que desenhar, e
 // o hooks/visao.test.ts parte deles e confere que cada um produz uma.
 
-import type { Git, Grill, Leva, LevaAgente } from '../types/index.d.ts'
+import type { Git, Grill, GrillNoPainel, Leva, LevaAgente } from '../types/index.d.ts'
 import type { EntradaDaVisao } from './painel/dominio/visao.ts'
 
 const AGORA = Date.UTC(2026, 10, 28, 15, 0, 0)
@@ -47,13 +48,13 @@ const leva: Leva = {
   custoInicio: 1,
   custo: 4.12,
   tickets: [
-    { id: 'T1', titulo: 'Espelho da árvore em JSON', estado: 'verde', onda: 1, previsao: 4, testes: '14/14', reparos: 0, inicioEm: min(10), fimEm: min(6.8), custo: 0.38, agentes: ['a1'], notas: 'A árvore do pane vai ao arvore.json a cada 400 ms.' },
-    { id: 'T2', titulo: 'Cliques devolvidos pela key', estado: 'verde', onda: 1, previsao: 5, testes: '9/9', reparos: 1, inicioEm: min(10), fimEm: min(3.9), custo: 0.71, agentes: ['a2'], notas: 'Os cliques voltam pela key de cada Button e Input. O reparo: a key do campo do filtro não entrava na tabela.' },
-    { id: 'T3', titulo: 'layout.select e layout.show', estado: 'verde', onda: 1, previsao: 3, testes: '6/6', reparos: 0, inicioEm: min(10), fimEm: min(7.5), custo: 0.29, agentes: ['a3'] },
+    { id: 'T1', titulo: 'Espelho da árvore em JSON', estado: 'verde', onda: 1, previsao: 4, testes: '14/14', reparos: 0, inicioEm: min(10), fimEm: min(6.8), custo: 0.38, tokens: 412_000, agentes: ['a1'], notas: 'A árvore do pane vai ao arvore.json a cada 400 ms.' },
+    { id: 'T2', titulo: 'Cliques devolvidos pela key', estado: 'verde', onda: 1, previsao: 5, testes: '9/9', reparos: 1, inicioEm: min(10), fimEm: min(3.9), custo: 0.71, tokens: 1_254_000, agentes: ['a2'], notas: 'Os cliques voltam pela key de cada Button e Input. O reparo: a key do campo do filtro não entrava na tabela.' },
+    { id: 'T3', titulo: 'layout.select e layout.show', estado: 'verde', onda: 1, previsao: 3, testes: '6/6', reparos: 0, inicioEm: min(10), fimEm: min(7.5), custo: 0.29, tokens: 298_600, agentes: ['a3'] },
     { id: 'T4', titulo: 'Queda para o pane sem o bloco', estado: 'em-curso', onda: 2, previsao: 4, inicioEm: min(2.8), agentes: ['a4'] },
     { id: 'T5', titulo: 'Teste e2e contra o golden', estado: 'pendente', onda: 3, previsao: 6 },
   ],
-  itens: [{ fase: 'implement', titulo: 'Conciliação 1', estado: 'verde', detalhe: '3/3', inicioEm: min(3.6), fimEm: min(2.8) }],
+  itens: [{ fase: 'implement', titulo: 'Conciliação 1', estado: 'verde', detalhe: '3/3', inicioEm: min(3.6), fimEm: min(2.8), tokens: 84_300 }],
 }
 
 const agente = (id: string, nome: string, estado: LevaAgente['estado'], inicio: number, extra: Partial<LevaAgente> = {}): LevaAgente => ({
@@ -110,6 +111,7 @@ const base: EntradaDaVisao = {
   soAlterados: null,
   ticketsAbertos: [],
   resumoAberto: false,
+  grillNoPainel: null,
   uso: {
     sessao: { modelo: 'claude-fable-5-2', input_tokens: 38200, output_tokens: 21600, cache_read_input_tokens: 1000000, cache_creation_input_tokens: 60000 },
     a1: { modelo: 'claude-sonnet-5-5', input_tokens: 6000, output_tokens: 4000, cache_read_input_tokens: 190000, cache_creation_input_tokens: 4000 },
@@ -170,6 +172,56 @@ const semAlerta = { ...base, agentes: agentes.map(a => (a.id === 'a5' ? { ...a, 
 const grillNaTela: Grill = { ...grill, fora: undefined, tela: 'http://127.0.0.1:4321/g/skills-publico/20261128-142900?t=abc123' }
 // o grill em curso, aguardando a resposta da terceira pergunta
 const grillEmCurso: Grill = { ...grill, fora: undefined, documento: undefined, fim: undefined, linha: undefined, resumo: undefined, resumoCompleto: undefined, perguntas: [...grill.perguntas.slice(0, 2), { ...grill.perguntas[2]!, resposta: undefined }] }
+// o grill no painel: a rodada 2 aberta na grill-tela, com tres questoes; a primeira ja tem
+// outra opcao marcada e uma nota, a segunda vale a recomendada e a terceira foi delegada ao agente
+const rodadaNoPainel: GrillNoPainel = {
+  url: grillNaTela.tela!,
+  rodada: {
+    rodada: 2,
+    questoes: [
+      {
+        id: 'Q1', cabecalho: 'Cliques', titulo: 'Como os cliques do painel voltam para a sessão?', contexto: 'O mod do herdr-app não fala com a sessão: os dois dividem uma pasta por terminal.',
+        opcoes: [
+          { rotulo: 'Pela key de cada botão', descricao: 'O mod grava a key na pedidos.json, e a sessão acha o efeito na árvore do pane.', recomendada: true, previa: '{ "fila": [\n  { "id": 7, "key": "aba:grill", "tipo": "press" }\n] }' },
+          { rotulo: 'Por um servidor local', descricao: 'A sessão sobe uma porta e o mod chama por HTTP.' },
+          { rotulo: 'Pelo terminal', descricao: 'O mod digita um comando no terminal da sessão.' },
+        ],
+      },
+      { id: 'Q2', cabecalho: 'Máquina remota', titulo: 'Terminais de uma máquina remota entram nesta leva?', opcoes: [{ rotulo: 'Não', descricao: 'Ficam para depois da avaliação.', recomendada: true }, { rotulo: 'Sim', descricao: 'A pasta dividida passa a ser a do core remoto.' }] },
+      { id: 'Q3', cabecalho: 'Modo', titulo: 'Inline, sub-agents ou workflow?', opcoes: [{ rotulo: 'Sub-agents', descricao: 'Uma onda por dependência.', recomendada: true }, { rotulo: 'Inline', descricao: 'Um ticket por vez, na sessão.' }] },
+    ],
+  },
+  questao: 0,
+  resp: { Q1: { opcao: 1, propria: '', com: 'a porta já existe, a da grill-tela', nao: null }, Q3: { opcao: null, propria: '', com: '', nao: 'delegado' } },
+  texto: '',
+  enviadas: 0,
+  adr: {},
+  ajuste: null,
+  trocas: 0,
+}
+// a tela final do grill no painel: cinco decisoes, tres duraveis; o usuario desmarcou a ADR da segunda e marcou a da quarta
+const finalNoPainel: GrillNoPainel = {
+  url: grillNaTela.tela!,
+  final: {
+    tabela: [
+      { decisao: 'Canal', escolha: 'No lugar do pane, na coluna da direita', motivo: 'O herdr-app já tem a coluna, com Files e Changes.', alternativas: ['Ao lado do pane'], origem: 'aceitou', duravel: true },
+      { decisao: 'Sem o bloco', escolha: 'Cai no pane de sempre', motivo: 'O layout é do usuário, e outro instalador pode tirar o bloco.', alternativas: ['Recusar o comando', 'Instalar o bloco sozinho'], origem: 'aceitou', duravel: true },
+      { decisao: 'Cliques', escolha: 'Pela key de cada botão, na pedidos.json', motivo: 'A sessão acha o efeito na árvore do pane.', alternativas: ['Por um servidor local'], origem: 'ditou', duravel: true },
+      { decisao: 'Máquina remota', escolha: 'Fica fora desta leva', origem: 'agente' },
+      { decisao: 'Modo', escolha: 'Sub-agents, uma onda por dependência', origem: 'aceitou' },
+    ],
+  },
+  versao: 9,
+  questao: 0,
+  resp: {},
+  texto: '',
+  enviadas: 0,
+  adr: { 1: false, 3: true },
+  ajuste: null,
+  trocas: 0,
+}
+const grillNaFinal: Grill = { ...grillEmCurso, tela: grillNaTela.tela, perguntas: grill.perguntas }
+const grillNoPainel: Grill = { ...grillEmCurso, tela: grillNaTela.tela, perguntas: [...grill.perguntas.slice(0, 2), ...rodadaNoPainel.rodada!.questoes.map(q => ({ id: `tela:2:${q.id}`, tema: q.cabecalho, pergunta: q.titulo }))] }
 const concluidos = agentes.map(a => ({ ...a, estado: 'concluido' as const, duracao: a.duracao ?? 120000 }))
 const verdes = leva.tickets.map(t => ({ ...t, estado: 'verde' as const, fimEm: t.fimEm ?? min(0.5), inicioEm: t.inicioEm ?? min(2) }))
 
@@ -181,6 +233,13 @@ export const EXEMPLOS: Record<string, EntradaDaVisao> = {
   'grill-expandido': { ...base, aba: 'grill', resumoAberto: true },
   // a aba Grill com o grill em curso e a rodada na pagina da grill-tela: o Grill na tela vem no corpo
   'grill-tela': { ...base, aba: 'grill', leva: null, agentes: [], codigo: [], grill: { ...grillEmCurso, tela: grillNaTela.tela } },
+  // o grill no painel: a rodada aberta na aba Grill, uma questao por vez, com a barra dela; na ultima
+  // questao, com a nao-resposta ligada, a mensagem a parte escrita e o Enviar no lugar do Proxima
+  'grill-rodada': { ...base, aba: 'grill', leva: null, agentes: [], codigo: [], grill: grillNoPainel, grillNoPainel: rodadaNoPainel },
+  'grill-rodada-ultima': { ...base, aba: 'grill', leva: null, agentes: [], codigo: [], grill: grillNoPainel, grillNoPainel: { ...rodadaNoPainel, questao: 2, texto: 'e os terminais remotos?', enviadas: 1, erro: 'a grill-tela não respondeu' } },
+  // a tela final do grill no painel, para confirmar; e com o campo do ajuste aberto e escrito, depois de um envio recusado
+  'grill-final': { ...base, aba: 'grill', leva: null, agentes: [], codigo: [], grill: grillNaFinal, grillNoPainel: finalNoPainel },
+  'grill-final-ajuste': { ...base, aba: 'grill', leva: null, agentes: [], codigo: [], grill: grillNaFinal, grillNoPainel: { ...finalNoPainel, ajuste: 'A máquina remota entra, sim: é o meu caso de todo dia.', erro: 'a grill-tela não respondeu' } },
   execucao: { ...base, aba: 'execucao', ticketsAbertos: ['T2'] },
   // a aba Execucao com a leva na qualidade: os tickets verdes e os itens de Revisao, Correcoes e
   // Qualidade, em cada estado (verde, vermelho, em curso sem detalhe e aguardando)
@@ -196,10 +255,10 @@ export const EXEMPLOS: Record<string, EntradaDaVisao> = {
       tickets: verdes,
       itens: [
         ...leva.itens!,
-        { fase: 'revisao', titulo: 'Standards', estado: 'verde', detalhe: '2 achados', inicioEm: min(5), fimEm: min(4), custoInicio: 4, custoFim: 4.2 },
-        { fase: 'revisao', titulo: 'Spec', estado: 'verde', detalhe: 'sem achados', inicioEm: min(5), fimEm: min(3.5), custoInicio: 4.2, custoFim: 4.35 },
-        { fase: 'correcoes', titulo: 'Ajustes', estado: 'vermelho', detalhe: '1 de 2', inicioEm: min(3), fimEm: min(2) },
-        { fase: 'qualidade', titulo: 'Testes', estado: 'verde', detalhe: '135/135', inicioEm: min(2), fimEm: min(1) },
+        { fase: 'revisao', titulo: 'Standards', estado: 'verde', detalhe: '2 achados', inicioEm: min(5), fimEm: min(4), custoInicio: 4, custoFim: 4.2, tokens: 310_000 },
+        { fase: 'revisao', titulo: 'Spec', estado: 'verde', detalhe: 'sem achados', inicioEm: min(5), fimEm: min(3.5), custoInicio: 4.2, custoFim: 4.35, tokens: 150_500 },
+        { fase: 'correcoes', titulo: 'Ajustes', estado: 'vermelho', detalhe: '1 de 2', inicioEm: min(3), fimEm: min(2), tokens: 96_000 },
+        { fase: 'qualidade', titulo: 'Testes', estado: 'verde', detalhe: '135/135', inicioEm: min(2), fimEm: min(1), tokens: 940 },
         { fase: 'qualidade', titulo: 'Build', estado: 'em-curso', inicioEm: min(1) },
         { fase: 'qualidade', titulo: 'Validação do repositório', estado: 'em-curso', inicioEm: min(1), esperaDesde: min(0.5) },
       ],

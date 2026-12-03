@@ -425,7 +425,7 @@ sonnet-testes sem saída há 10 min · mais 1  [ Parar ]
 1 de 3 tickets verdes
 Tickets
 [ ▸ 01 ]  E2e golden                                        109/109 testes ✓
-18s  US$ 0,30
+18s  US$ 0,30  273,4k tokens
 [ ▸ 02 ]  Domínio puro                                            em curso ◐
 10m01s
 [ ▸ 03 ]  Composition root                                          pendente
@@ -445,7 +445,7 @@ sonnet-testes sem saída há 10 min · mais 1  [ Parar ]
 1 de 3 tickets verdes
 Tickets
 [ ▸ 01 ]  E2e golden                                        109/109 testes ✓
-18s  US$ 0,30
+18s  US$ 0,30  273,4k tokens
 [ ▸ 02 ]  Domínio puro                                            em curso ◐
 10m01s
 [ ▸ 03 ]  Composition root                                          pendente
@@ -523,7 +523,7 @@ fase 7 de 7 · qualidade há 5s
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
 [ Changes ]  0 arquivos alterados
-[ Uso ]  US$ 1,40 · 5 h 92% · contexto 45%
+[ Uso ]  US$ 1,40 · saída 5,5k · cache 299,2k · 5 h 92% · contexto 45%
 [ Limpar painel ]`,
   "31 leva qualidade resumo · desktop": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
@@ -535,7 +535,7 @@ fase 7 de 7 · qualidade há 5s
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
 [ Changes ]  0 arquivos alterados
-[ Uso ]  US$ 1,40 · 5 h 92% · contexto 45%
+[ Uso ]  US$ 1,40 · saída 5,5k · cache 299,2k · 5 h 92% · contexto 45%
 [ Limpar painel ]`,
   "32 leva qualidade resumo estreito · terminal": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
@@ -547,7 +547,7 @@ fase 7 de 7 · qualidade há 5s
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
 [ Changes ]  0 arquivos alterados
-[ Uso ]  US$ 1,40 · 5 h 92% · contexto 45%
+[ Uso ]  US$ 1,40 · saída 5,5k · cache 299,2k · 5 h 92% · contexto 45%
 [ Limpar painel ]`,
   "32 leva qualidade resumo estreito · desktop": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
@@ -559,7 +559,7 @@ fase 7 de 7 · qualidade há 5s
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
 [ Changes ]  0 arquivos alterados
-[ Uso ]  US$ 1,40 · 5 h 92% · contexto 45%
+[ Uso ]  US$ 1,40 · saída 5,5k · cache 299,2k · 5 h 92% · contexto 45%
 [ Limpar painel ]`,
   "33 execucao · terminal": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
@@ -568,7 +568,7 @@ Painel em módulos  qualidade · em curso
 3 de 3 tickets verdes
 Tickets
 [ ▸ 01 ]  E2e golden                                        109/109 testes ✓
-18s  US$ 0,30
+18s  US$ 0,30  273,4k tokens
 [ ▸ 02 ]  Domínio puro                                1 reparo  4/4 testes ✓
 10m08s  US$ 0,50
 [ ▸ 03 ]  Composition root                                  112/112 testes ✓
@@ -579,8 +579,8 @@ sonnet-testes                             sonnet-5-5  concluído   10m08s
 workflow tickets                                      concluído   10m08s
 haiku-time                                     haiku  concluído   10m01s
 sonnet-revisor                                sonnet  concluído       1s
-Revisão · US$ 0,30
-Achados da revisão                         3 achados ✓  US$ 0,30      9s
+Revisão · US$ 0,30 · 5,1k tokens
+Achados da revisão            3 achados ✓  US$ 0,30  5,1k tokens      9s
 Correções · US$ 0,15
 Ajustes                                       3 de 3 ✓  US$ 0,15      5s
 Qualidade
@@ -593,7 +593,7 @@ Painel em módulos  qualidade · em curso
 3 de 3 tickets verdes
 Tickets
 [ ▸ 01 ]  E2e golden                                        109/109 testes ✓
-18s  US$ 0,30
+18s  US$ 0,30  273,4k tokens
 [ ▸ 02 ]  Domínio puro                                1 reparo  4/4 testes ✓
 10m08s  US$ 0,50
 [ ▸ 03 ]  Composition root                                  112/112 testes ✓
@@ -604,8 +604,8 @@ sonnet-testes                             sonnet-5-5  concluído   10m08s
 workflow tickets                                      concluído   10m08s
 haiku-time                                     haiku  concluído   10m01s
 sonnet-revisor                                sonnet  concluído       1s
-Revisão · US$ 0,30
-Achados da revisão                         3 achados ✓  US$ 0,30      9s
+Revisão · US$ 0,30 · 5,1k tokens
+Achados da revisão            3 achados ✓  US$ 0,30  5,1k tokens      9s
 Correções · US$ 0,15
 Ajustes                                       3 de 3 ✓  US$ 0,15      5s
 Qualidade
@@ -618,7 +618,7 @@ Painel em módulos  qualidade · em curso
 3 de 3 tickets verdes
 Tickets
 [ ▸ 01 ]  E2e golden                                        109/109 testes ✓
-18s  US$ 0,30
+18s  US$ 0,30  273,4k tokens
 [ ▾ 02 ]  Domínio puro                                1 reparo  4/4 testes ✓
 10m08s  US$ 0,50
 Marcos, diff e árvore sem $.
@@ -630,8 +630,8 @@ sonnet-testes                             sonnet-5-5  concluído   10m08s
 workflow tickets                                      concluído   10m08s
 haiku-time                                     haiku  concluído   10m01s
 sonnet-revisor                                sonnet  concluído       1s
-Revisão · US$ 0,30
-Achados da revisão                         3 achados ✓  US$ 0,30      9s
+Revisão · US$ 0,30 · 5,1k tokens
+Achados da revisão            3 achados ✓  US$ 0,30  5,1k tokens      9s
 Correções · US$ 0,15
 Ajustes                                       3 de 3 ✓  US$ 0,15      5s
 Qualidade
@@ -644,7 +644,7 @@ Painel em módulos  qualidade · em curso
 3 de 3 tickets verdes
 Tickets
 [ ▸ 01 ]  E2e golden                                        109/109 testes ✓
-18s  US$ 0,30
+18s  US$ 0,30  273,4k tokens
 [ ▾ 02 ]  Domínio puro                                1 reparo  4/4 testes ✓
 10m08s  US$ 0,50
 Marcos, diff e árvore sem $.
@@ -656,8 +656,8 @@ sonnet-testes                             sonnet-5-5  concluído   10m08s
 workflow tickets                                      concluído   10m08s
 haiku-time                                     haiku  concluído   10m01s
 sonnet-revisor                                sonnet  concluído       1s
-Revisão · US$ 0,30
-Achados da revisão                         3 achados ✓  US$ 0,30      9s
+Revisão · US$ 0,30 · 5,1k tokens
+Achados da revisão            3 achados ✓  US$ 0,30  5,1k tokens      9s
 Correções · US$ 0,15
 Ajustes                                       3 de 3 ✓  US$ 0,15      5s
 Qualidade
@@ -669,6 +669,7 @@ Painel em módulos  qualidade · em curso
 ━━━
 Tokens desde o início da leva                                     324,7k
 Custo da leva 2 modelos · 3 agentes                             US$ 1,40
+                                               saída 5,5k · cache 299,2k
 Janela de 5 h 92% · reseta em 1h40 · Contexto 45%
 Por modelo
                                         parte  entrada    saída    cache
@@ -684,6 +685,7 @@ Painel em módulos  qualidade · em curso
 ━━━
 Tokens desde o início da leva                                     324,7k
 Custo da leva 2 modelos · 3 agentes                             US$ 1,40
+                                               saída 5,5k · cache 299,2k
 Janela de 5 h 92% · reseta em 1h40 · Contexto 45%
 Por modelo
                                         parte  entrada    saída    cache
@@ -1015,7 +1017,7 @@ leva fechada
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
 [ Changes ]  3 arquivos alterados +3 -1 · de 7 no projeto
-[ Uso ]  US$ 2,00 · 5 h 92% · contexto 45%
+[ Uso ]  US$ 2,00 · saída 5,5k · cache 299,2k · 5 h 92% · contexto 45%
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
 Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5
@@ -1031,7 +1033,7 @@ leva fechada
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
 [ Changes ]  3 arquivos alterados +3 -1 · de 7 no projeto
-[ Uso ]  US$ 2,00 · 5 h 92% · contexto 45%
+[ Uso ]  US$ 2,00 · saída 5,5k · cache 299,2k · 5 h 92% · contexto 45%
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
 Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5
@@ -1050,7 +1052,7 @@ leva fechada
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
 [ Changes ]  3 arquivos alterados +3 -1 · de 7 no projeto
-[ Uso ]  US$ 2,00 · 5 h 92% · contexto 45%
+[ Uso ]  US$ 2,00 · saída 5,5k · cache 299,2k · 5 h 92% · contexto 45%
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
 Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5
@@ -1065,7 +1067,7 @@ leva fechada
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
 [ Changes ]  3 arquivos alterados +3 -1 · de 7 no projeto
-[ Uso ]  US$ 2,00 · 5 h 92% · contexto 45%
+[ Uso ]  US$ 2,00 · saída 5,5k · cache 299,2k · 5 h 92% · contexto 45%
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
 Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5
@@ -1076,6 +1078,7 @@ Painel em módulos  leva fechada · /cpv rodou
 ━━━
 Tokens desde o início da leva                                     324,7k
 Custo da leva 2 modelos · 3 agentes                             US$ 2,00
+                                               saída 5,5k · cache 299,2k
 Janela de 5 h 92% · reseta em 1h40 · Contexto 45%
 Por modelo
                                         parte  entrada    saída    cache
@@ -1091,6 +1094,7 @@ Painel em módulos  leva fechada · /cpv rodou
 ━━━
 Tokens desde o início da leva                                     324,7k
 Custo da leva 2 modelos · 3 agentes                             US$ 2,00
+                                               saída 5,5k · cache 299,2k
 Janela de 5 h 92% · reseta em 1h40 · Contexto 45%
 Por modelo
                                         parte  entrada    saída    cache
@@ -1106,6 +1110,7 @@ Painel em módulos  leva fechada · /cpv rodou
 ━━━
 Tokens desde o início da leva                                     324,7k
 Custo da leva 2 modelos · 3 agentes                             US$ 2,00
+                                               saída 5,5k · cache 299,2k
 Por modelo
                                         parte  entrada    saída    cache
 opus-5-5                                  84%    12,0k     3,4k   258,0k
@@ -1120,6 +1125,7 @@ Painel em módulos  leva fechada · /cpv rodou
 ━━━
 Tokens desde o início da leva                                     324,7k
 Custo da leva 2 modelos · 3 agentes                             US$ 2,00
+                                               saída 5,5k · cache 299,2k
 Por modelo
                                         parte  entrada    saída    cache
 opus-5-5                                  84%    12,0k     3,4k   258,0k
@@ -1214,7 +1220,7 @@ leva fechada
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
 [ Changes ]  0 arquivos alterados · de 7 no projeto
-[ Uso ]  US$ 2,00
+[ Uso ]  US$ 2,00 · saída 5,5k · cache 299,2k
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
 Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5
@@ -1229,7 +1235,7 @@ leva fechada
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
 [ Changes ]  0 arquivos alterados · de 7 no projeto
-[ Uso ]  US$ 2,00
+[ Uso ]  US$ 2,00 · saída 5,5k · cache 299,2k
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
 Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos 2 · claude-opus-5-5 · claude-haiku-5-5

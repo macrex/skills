@@ -22,6 +22,12 @@ export type LevaTicket = {
   custoInicio?: number
   custo?: number
   agentes?: string[]
+  // os tokens do ticket, no total (entrada, saida e cache): no modo inline, o contador da sessao no
+  // marco ticket que abriu o trecho em curso e a soma dos trechos fechados no portao; no que um
+  // sub-agente marca, a soma dos turnos dos agentes que o marcaram. O null e a medida que a troca de
+  // sessao cortou com o trecho em curso: fica sem tokens, que o total nao sai pela metade
+  tokensInicio?: number
+  tokens?: number | null
 }
 
 // Um item da implementacao (a Conciliacao), da revisao, das correcoes ou da qualidade (marco item).
@@ -40,6 +46,11 @@ export type LevaItem = {
   // a diferenca como no ticket: o desenho cruza os itens da fase e soma a fase do primeiro ao ultimo
   custoInicio?: number
   custoFim?: number
+  // os tokens do item, no total, como os do ticket do inline: o contador da sessao no marco que abriu
+  // o trecho em curso e a soma dos trechos fechados no portao e na espera (null, a medida cortada). Os
+  // trechos abertos juntos na fase nao contam dobrado: a soma dos itens e o total da fase
+  tokensInicio?: number
+  tokens?: number | null
 }
 
 export type Leva = {
@@ -140,10 +151,48 @@ export type Grill = {
   tela?: string
   // a pagina voltou ao CLI ou terminou: a consulta dela para
   telaFim?: boolean
-  // no canal tela, o grill que voltou ao CLI: o AskUserQuestion dele nao vai mais a pagina
-  canal?: 'cli'
+  // o canal deste grill, por cima do configurado: cli, o que o usuario pediu no terminal ou que voltou
+  // ao CLI (o AskUserQuestion dele nao vai mais a grill-tela); painel, o que ele pediu no
+  // painel Faz do herdr-app
+  canal?: 'cli' | 'painel'
   // a URL da sessao que o registrar da grill-tela criou para o grill do terminal
   registro?: string
+}
+
+// Uma questao e uma rodada de um grill na grill-tela, como a rota estado dela as traz e o plugin as publica.
+export type QuestaoDaTela = { id: string; cabecalho: string; titulo: string; contexto?: string; opcoes: { rotulo: string; descricao?: string; recomendada?: boolean; previa?: string }[] }
+export type RodadaDaTela = { rodada: number; questoes: QuestaoDaTela[] }
+// A tela final de um grill na grill-tela: a tabela de decisoes, com a proveniencia que o agente soube dar.
+export type FinalDaTela = { tabela: { decisao: string; escolha: string; motivo?: string; alternativas?: string[]; origem?: string; duravel?: boolean }[] }
+// O rascunho de uma questao no grill no painel: a opcao marcada, a resposta propria, a nota e a
+// nao-resposta (delegado, esclarecer, adiado), como a pagina da grill-tela os guarda.
+export type RascunhoDaQuestao = { opcao: number | null; propria: string; com: string; nao: string | null }
+// O grill no painel: o grill na tela respondido na aba Grill do painel Faz do herdr-app, enquanto o
+// painel passou na conferencia. A rodada aberta ou a tela final vem da grill-tela; o resto e o
+// rascunho, com os campos que a pagina guarda no estado dela.
+export type GrillNoPainel = {
+  // o endereco do grill na grill-tela, o mesmo do grill
+  url: string
+  rodada?: RodadaDaTela
+  // a tela final, e a versao do estado da pagina em que ela chegou: a republicada recomeca as marcas de ADR
+  final?: FinalDaTela
+  versao?: number
+  // a questao a vista, uma por vez
+  questao: number
+  // por id da questao; a que nao tem rascunho vale a recomendada
+  resp: Record<string, RascunhoDaQuestao>
+  // a mensagem a parte, e quantas ja foram ao agente
+  texto: string
+  enviadas: number
+  // as caixas Registrar como ADR em que o usuario mexeu, pelo indice da decisao; sem marca, vale a duravel
+  adr: Record<number, boolean>
+  // o texto do ajuste da tela final; null, o campo fechado
+  ajuste: string | null
+  // quantas vezes uma regra, e nao a digitacao, trocou o texto de um campo (a opcao ou a nao-resposta
+  // que limpa a resposta propria, o Cancelar do ajuste): entra no dono do campo da visao
+  trocas: number
+  // a recusa do ultimo envio
+  erro?: string
 }
 
 // A base do diff da sessao, tirada no inicio dela.
@@ -223,6 +272,8 @@ declare module 'claude-code' {
       grill: Grill | null
       // o grill foi aberto nesta sessao: so ele leva o AskUserQuestion a pagina
       grillDaSessao: boolean
+      // o grill no painel desta sessao, com o rascunho da rodada aberta
+      grillNoPainel: GrillNoPainel | null
       aba: 'resumo' | 'grill' | 'execucao' | 'codigo' | 'uso'
       // os ids dos tickets abertos na aba Execucao, que mostram as notas
       ticketsAbertos: string[]
@@ -230,6 +281,9 @@ declare module 'claude-code' {
       resumoAberto: boolean
       // por loop: 'sessao' para o principal, o agentId para cada sub-agente
       uso: Record<string, UsoDoLoop>
+      // o contador de tokens da sessao, que os marcos da leva fotografam: os de cada resposta do modelo
+      // (turn.step) com a leva aberta, menos as do agente que ja marcou um ticket
+      contador: number
       medida: LevaMedida | null
       base: CodigoBase | null
       codigo: CodigoArquivo[]

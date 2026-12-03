@@ -3,8 +3,8 @@
 // ferramenta — o agente le o SKILL.md —, entao a mesma instrucao entra como regra no
 // system prompt. O texto tem um dono so: o hook, que esta extensao importa.
 //
-// Os tres modos da opcao do plugin vem de GRILL_CANAL: perguntar, tela ou cli (o padrao,
-// e o valor de qualquer coisa que nao reconhece). Em cli nada e registrado e o grill segue
+// Os modos da opcao do plugin vem de GRILL_CANAL: perguntar, tela, painel (que no Pi vale tela)
+// ou cli (o padrao, e o valor de qualquer coisa que nao reconhece). Em cli nada e registrado e o grill segue
 // no terminal. So a variavel conta aqui: os settings.json do Claude Code nao decidem pelo Pi.
 
 import grillCanal from '../hooks/grill-canal.js';

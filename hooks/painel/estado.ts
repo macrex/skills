@@ -9,8 +9,12 @@ export type Estado = PluginState['macrex-skills']
 // O estado que cruza os hooks, fora do $.state: a raiz cria um a cada register e o passa as
 // features; o hot reload roda o register de novo e o recomeca.
 export type Contexto = {
-  // o canal do grill na opcao do plugin (/config); no tela, o AskUserQuestion do grill vai a pagina
-  readonly canalTela: boolean
+  // o canal do grill na opcao do plugin (/config): no tela e no painel, o AskUserQuestion do grill vai
+  // a grill-tela; no painel, a face dela e a aba Grill do painel Faz do herdr-app. O perguntar vale cli:
+  // quem leva o grill a tela nele e a skill grill-tela, nao o plugin
+  readonly canal: 'cli' | 'tela' | 'painel'
+  // a pagina do grill que a queda do canal painel ja abriu no navegador: uma vez por endereco
+  naPagina: string | null
   // os tiques do session.start, que o session.start seguinte cancela antes de ligar os dele: sem
   // isso, cada um somava mais um tique por segundo
   tiques: ReturnType<EngineInterface['clock']['every']>[]
@@ -21,9 +25,10 @@ export type Contexto = {
   // a /faz invocada, que o grilling seguinte consome
   noFaz: boolean
   // a rodada do grill que o AskUserQuestion publicou na grill-tela e devolveu sem esperar: o tique a
-  // escuta ate a resposta ir ao agente
+  // escuta ate a resposta ir ao agente; face, onde ela ficou para o usuario responder (a pagina ou o
+  // painel Faz do herdr-app), que escolhe os textos da resposta
   // ponytail: vive no ctx, e o hot reload a perde; a resposta fica na pagina
-  rodadaNaTela: { url: string; n: number; questions: Perguntas; textos: string[] } | null
+  rodadaNaTela: { url: string; n: number; questions: Perguntas; textos: string[]; face: 'tela' | 'painel' } | null
   // a sessao num terminal do herdr-app: a pasta que ela divide com o mod painel-macrex de la, o
   // ultimo pedido rodado, a ultima arvore e os ultimos dados gravados, se o painel de la esta a vista
   // e a hora da ultima marca de sessao viva (sessao.json)

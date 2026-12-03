@@ -246,6 +246,11 @@ describe('painel da leva, de ponta a ponta', () => {
     on('classic.PermissionRequest', () => ({}) as never)
     on('classic.TeammateIdle', () => ({}) as never)
     on('turn.complete', () => ({ text: '' }))
+    // cada resposta do modelo (turn.step) traz o uso dela, que o contador de tokens da sessao soma
+    let daResposta = { model: '', input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
+    on('turn.step', async function* ($, e) {
+      return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'end_turn', usage: daResposta }
+    })
     const compactacoes: string[] = []
     on('session.compact', ($, e) => { compactacoes.push(`${e.trigger}: ${e.instructions ?? ''}`); return { messages: e.messages } as never })
 
@@ -286,6 +291,10 @@ describe('painel da leva, de ponta a ponta', () => {
         answer: '', durationMs: 1, isAborted: false, turnId: 't', reason: 'answer', ...(agentId ? { agentId } : {}),
         usage: { model, input_tokens: entrada, output_tokens: saida, cache_read_input_tokens: lido, cache_creation_input_tokens: criado },
       } as never)
+    const resposta = async (agentId: string | undefined, model: string, entrada: number, saida: number, lido: number, criado: number) => {
+      daResposta = { model, input_tokens: entrada, output_tokens: saida, cache_read_input_tokens: lido, cache_creation_input_tokens: criado }
+      for await (const _ of $.turn.step({ turnId: 't', index: 0, model, messageCount: 1, ...(agentId ? { agentId } : {}) })) { /* a resposta inteira */ }
+    }
     const info = (id: string, status: string, name?: string) => ({ id, description: 'd', type: 'general-purpose', status, ...(name ? { name } : {}) })
 
     // 1. O repouso: a sessao comeca sem leva nem grill
@@ -380,6 +389,8 @@ describe('painel da leva, de ponta a ponta', () => {
     usar(1.2)
     await marco({ marco: 'ticket', ticket: '01' })
     await chamar({ tool: 'Agent', tool_use_id: 'tu-a0', name: 'opus-implement-01', description: 'implement', prompt: 'p', model: 'opus' })
+    // os tokens das respostas do modelo entre o marco ticket e o portao sao os do ticket
+    await resposta(undefined, 'claude-opus-5-5', 12000, 3400, 250000, 8000)
     await relogio.advance(segundos(18))
     usar(1.5)
     await marco({ marco: 'portao', ticket: '01', portao: 'verde', testes: '109/109', notas: 'O e2e percorre a leva inteira e compara cada quadro com o golden.' })
@@ -452,7 +463,9 @@ describe('painel da leva, de ponta a ponta', () => {
     await faixa('30 faixa agente aguardando')
     lista = lista.map(i => (i.id === 'a2' ? info('a2', 'completed') : i))
     await relogio.advance(segundos(8))
-    // o custo da sessao anda entre os marcos de cada item, que o mostra antes do tempo
+    // o custo da sessao anda entre os marcos de cada item, que o mostra antes do tempo, e os tokens
+    // das respostas do revisor, um sub-agente fora dos tickets, sao os do item
+    await resposta('a2', 'claude-sonnet-5-5', 3000, 900, 0, 1200)
     usar(2.6)
     await marco({ marco: 'item', item: 'Achados da revisão', portao: 'verde', detalhe: '3 achados' })
     await marco({ marco: 'fase', fase: 'correcoes' })

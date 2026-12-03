@@ -1,7 +1,8 @@
 // A aba Execucao, desenhada da visao: no topo, os tickets verdes e a previsao da leva; por onda, cada
 // ticket (o botao que abre e fecha as notas, o titulo e o portao; embaixo, o modelo do agente, o tempo
-// contra o previsto e o custo, com o Parar do agente vivo; aberto, as notas) e a conciliacao da onda;
-// os agentes fora dos tickets; e os itens da Revisao, das Correcoes e da Qualidade, com o custo da fase.
+// contra o previsto, o custo e os tokens, com o Parar do agente vivo; aberto, as notas) e a conciliacao da onda;
+// os agentes fora dos tickets; e os itens da Revisao, das Correcoes e da Qualidade, com o custo e os
+// tokens de cada um e, no titulo do cartao, os da fase.
 
 import { TEXTO, APAGADO, VERDE, AMARELO, AZUL, DO_AGENTE, DO_PORTAO } from '../dominio/vocabulario.ts'
 import type { AgenteDaVisao, EstadoDoPortao, Execucao, ItemDaVisao, TicketDaVisao } from '../dominio/visao.ts'
@@ -41,13 +42,14 @@ export function abaExecucao({ Box, Text, Button, tela, cartao, apagado, negrito,
         a && a.estado !== 'concluido' && h(Text, { color: DO_AGENTE[a.estado][1] }, a.estadoTexto),
         tempo && h(Text, { color: t.contra?.acima ? AMARELO : t.tempo ? TEXTO : APAGADO }, tempo),
         t.custo && apagado(t.custo),
+        t.tokens && apagado(t.tokens),
         ...(a ? doVivo(a) : []),
       ),
       t.aberto && h(Box, { paddingLeft: recuo }, t.notas ? h(Text, { color: TEXTO }, t.notas) : t.semNotas && apagado(t.semNotas)),
     )
   }
   const item = (i: ItemDaVisao) =>
-    linhaLarga(largura, [[i.titulo]], [portao(i, i.detalhe), ['  '], ...(i.custo ? ([[i.custo, { color: APAGADO }], ['  ']] as Parte[]) : []), [(i.tempo ?? '').padStart(6), { color: APAGADO }]])
+    linhaLarga(largura, [[i.titulo]], [portao(i, i.detalhe), ['  '], ...[i.custo, i.tokens].flatMap((v): Parte[] => (v ? [[v, { color: APAGADO }], ['  ']] : [])), [(i.tempo ?? '').padStart(6), { color: APAGADO }]])
   const agente = (a: AgenteDaVisao) =>
     h(
       Box,
@@ -66,6 +68,6 @@ export function abaExecucao({ Box, Text, Button, tela, cartao, apagado, negrito,
     // a conciliacao de cada onda, embaixo dos tickets que ela juntou
     ...x.ondas.map(o => cartao(o.nome, ...o.tickets.map(ticket), o.conciliacao && h(Box, { marginTop: 1 }, item(o.conciliacao)))),
     x.fora.length > 0 && cartao('Fora dos tickets', ...x.fora.map(agente)),
-    ...x.fases.map(f => cartao(f.custo ? `${f.nome} · ${f.custo}` : f.nome, ...f.itens.map(item))),
+    ...x.fases.map(f => cartao([f.nome, f.custo, f.tokens].filter(Boolean).join(' · '), ...f.itens.map(item))),
   )
 }

@@ -22,6 +22,10 @@ export function ticketDaLeva(leva: Leva) {
   return `ticket ${emCurso[0] ?? leva.tickets.filter(t => t.estado !== 'pendente').length}/${n}`
 }
 export const somar = (a: Partial<Tokens> = {}, b: Partial<Tokens>) => Object.fromEntries(TOKENS.map(k => [k, (a[k] ?? 0) + (b[k] ?? 0)])) as Tokens
+// o total de uma contagem: a entrada, a saida e o cache lido e escrito
+export const total = (u: Tokens) => TOKENS.reduce((n, k) => n + u[k], 0)
+// soma a medida de tokens do ticket ou do item; a que a troca de sessao cortou (null) fica cortada
+export const maisTokens = (tinha: number | null | undefined, n: number) => (tinha === null ? null : (tinha ?? 0) + n)
 // o custo medido da leva: o da sessao agora menos o do inicio; sem custo na sessao, nada
 export const comCusto = (leva: Leva, usd: number | undefined): Leva => (usd == null || leva.custoInicio == null ? leva : { ...leva, custo: usd - leva.custoInicio })
 // US$ por milhao de tokens de entrada, saida e leitura do cache, do mais especifico ao mais geral (o
@@ -54,6 +58,11 @@ export const dolares = (usd: number) => `US$ ${usd.toFixed(2).replace('.', ',')}
 const comCustoMedido = (i: LevaItem): i is LevaItem & { custoInicio: number; custoFim: number } => i.custoInicio != null && i.custoFim != null
 const cruzam = (a: LevaItem, b: LevaItem) => a.inicioEm < (b.fimEm ?? Infinity) && b.inicioEm < (a.fimEm ?? Infinity)
 export const custoDoItem = (i: LevaItem, daFase: LevaItem[]) => (comCustoMedido(i) && !daFase.some(j => j !== i && cruzam(i, j)) ? i.custoFim - i.custoInicio : undefined)
+// os tokens do item fechado, com a mesma regra: o que se cruzou com outro da fase fica sem, e o que reabriu, ate o portao
+export const tokensDoItem = (i: LevaItem, daFase: LevaItem[]) => (i.fimEm != null && !daFase.some(j => j !== i && cruzam(i, j)) ? i.tokens : undefined)
+// o total de tokens da fase: a soma dos itens, que os trechos abertos juntos nao contam dobrado (semDobra, em
+// marcos.ts); os que rodaram juntos entram aqui, e um item de medida cortada deixa a fase sem total
+export const tokensDaFase = (daFase: LevaItem[]) => (daFase.some(i => i.tokens === null) ? undefined : daFase.reduce((n, i) => n + (i.tokens ?? 0), 0))
 // o total da fase, do primeiro inicio ao ultimo portao dos itens que tem os dois; os que rodaram juntos entram aqui
 export function custoDaFase(daFase: LevaItem[]) {
   const medidos = daFase.filter(comCustoMedido)

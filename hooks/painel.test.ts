@@ -41,6 +41,19 @@ function mundo($: Engine, on: On, store: Record<string, unknown> = {}, cwd = 'D:
 
 const segundos = (n: number) => n * 1000
 
+// As respostas do modelo sob o mod: cada turn.step devolve `tokens` de uso, espalhados pelas quatro
+// contagens, no laco principal ou no do sub-agente `agentId`.
+function respostas($: Engine, on: On) {
+  let total = 0
+  on('turn.step', async function* ($, e) {
+    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'end_turn' as const, usage: { model: 'claude-opus-5-5', input_tokens: 1, output_tokens: 2, cache_read_input_tokens: total - 6, cache_creation_input_tokens: 3 } }
+  })
+  return async (tokens: number, agentId?: string) => {
+    total = tokens
+    for await (const _ of $.turn.step({ turnId: 't', index: 0, model: 'claude-opus-5-5', messageCount: 1, ...(agentId && { agentId }) })) { /* a resposta inteira */ }
+  }
+}
+
 // O $.state do engine e da sessao, e o /clear abre outra com ele vazio, sem session.start. O kit
 // guarda um $.state so; este responde por sessao, e a funcao devolvida faz o que o /clear faz.
 // Enquanto `falha` diz que sim, o state.set nao grava e rejeita.
@@ -356,7 +369,7 @@ describe('painel da leva', () => {
 
   // a sessao num terminal do herdr-app: os arquivos da pasta que ela divide com o mod painel-macrex
   // de la, e os herdr-app do que ela pede; o `git` responde os comandos do git, quando o teste os conta
-  function noHerdr(on: On, git: (comando: string) => string | Promise<string> = () => '') {
+  function noHerdr(on: On, git: (comando: string) => string | Promise<string> = () => '', grillTela?: (args: string[], stdin?: string) => { exitCode?: number; stdout?: string }) {
     const arquivos: Record<string, string> = {}
     const pedidos: string[] = []
     let select = 0
@@ -372,6 +385,7 @@ describe('painel da leva', () => {
     on('fs.write', ($, e) => { gravados.push(barra(e.path)); arquivos[barra(e.path)] = e.text; return { value: undefined } })
     on('fs.read', ($, e) => (barra(e.path) in arquivos ? { value: arquivos[barra(e.path)] } : { deny: 'ENOENT' }) as never)
     on('process.run', async ($, e) => {
+      if (grillTela && e.argv[0] === 'node' && /grill-tela\.js$/.test(e.argv[1])) return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false, ...grillTela(e.argv.slice(2), e.init?.stdin) } }
       if (e.argv[0] === 'herdr-app') pedidos.push(`${e.argv[2]} ${e.argv[3]}`)
       if (e.argv[0] === 'node') reparos.push(e.argv[1])
       const exitCode = e.argv[0] === 'node' ? reparo : e.argv[2] === 'layout.select' ? select : 0
@@ -383,7 +397,7 @@ describe('painel da leva', () => {
       arquivos[`${dir}/vista.json`] = JSON.stringify({ em: relogio.now(), colunas: 46, linhas: 40 })
       await relogio.advance(segundos(1))
     }
-    return { arquivos, gravados, pedidos, reparos, dir, tique, semBloco: () => { select = 1 }, reparando: (codigo: number) => { reparo = codigo } }
+    return { arquivos, gravados, pedidos, reparos, dir, env, tique, semBloco: () => { select = 1 }, reparando: (codigo: number) => { reparo = codigo } }
   }
 
   test('no herdr-app, o reparar.mjs do Faz roda no inicio da sessao e no /painel-macrex, que espera o bloco reposto', async ($, on) => {
@@ -1497,6 +1511,547 @@ describe('painel da leva', () => {
     expect(nativas).toEqual(['Quarta?'])
     expect(toasts.at(-1)).toBe('Grill de volta ao terminal: a página da grill-tela não subiu')
     expect(r4.context?.join('\n')).toMatch(/A rodada não ficou na grill-tela \(a página da grill-tela não subiu\)/)
+  })
+
+  // o grill no canal painel: a sessao no herdr-app (noHerdr), a grill-tela pelos comandos dela e pela
+  // API (o estado, o aguardar e o que a sessao posta), e o mod de la, que marca a vista com o anuncio
+  // de que desenha o grill
+  function grillNoPainel(on: On) {
+    const URL = 'http://127.0.0.1:4321/g/a/20261202-101500?t=abc123'
+    const comandos: string[][] = []
+    const posts: { rota: string; corpo: any }[] = []
+    const voltas: string[] = []
+    const tela: { estado: Record<string, any>; recusa: string | null } = { estado: { fase: 'inicio', versao: 0, historico: [] }, recusa: null }
+    const herdr = noHerdr(on, () => '', (args, stdin) => {
+      comandos.push(args)
+      if (args[0] === 'rodada') tela.estado = { ...tela.estado, fase: 'rodada', rodada: JSON.parse(stdin ?? ''), final: null, versao: tela.estado.versao + 1 }
+      if (args[0] === 'final') tela.estado = { ...tela.estado, fase: 'final', final: JSON.parse(stdin ?? ''), rodada: null, versao: tela.estado.versao + 1 }
+      return { stdout: ['iniciar', 'abrir'].includes(args[0]) ? `${URL}\n` : 'ok\n' }
+    })
+    on('http.fetch', ($, e) => {
+      const rota = /\/api\/([a-z]+)\?/.exec(e.url)?.[1] ?? ''
+      const responde = (obj: unknown, status = 200) => ({ value: { status, ok: status === 200, headers: {}, text: JSON.stringify(obj) } })
+      if (rota === 'aguardar') {
+        const msg = JSON.parse(voltas.shift() ?? '{"tipo":"pendente"}')
+        if (msg.tipo === 'rodada' && tela.estado.fase === 'rodada') tela.estado = { ...tela.estado, fase: 'aguarde', rodada: null, historico: [...tela.estado.historico, { rodada: tela.estado.rodada, respostas: msg.respostas }] }
+        if (msg.tipo === 'cli') tela.estado = { ...tela.estado, fase: 'cli' }
+        return responde(msg)
+      }
+      if (e.init?.method !== 'POST') return responde(tela.estado)
+      const corpo = JSON.parse(e.init.body ?? 'null')
+      posts.push({ rota, corpo })
+      if (tela.recusa) return responde({ erro: tela.recusa }, 400)
+      // o que o servidor faz com o envio aceito: a fase anda na hora, e a escuta recebe a mensagem
+      if (rota === 'cli') {
+        tela.estado = { ...tela.estado, fase: 'cli' }
+        voltas.push('{"tipo":"cli"}')
+      }
+      if (rota === 'respostas' && corpo.tipo === 'texto') voltas.push(JSON.stringify(corpo))
+      if (rota === 'respostas' && ['sim', 'ajuste'].includes(corpo.tipo)) tela.estado = { ...tela.estado, fase: corpo.tipo === 'sim' ? 'concluido' : 'aguarde', versao: tela.estado.versao + 1 }
+      if (rota === 'respostas' && corpo.tipo === 'rodada') {
+        const rodada = tela.estado.rodada
+        const respostas = corpo.respostas.map((r: any) => {
+          const opcao = rodada.questoes.find((q: any) => q.id === r.id).opcoes[r.opcao]
+          return { id: r.id, marca: r.marca ?? (opcao?.recomendada ? 'aceito' : 'outra'), escolha: r.marca ? null : (opcao?.rotulo ?? r.propria), comentario: r.comentario || null }
+        })
+        tela.estado = { ...tela.estado, fase: 'aguarde', rodada: null, historico: [...tela.estado.historico, { rodada, respostas }] }
+        voltas.push(JSON.stringify({ tipo: 'rodada', rodada: corpo.rodada, respostas }))
+      }
+      return responde({ ok: true })
+    })
+    const prompts: string[] = []
+    on('prompt.submit', ($, e) => { prompts.push(e.text); return { text: e.text } })
+    const vista = (relogio: ReturnType<typeof mock.clock>, anuncio: Record<string, unknown> = { grill: 1 }) => {
+      herdr.arquivos[`${herdr.dir}/vista.json`] = JSON.stringify({ em: relogio.now(), colunas: 46, linhas: 40, ...anuncio })
+    }
+    const perguntar = ($: Engine, ...perguntas: string[]) =>
+      $.tool.call({ tool: 'AskUserQuestion', questions: perguntas.map(question => ({ header: 'Tema', question, multiSelect: false, options: [{ label: 'Sim (Recommended)', description: 'segue' }, { label: 'Não', description: 'para' }] })) } as never)
+    // a resposta que a grill-tela entrega a escuta, de qualquer face dela
+    const responder = (rodada: number) => voltas.push(JSON.stringify({ tipo: 'rodada', rodada, respostas: [{ id: 'Q1', marca: 'aceito', escolha: 'Sim', comentario: null }] }))
+    return { URL, herdr, comandos, posts, voltas, tela, prompts, vista, perguntar, responder }
+  }
+  const ABRIR_O_PAINEL = ['layout.select {"stack":"panel-body","child":"painel-macrex"}', 'layout.show {"id":"panel"}']
+
+  test('no canal painel, a rodada vai a grill-tela sem navegador, o painel Faz abre na aba Grill a cada rodada e o agente e mandado encerrar o turno', { options: { grill_canal: 'painel' } }, async ($, on) => {
+    const { marco, toasts, sessao, relogio } = mundo($, on)
+    const g = grillNoPainel(on)
+    const nativas: string[] = []
+    on('tool.call', { tool: 'AskUserQuestion' }, ($, e) => { nativas.push(e.questions[0].question); return { result: { questions: e.questions, answers: {} } } as never })
+    await sessao()
+    await marco({ marco: 'grill', pedido: 'grill no painel' })
+    g.vista(relogio)
+    const r1 = await g.perguntar($, 'Primeira?')
+    expect(nativas).toEqual([])
+    expect(g.comandos).toEqual([['iniciar', '--projeto', 'a', '--pedido', 'grill no painel', '--sem-navegador'], ['rodada', g.URL, '-']])
+    expect(g.herdr.pedidos).toEqual(ABRIR_O_PAINEL)
+    expect(r1.deny).toBeUndefined()
+    expect(r1.context?.[0]).toMatch(/no painel Faz do herdr-app, na aba Grill/)
+    expect(r1.context?.[0]).toMatch(/encerre o turno/)
+    expect(r1.context?.[0]).toContain(g.URL)
+    expect(toasts.filter(t => /Grill na tela|indisponível/.test(t))).toEqual([])
+    // a aba Grill a vista no painel de la
+    g.vista(relogio)
+    await relogio.advance(segundos(1))
+    expect(JSON.parse(g.herdr.arquivos[`${g.herdr.dir}/dados.json`]).aba).toBe('grill')
+    // a resposta dada na sessao chega ao agente num prompt, como no canal tela
+    g.responder(1)
+    await relogio.advance(segundos(1))
+    expect(g.prompts[0]).toContain('- Primeira? Resposta: Sim')
+    // a rodada seguinte abre o painel de novo: o usuario pode te-lo fechado ou ido a outra aba
+    g.herdr.pedidos.length = 0
+    g.comandos.length = 0
+    g.vista(relogio)
+    await g.perguntar($, 'Segunda?')
+    expect(g.comandos.map(c => c[0])).toEqual(['rodada'])
+    expect(g.herdr.pedidos).toEqual(ABRIR_O_PAINEL)
+  })
+
+  test('no canal painel, sem o painel a rodada cai na pagina, aberta uma vez, com o motivo no toast: o mod sem o anuncio, o painel que nao respondeu e o layout sem o bloco Faz', { options: { grill_canal: 'painel' } }, async ($, on) => {
+    const { marco, toasts, sessao, relogio } = mundo($, on)
+    const g = grillNoPainel(on)
+    await sessao()
+    await marco({ marco: 'grill', pedido: 'grill no painel' })
+    const quedas = () => toasts.filter(t => t.startsWith('Grill no painel indisponível'))
+    // o mod antigo marca a vista sem o anuncio: a conferencia desiste na hora, e a pagina abre
+    g.vista(relogio, {})
+    const r1 = await g.perguntar($, 'Primeira?')
+    expect(g.comandos.map(c => c[0])).toEqual(['iniciar', 'rodada', 'abrir'])
+    expect(g.comandos[2]).toEqual(['abrir', g.URL])
+    expect(quedas()).toEqual([`Grill no painel indisponível (o mod do painel Faz instalado não desenha o grill): o grill segue na página, em ${g.URL}`])
+    // o agente recebe o que o canal tela diz
+    expect(r1.context?.[0]).toMatch(/publicada na grill-tela, em /)
+    expect(r1.context?.[0]).toMatch(/encerre o turno/)
+    g.responder(1)
+    await relogio.advance(segundos(1))
+    expect(g.prompts).toHaveLength(1)
+
+    // sem vista nenhuma, a conferencia espera por ela 2,5 s; a pagina ja aberta nao abre de novo
+    delete g.herdr.arquivos[`${g.herdr.dir}/vista.json`]
+    g.comandos.length = 0
+    let voltou = false
+    const r2 = Promise.resolve(g.perguntar($, 'Segunda?')).then(r => { voltou = true; return r })
+    await relogio.advance(2000)
+    expect(voltou).toBe(false)
+    await relogio.advance(600)
+    expect((await r2).context?.[0]).toMatch(/publicada na grill-tela, em /)
+    expect(g.comandos.map(c => c[0])).toEqual(['rodada'])
+    expect(quedas().at(-1)).toMatch(/\(o painel Faz não respondeu\)/)
+    g.responder(2)
+    await relogio.advance(segundos(1))
+
+    // o layout sem o bloco Faz recusa o select: nem espera a vista
+    g.herdr.semBloco()
+    await g.perguntar($, 'Terceira?')
+    expect(quedas().at(-1)).toMatch(/\(o layout do herdr-app não tem o bloco Faz\)/)
+    expect(quedas()).toHaveLength(3)
+  })
+
+  test('no canal painel, fora do herdr-app a rodada cai na pagina', { options: { grill_canal: 'painel' } }, async ($, on) => {
+    const { marco, toasts, sessao } = mundo($, on)
+    const g = grillNoPainel(on)
+    delete g.herdr.env.HC_TERMINAL_ID
+    await sessao()
+    await marco({ marco: 'grill', pedido: 'grill no painel' })
+    const r = await g.perguntar($, 'Primeira?')
+    expect(g.comandos.map(c => c[0])).toEqual(['iniciar', 'rodada', 'abrir'])
+    expect(g.herdr.pedidos).toEqual([])
+    expect(toasts.at(-1)).toBe(`Grill no painel indisponível (a sessão não está num terminal do herdr-app): o grill segue na página, em ${g.URL}`)
+    expect(r.context?.[0]).toMatch(/publicada na grill-tela, em /)
+  })
+
+  test('o marco grill com canal painel leva so este grill ao painel, com a opcao em cli; o grill seguinte volta ao terminal', async ($, on) => {
+    const { marco, sessao, relogio } = mundo($, on)
+    const g = grillNoPainel(on)
+    const nativas: string[] = []
+    on('tool.call', { tool: 'AskUserQuestion' }, ($, e) => { nativas.push(e.questions[0].question); return { result: { questions: e.questions, answers: { [e.questions[0].question]: 'Sim' } } } as never })
+    await sessao()
+    expect((await marco({ marco: 'grill', pedido: 'so este no painel', canal: 'painel' })).deny).toBeUndefined()
+    g.vista(relogio)
+    const r = await g.perguntar($, 'Primeira?')
+    expect(g.comandos).toEqual([['iniciar', '--projeto', 'a', '--pedido', 'so este no painel', '--sem-navegador'], ['rodada', g.URL, '-']])
+    expect(g.herdr.pedidos).toEqual(ABRIR_O_PAINEL)
+    expect(r.context?.[0]).toMatch(/no painel Faz do herdr-app, na aba Grill/)
+    expect(nativas).toEqual([])
+    // outro grill, sem o canal no marco: o configurado (cli) vale, e a rodada pergunta no dialogo
+    await marco({ marco: 'grill', pedido: 'o de sempre' })
+    await g.perguntar($, 'Outra?')
+    expect(nativas).toEqual(['Outra?'])
+  })
+
+  test('no canal painel, o grilling da /faz cria o grill na grill-tela sem navegador, abre o painel Faz e diz ao agente onde o grill esta', { options: { grill_canal: 'painel' } }, async ($, on) => {
+    const { sessao, relogio } = mundo($, on)
+    const g = grillNoPainel(on)
+    on('tool.call', { tool: 'Skill' }, () => ({ result: 'ok' }) as never)
+    on('skill.prompt', ($, e) => ({ text: e.text }))
+    await sessao()
+    g.vista(relogio)
+    await $.skill.prompt({ skill: 'macrex-skills:faz', text: 'x' })
+    const r = await $.tool.call({ tool: 'Skill', skill: 'mattpocock-skills:grilling', args: 'grill no painel do herdr' } as never)
+    expect(g.comandos).toEqual([['iniciar', '--projeto', 'a', '--pedido', 'grill no painel do herdr', '--sem-navegador']])
+    expect(g.herdr.pedidos).toEqual(ABRIR_O_PAINEL)
+    expect(r.context?.join('\n')).toMatch(/painel Faz do herdr-app, na aba Grill/)
+    expect(r.context?.join('\n')).toContain(g.URL)
+  })
+
+  test('no canal painel, a aba Grill mostra a rodada uma questao por vez, com as marcas da pagina, e o Enviar manda as respostas a grill-tela', { options: { grill_canal: 'painel' } }, async ($, on) => {
+    const { marco, sessao, relogio } = mundo($, on)
+    const g = grillNoPainel(on)
+    await sessao()
+    await marco({ marco: 'grill', pedido: 'grill no painel' })
+    g.vista(relogio)
+    await $.tool.call({ tool: 'AskUserQuestion', questions: [
+      { header: 'Transporte', question: 'Como o agente e a tela conversam?', multiSelect: false,
+        options: [{ label: 'Servidor local', description: 'Node, só stdlib' }, { label: 'Artifact (Recommended)', description: 'Página no claude.ai', preview: '+---+\n| A |\n+---+' }] },
+      { header: 'Momento', question: 'Quando a tela abre?', multiSelect: false, options: [{ label: 'No início', description: 'logo' }, { label: 'No fim', description: 'depois' }] },
+    ] } as never)
+    // o painel ja esta na aba Grill: a primeira questao, com a recomendada marcada e a estrela, a
+    // descricao e a previa, e na barra de acao o Seguir no terminal e o Proxima
+    const ui = await $.ui.mount(PANE)
+    const tela = async () => { await ui.redraw(); return quadro(ui) }
+    let q = await tela()
+    expect(q).toContain('rodada 1 · questão 1 de 2')
+    expect(q).toMatch(/Transporte  questão 1 de 2\nComo o agente e a tela conversam\?\n\[ ○ Servidor local \]\nNode, só stdlib\n\[ ◉ Artifact ★ \]\nPágina no claude\.ai\n\+---\+\n\| A \|\n\+---\+/)
+    expect(q).toContain('[ Seguir no terminal ]')
+    expect(q).toContain('[ Próxima ]')
+    expect(q).not.toContain('[ Anterior ]')
+    expect(q).not.toContain('[ Enviar rodada 1 ]')
+    // o clique na opcao so marca: a questao segue a vista
+    await ui.press({ key: 'rodada:opcao:0' })
+    q = await tela()
+    expect(q).toContain('[ ◉ Servidor local ]')
+    expect(q).toContain('questão 1 de 2')
+    // a nota e independente; a resposta propria com texto desmarca a opcao, e vazia devolve a recomendada
+    await ui.input({ key: 'rodada:nota', text: 'só no fim', kind: 'change' })
+    await ui.input({ key: 'rodada:propria', text: 'Os dois', kind: 'change' })
+    q = await tela()
+    expect(q).toContain('[ ○ Servidor local ]')
+    expect(q).toContain('[ ○ Artifact ★ ]')
+    await ui.input({ key: 'rodada:propria', text: '', kind: 'change' })
+    expect(await tela()).toContain('[ ◉ Artifact ★ ]')
+    await ui.input({ key: 'rodada:propria', text: 'Os dois', kind: 'change' })
+
+    // a ultima questao: o Anterior e, no lugar do Proxima, o Enviar; sem (Recommended), a primeira opcao e a recomendada
+    await ui.press({ key: 'rodada:proxima' })
+    q = await tela()
+    expect(q).toContain('rodada 1 · questão 2 de 2')
+    expect(q).toContain('[ Anterior ]')
+    expect(q).toContain('[ Enviar rodada 1 ]')
+    expect(q).not.toContain('[ Próxima ]')
+    expect(q).toContain('[ ◉ No início ★ ]')
+    // a nao-resposta desmarca a opcao, e o segundo clique nela volta a recomendada
+    await ui.press({ key: 'rodada:nao:adiado' })
+    q = await tela()
+    expect(q).toContain('[ ✓ Adiar ]')
+    expect(q).toContain('[ ○ No início ★ ]')
+    await ui.press({ key: 'rodada:nao:adiado' })
+    expect(await tela()).toContain('[ ◉ No início ★ ]')
+    await ui.press({ key: 'rodada:nao:delegado' })
+    // ir e voltar nao perde as marcas
+    await ui.press({ key: 'rodada:anterior' })
+    expect(await tela()).toContain('questão 1 de 2')
+    await ui.press({ key: 'rodada:proxima' })
+    expect(await tela()).toContain('[ ✓ Decida você ]')
+
+    // a mensagem a parte vai ao agente e a rodada segue aberta
+    expect(await tela()).not.toContain('[ Enviar mensagem ]')
+    await ui.input({ key: 'rodada:texto', text: 'e o prazo?', kind: 'change' })
+    await ui.press({ key: 'rodada:enviar-texto' })
+    expect(g.posts).toEqual([{ rota: 'respostas', corpo: { tipo: 'texto', texto: 'e o prazo?' } }])
+    q = await tela()
+    expect(q).toContain('mensagem guardada: vai ao agente com as respostas desta rodada')
+    expect(q).toContain('questão 2 de 2')
+
+    // a recusa do servidor aparece na aba, e a rodada segue aberta
+    g.tela.recusa = 'Q2 sem marca: escolha uma opção ou escreva a sua resposta'
+    await ui.press({ key: 'rodada:enviar' })
+    expect(await tela()).toContain('Q2 sem marca: escolha uma opção ou escreva a sua resposta')
+    g.tela.recusa = null
+    g.posts.length = 0
+    await ui.press({ key: 'rodada:enviar' })
+    expect(g.posts).toEqual([{ rota: 'respostas', corpo: { tipo: 'rodada', rodada: 1, respostas: [
+      { id: 'Q1', opcao: null, propria: 'Os dois', marca: null, comentario: 'só no fim' },
+      { id: 'Q2', opcao: null, propria: '', marca: 'delegado', comentario: '' },
+    ] } }])
+    // enviada, a rodada sai da aba e a barra dela some; a resposta chega ao agente pela escuta, que
+    // leva uma mensagem por volta: a mensagem a parte e depois as respostas
+    q = await tela()
+    expect(q).not.toContain('questão 2 de 2')
+    expect(q).not.toContain('[ Seguir no terminal ]')
+    await relogio.advance(segundos(2))
+    expect(g.prompts[0]).toMatch(/^Rodada 1 do grill respondida no painel Faz do herdr-app, na aba Grill \(o endereco do grill e http/)
+    expect(g.prompts[0]).toContain('O usuário escreveu à parte no painel Faz, antes de responder: e o prazo?')
+    expect(g.prompts[0]).toMatch(/a tela final, pela skill grill-tela, a esta URL, que o plugin tambem leva ao painel\.$/)
+    expect(g.prompts[0]).not.toContain('na grill-tela')
+    expect(g.prompts[0]).toContain('- Como o agente e a tela conversam? Resposta: Os dois (só no fim)')
+    expect(g.prompts[0]).toContain('- Quando a tela abre? Resposta: Decida você')
+    // as perguntas respondidas seguem listadas
+    expect(await tela()).toMatch(/Transporte\nComo o agente e a tela conversam\?\n✓ Os dois \(só no fim\)/)
+  })
+
+  test('no canal painel, a visao leva a rodada ao painel do herdr-app, o pedido que vem de la pela key roda o mesmo efeito, e o Seguir no terminal, confirmado, devolve a rodada ao dialogo', { options: { grill_canal: 'painel' } }, async ($, on) => {
+    const { marco, toasts, sessao, relogio } = mundo($, on)
+    const g = grillNoPainel(on)
+    // o dialogo de confirmacao do Seguir no terminal ($.ui.ask): as rodadas do grill nunca chegam aqui, vao a grill-tela
+    let escolha = 'Ficar no painel'
+    const confirmacoes: string[] = []
+    on('tool.call', { tool: 'AskUserQuestion' }, ($, e) => {
+      confirmacoes.push(e.questions[0].question)
+      return { result: { questions: e.questions, answers: { [e.questions[0].question]: escolha } } } as never
+    })
+    await sessao()
+    await marco({ marco: 'grill', pedido: 'grill no painel' })
+    g.vista(relogio)
+    await g.perguntar($, 'Primeira?', 'Segunda?')
+    const visao = async () => {
+      g.vista(relogio)
+      await relogio.advance(segundos(1))
+      return JSON.parse(g.herdr.arquivos[`${g.herdr.dir}/dados.json`])
+    }
+    let v = await visao()
+    expect(v.barra).toMatchObject({ tipo: 'rodada', texto: 'rodada 1 · questão 1 de 2', terminal: { key: 'rodada:terminal' }, proxima: { key: 'rodada:proxima', rotulo: 'Próxima' } })
+    expect(v.corpo.grill.rodada).toMatchObject({
+      n: 1, progresso: 'questão 1 de 2', tema: 'Tema', pergunta: 'Primeira?',
+      opcoes: [{ key: 'rodada:opcao:0', rotulo: 'Sim', descricao: 'segue', recomendada: true, marcada: true }, { key: 'rodada:opcao:1', rotulo: 'Não', descricao: 'para', recomendada: false, marcada: false }],
+      propria: { key: 'rodada:propria', valor: '', dono: '1:Q1:0' },
+      nota: { key: 'rodada:nota', valor: '', dono: '1:Q1' },
+      nao: [{ key: 'rodada:nao:delegado', rotulo: 'Decida você', ligada: false }, { key: 'rodada:nao:esclarecer', rotulo: 'Não entendi', ligada: false }, { key: 'rodada:nao:adiado', rotulo: 'Adiar', ligada: false }],
+      aParte: { campo: { key: 'rodada:texto', valor: '', dono: '0' } },
+    })
+    // a digitacao e o clique do mod chegam pela pedidos.json, na ordem
+    const pedir = (...fila: Record<string, unknown>[]) => { g.herdr.arquivos[`${g.herdr.dir}/pedidos.json`] = JSON.stringify({ fila }) }
+    pedir({ id: 5, key: 'rodada:nota', tipo: 'input', texto: 'nota do mod' }, { id: 6, key: 'rodada:opcao:1', tipo: 'press' }, { id: 7, key: 'rodada:proxima', tipo: 'press' })
+    v = await visao()
+    // o campo da nota passa a ser de outra questao: o dono muda, e o mod troca o texto dele na hora
+    expect(v.corpo.grill.rodada).toMatchObject({ progresso: 'questão 2 de 2', pergunta: 'Segunda?', nota: { valor: '', dono: '1:Q2' } })
+    expect(v.barra).toMatchObject({ tipo: 'rodada', anterior: { key: 'rodada:anterior' }, enviar: { key: 'rodada:enviar', rotulo: 'Enviar rodada 1' } })
+    expect(v.barra.proxima).toBeUndefined()
+    pedir({ id: 8, key: 'rodada:anterior', tipo: 'press' })
+    v = await visao()
+    expect(v.corpo.grill.rodada).toMatchObject({ pergunta: 'Primeira?', nota: { valor: 'nota do mod' }, opcoes: [{ marcada: false }, { marcada: true }] })
+    // a opcao clicada limpa a resposta propria que o usuario acabou de digitar: o dono desse campo muda,
+    // e o mod troca o texto dele sem esperar o prazo da digitacao; o da nota, que a regra nao toca, fica
+    pedir({ id: 9, key: 'rodada:propria', tipo: 'input', texto: 'outra coisa' })
+    expect((await visao()).corpo.grill.rodada).toMatchObject({ propria: { valor: 'outra coisa', dono: '1:Q1:0' }, nota: { dono: '1:Q1' } })
+    pedir({ id: 10, key: 'rodada:opcao:0', tipo: 'press' })
+    expect((await visao()).corpo.grill.rodada).toMatchObject({ propria: { valor: '', dono: '1:Q1:1' }, nota: { valor: 'nota do mod', dono: '1:Q1' } })
+    // a nao-resposta tambem; a que nao acha texto para limpar nao mexe no dono
+    pedir({ id: 11, key: 'rodada:nao:adiado', tipo: 'press' })
+    expect((await visao()).corpo.grill.rodada.propria.dono).toBe('1:Q1:1')
+    // fora da aba Grill, a barra avisa do grill aguardando
+    pedir({ id: 12, key: 'aba:resumo', tipo: 'press' })
+    expect((await visao()).barra).toMatchObject({ tipo: 'grill' })
+    pedir({ id: 13, key: 'aba:grill', tipo: 'press' })
+    await visao()
+
+    // o Seguir no terminal pede confirmacao, como a pagina: sem ela, nada vai a grill-tela e a rodada fica
+    pedir({ id: 14, key: 'rodada:terminal', tipo: 'press' })
+    v = await visao()
+    expect(confirmacoes).toEqual(['Seguir no terminal? A próxima rodada vai ao terminal, e o painel para de receber perguntas.'])
+    expect(g.posts).toEqual([])
+    expect(v.barra).toMatchObject({ tipo: 'rodada' })
+    // confirmado, ele avisa a grill-tela, e a escuta devolve a rodada ao dialogo
+    escolha = 'Seguir no terminal'
+    pedir({ id: 15, key: 'rodada:terminal', tipo: 'press' })
+    await visao()
+    v = await visao()
+    expect(g.posts.at(-1)).toEqual({ rota: 'cli', corpo: {} })
+    expect(toasts).toContain('Grill de volta ao terminal: o usuário voltou ao terminal pelo painel')
+    expect(g.prompts.at(-1)).toMatch(/^O usuário deixou o painel Faz e voltou ao terminal: refaça a rodada 1 do grill pelo AskUserQuestion/)
+    expect(v.corpo.grill.rodada).toBeUndefined()
+    expect(v.barra?.tipo).not.toBe('rodada')
+  })
+
+  test('no canal painel, a tela final que o agente publica vai a aba Grill do painel: as ADRs duraveis ja marcadas, o ajuste pelo campo e o sim com os indices marcados', { options: { grill_canal: 'painel' } }, async ($, on) => {
+    const { marco, toasts, sessao, relogio } = mundo($, on)
+    const g = grillNoPainel(on)
+    const FINAL = { tabela: [
+      { decisao: 'Transporte', escolha: 'Servidor local', motivo: 'Só a stdlib do Node.', alternativas: ['Artifact', 'Extensão'], origem: 'aceitou', duravel: true },
+      { decisao: 'Momento', escolha: 'No fim', origem: 'ditou' },
+      { decisao: 'Modo', escolha: 'Inline', origem: 'agente', duravel: true },
+    ] }
+    // o agente publica a final pela skill grill-tela: o comando do shell e a sessao que passa a traze-la
+    on('tool.call', { tool: 'Bash' }, () => {
+      g.tela.estado = { ...g.tela.estado, fase: 'final', final: FINAL, rodada: null, versao: g.tela.estado.versao + 1 }
+      return { result: { stdout: 'Tela final na tela, 3 decisões.\n', stderr: '' } } as never
+    })
+    const publicar = () => $.tool.call({ tool: 'Bash', command: `node "C:/s/grill-tela/scripts/grill-tela.js" final ${g.URL} final.json` } as never)
+    await sessao()
+    await marco({ marco: 'grill', pedido: 'grill no painel' })
+    g.vista(relogio)
+    await g.perguntar($, 'Primeira?')
+    g.responder(1)
+    await relogio.advance(segundos(1))
+    // o usuario foi a outra aba e fechou o painel: a final o abre de novo, na aba Grill
+    const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:uso' })
+    g.herdr.pedidos.length = 0
+    g.vista(relogio)
+    await publicar()
+    expect(g.herdr.pedidos).toEqual(ABRIR_O_PAINEL)
+    const tela = async () => { await ui.redraw(); return quadro(ui) }
+    let q = await tela()
+    expect(q).toContain('tela final · 3 decisões · 2 como ADR')
+    expect(q).toContain('[ Confirmo o entendimento ]')
+    expect(q).toContain('[ Ajustar ]')
+    expect(q).toMatch(/O entendimento, fechado\n3 decisões\. Confirme o entendimento, ou diga o que mudar: o agente reabre uma rodada só com isso\.\n1\. Transporte\nServidor local\nrecomendada aceita\nMotivo: Só a stdlib do Node\.\nAlternativas: Artifact · Extensão\n\[ ☑ Registrar como ADR \]\n2\. Momento\nNo fim\nditada por você\n\[ ☐ Registrar como ADR \]\n3\. Modo\nInline\ndelegada ao agente\n\[ ☑ Registrar como ADR \]/)
+
+    // o Ajustar abre o campo e troca a barra; o Cancelar fecha; o ajuste vazio o servidor recusa, e a recusa aparece
+    await ui.press({ key: 'final:ajustar' })
+    q = await tela()
+    expect(q).toContain('O que precisa mudar?')
+    expect(q).toContain('[ Enviar ajuste ]')
+    expect(q).toContain('[ Cancelar ]')
+    expect(q).not.toContain('[ Confirmo o entendimento ]')
+    await ui.press({ key: 'final:cancelar' })
+    expect(await tela()).toContain('[ Confirmo o entendimento ]')
+    // o campo do ajuste e a recusa vao na barra de acao da visao, nao no corpo que rola; o Cancelar
+    // limpou o texto sem digitacao, e o dono do campo mudou: o mod troca o texto dele na hora
+    const naBarra = async () => {
+      g.vista(relogio)
+      await relogio.advance(segundos(1))
+      const { barra, corpo } = JSON.parse(g.herdr.arquivos[`${g.herdr.dir}/dados.json`])
+      return { barra, final: corpo.grill.final }
+    }
+    await ui.press({ key: 'final:ajustar' })
+    await ui.input({ key: 'final:ajuste', text: 'rascunho que o Cancelar joga fora', kind: 'change' })
+    const antes = (await naBarra()).barra.ajuste
+    expect(antes).toMatchObject({ key: 'final:ajuste', valor: 'rascunho que o Cancelar joga fora' })
+    await ui.press({ key: 'final:cancelar' })
+    await ui.press({ key: 'final:ajustar' })
+    const depois = await naBarra()
+    expect(depois.barra.ajuste.valor).toBe('')
+    expect(depois.barra.ajuste.dono).not.toBe(antes.dono)
+    expect(Object.keys(depois.final)).toEqual(['texto', 'linhas'])
+    g.tela.recusa = 'diga o que ajustar'
+    await ui.press({ key: 'final:enviar-ajuste' })
+    expect(g.posts.at(-1)).toEqual({ rota: 'respostas', corpo: { tipo: 'ajuste', texto: '' } })
+    expect(await tela()).toContain('diga o que ajustar')
+    expect((await naBarra()).barra.erro).toBe('diga o que ajustar')
+    g.tela.recusa = null
+    await ui.input({ key: 'final:ajuste', text: 'O modo é sub-agents', kind: 'change' })
+    await ui.press({ key: 'final:enviar-ajuste' })
+    expect(g.posts.at(-1)).toEqual({ rota: 'respostas', corpo: { tipo: 'ajuste', texto: 'O modo é sub-agents' } })
+    // enviado o ajuste, a final sai da aba: o agente reabre uma rodada so com ele
+    q = await tela()
+    expect(q).not.toContain('O entendimento, fechado')
+    expect(q).not.toContain('[ Enviar ajuste ]')
+
+    // a final republicada recomeca as marcas e o campo do ajuste; a caixa alterna no clique, e o sim leva os indices marcados
+    g.vista(relogio)
+    await publicar()
+    q = await tela()
+    expect(q).toContain('tela final · 3 decisões · 2 como ADR')
+    expect(q).not.toContain('O que precisa mudar?')
+    await ui.press({ key: 'final:adr:0' })
+    await ui.press({ key: 'final:adr:1' })
+    q = await tela()
+    expect(q).toMatch(/1\. Transporte[\s\S]*\[ ☐ Registrar como ADR \]\n2\. Momento[\s\S]*\[ ☑ Registrar como ADR \]\n3\. Modo[\s\S]*\[ ☑ Registrar como ADR \]/)
+    await ui.press({ key: 'final:confirmar' })
+    expect(g.posts.at(-1)).toEqual({ rota: 'respostas', corpo: { tipo: 'sim', adrs: [1, 2] } })
+    // com o sim, o grill da sessao termina e a aba Grill volta a leitura
+    q = await tela()
+    expect(q).not.toContain('O entendimento, fechado')
+    expect(q).not.toContain('[ Confirmo o entendimento ]')
+    expect(toasts.filter(t => t.startsWith('Grill no painel indisponível'))).toEqual([])
+  })
+
+  test('no canal painel, sem o painel a tela final cai na pagina; o grill que o marco deixou no terminal nao leva a final ao painel', { options: { grill_canal: 'painel' } }, async ($, on) => {
+    const { marco, toasts, sessao, relogio } = mundo($, on)
+    const g = grillNoPainel(on)
+    on('tool.call', { tool: 'Bash' }, () => {
+      g.tela.estado = { ...g.tela.estado, fase: 'final', final: { tabela: [{ decisao: 'Modo', escolha: 'Inline' }] }, rodada: null, versao: g.tela.estado.versao + 1 }
+      return { result: { stdout: 'Tela final na tela, 1 decisão.\n', stderr: '' } } as never
+    })
+    const publicar = () => $.tool.call({ tool: 'Bash', command: `node "C:/s/grill-tela/scripts/grill-tela.js" final ${g.URL} final.json` } as never)
+    await sessao()
+    await marco({ marco: 'grill', pedido: 'grill no painel' })
+    g.vista(relogio)
+    await g.perguntar($, 'Primeira?')
+    g.responder(1)
+    await relogio.advance(segundos(1))
+    // o mod antigo marca a vista sem o anuncio: a final abre na pagina, e a aba Grill fica de leitura
+    g.comandos.length = 0
+    g.vista(relogio, {})
+    await publicar()
+    expect(g.comandos).toEqual([['abrir', g.URL]])
+    expect(toasts.at(-1)).toBe(`Grill no painel indisponível (o mod do painel Faz instalado não desenha o grill): o grill segue na página, em ${g.URL}`)
+    const ui = await $.ui.mount(PANE)
+    await ui.redraw()
+    expect(await quadro(ui)).not.toContain('O entendimento, fechado')
+    // este grill no terminal (o marco com canal cli): o final nao leva nada ao painel
+    await marco({ marco: 'grill', pedido: 'outro, no terminal', canal: 'cli' })
+    g.herdr.pedidos.length = 0
+    g.comandos.length = 0
+    await publicar()
+    expect(g.herdr.pedidos).toEqual([])
+    expect(g.comandos).toEqual([])
+  })
+
+  test('com a opcao em tela, o marco grill com canal painel leva so este grill ao painel; o grill seguinte volta a pagina', { options: { grill_canal: 'tela' } }, async ($, on) => {
+    const { marco, toasts, sessao, relogio } = mundo($, on)
+    const g = grillNoPainel(on)
+    await sessao()
+    await marco({ marco: 'grill', pedido: 'so este no painel', canal: 'painel' })
+    g.vista(relogio)
+    const r = await g.perguntar($, 'Primeira?')
+    expect(g.comandos).toEqual([['iniciar', '--projeto', 'a', '--pedido', 'so este no painel', '--sem-navegador'], ['rodada', g.URL, '-']])
+    expect(g.herdr.pedidos).toEqual(ABRIR_O_PAINEL)
+    expect(r.context?.[0]).toMatch(/no painel Faz do herdr-app, na aba Grill/)
+    expect(toasts.filter(t => t.startsWith('Grill na tela'))).toEqual([])
+    // outro grill, sem o canal no marco: o configurado (tela) vale, com o navegador e sem o painel
+    await marco({ marco: 'grill', pedido: 'o de sempre' })
+    g.herdr.pedidos.length = 0
+    g.comandos.length = 0
+    const r2 = await g.perguntar($, 'Outra?')
+    expect(g.comandos[0]).toEqual(['iniciar', '--projeto', 'a', '--pedido', 'o de sempre'])
+    expect(g.herdr.pedidos).toEqual([])
+    expect(r2.context?.[0]).toMatch(/publicada na grill-tela, em /)
+    expect(toasts.at(-1)).toBe(`Grill na tela: ${g.URL}`)
+  })
+
+  test('o grill no painel some da aba Grill com o entendimento registrado pelo terminal, que traz o Prompt a barra, e com o Limpar', { options: { grill_canal: 'painel' } }, async ($, on) => {
+    const { marco, sessao, relogio } = mundo($, on)
+    const g = grillNoPainel(on)
+    on('tool.call', { tool: 'Bash' }, () => {
+      g.tela.estado = { ...g.tela.estado, fase: 'final', final: { tabela: [{ decisao: 'Modo', escolha: 'Inline' }] }, rodada: null, versao: g.tela.estado.versao + 1 }
+      return { result: { stdout: 'Tela final na tela, 1 decisão.\n', stderr: '' } } as never
+    })
+    await sessao()
+    await marco({ marco: 'grill', pedido: 'grill no painel' })
+    g.vista(relogio)
+    await g.perguntar($, 'Primeira?')
+    const ui = await $.ui.mount(PANE)
+    const tela = async () => { await ui.redraw(); return quadro(ui) }
+    expect(await tela()).toContain('[ Seguir no terminal ]')
+    g.responder(1)
+    await relogio.advance(segundos(1))
+    g.vista(relogio)
+    await $.tool.call({ tool: 'Bash', command: `node "C:/s/grill-tela/scripts/grill-tela.js" final ${g.URL} final.json` } as never)
+    expect(await tela()).toContain('[ Confirmo o entendimento ]')
+    // o sim dado no terminal: o agente registra o entendimento sem passar pelo painel, e a tela final
+    // sai da aba, que volta a leitura; a linha da leva traz o Prompt a barra, no lugar da barra da final
+    await marco({ marco: 'entendimento', documento: 'doc do grill' })
+    let q = await tela()
+    expect(q).not.toContain('O entendimento, fechado')
+    expect(q).not.toContain('[ Confirmo o entendimento ]')
+    expect(q).toContain('doc do grill')
+    await marco({ marco: 'linha', linha: '/faz leva doc do grill' })
+    q = await tela()
+    expect(q).toContain('[ Executar ]')
+    expect(q).not.toContain('tela final ·')
+
+    // outro grill, com a rodada aberta no painel: o Limpar a tira com o grill
+    await marco({ marco: 'grill', pedido: 'outro grill' })
+    g.vista(relogio)
+    await g.perguntar($, 'Segunda?')
+    expect(await tela()).toContain('[ Seguir no terminal ]')
+    await ui.press({ key: 'aba:resumo' })
+    await ui.press({ key: 'painel:limpar' })
+    await ui.press({ key: 'aba:grill' })
+    q = await tela()
+    expect(q).toContain('nenhum grill neste workspace')
+    expect(q).not.toContain('[ Seguir no terminal ]')
+    expect(q).not.toContain('Segunda?')
   })
 
   test('no canal tela, o grilling da /faz cria o grill na grill-tela e entrega a URL ao agente antes da primeira pergunta', { options: { grill_canal: 'tela' } }, async ($, on) => {
@@ -3033,7 +3588,7 @@ describe('painel da leva', () => {
     expect(await ui.find({ type: 'Text', text: /^sem notas ainda$/ })).toBeDefined()
   })
 
-  test('a aba Execucao junta os tickets por onda, cada um com o agente dele (o modelo e, vivo, o estado e o Parar), o tempo contra o previsto e o custo, e a conciliacao embaixo dos tickets da onda', async ($, on) => {
+  test('a aba Execucao junta os tickets por onda, cada um com o agente dele (o modelo e, vivo, o estado e o Parar), o tempo contra o previsto, o custo e os tokens, e a conciliacao embaixo dos tickets da onda', async ($, on) => {
     const { relogio, marco } = mundo($, on)
     const ids: Record<string, string> = { 'sonnet-01': 'a1', 'sonnet-02': 'a2' }
     on('tool.call', { tool: 'Agent' }, ($, e) => ({ result: { status: 'async_launched', agentId: ids[e.name] } }) as never)
@@ -3065,8 +3620,8 @@ describe('painel da leva', () => {
     const q = await quadro(ui)
     // o topo: os verdes e a previsao da leva
     expect(q).toMatch(/\n1 de 2 tickets verdes\n11% do previsto · 3m20s de ≈30m\n/)
-    // a onda 1: o ticket verde, com o modelo do agente que o fechou, o tempo contra o previsto e o custo; a conciliacao dela embaixo
-    expect(q).toMatch(/\nOnda 1\n\[ ▸ 01 \] {2}Mod do painel {2,}3\/3 testes ✓\nsonnet-5-5 {2}1m30s de ≈2m · 75% {2}US\$ 0,40\nConciliação 1 {2,}1\/1 ✓ {2,}20s\nOnda 2\n/)
+    // a onda 1: o ticket verde, com o modelo do agente que o fechou, o tempo contra o previsto, o custo e os tokens do turno dele; a conciliacao dela embaixo
+    expect(q).toMatch(/\nOnda 1\n\[ ▸ 01 \] {2}Mod do painel {2,}3\/3 testes ✓\nsonnet-5-5 {2}1m30s de ≈2m · 75% {2}US\$ 0,40 {2}560,0k tokens\nConciliação 1 {2,}1\/1 ✓ {2,}20s\nOnda 2\n/)
     // a onda 2: o ticket em curso, com o agente vivo dele: o estado, o tempo que ja passou do previsto, em amarelo, e o Parar
     expect(q).toMatch(/\nOnda 2\n\[ ▸ 02 \] {2}Ferramenta faz_marco {2,}em curso ◐\nsonnet {2}rodando {2}1m30s de ≈1m · 150% {2}\[ Parar \]$/)
     expect((await ui.find({ type: 'Text', text: /^1m30s de ≈1m · 150%$/ }))?.props.color).toBe('#e0af68')
@@ -3074,6 +3629,201 @@ describe('painel da leva', () => {
     expect((await ui.findAll({ type: 'Button' })).filter(b => b.key === 'agente:parar:a2')).toHaveLength(1)
     // os agentes dos tickets nao se repetem fora deles
     expect(await ui.find({ type: 'Text', text: /^Fora dos tickets$/ })).toBeUndefined()
+  })
+
+  test('a aba Execucao mostra os tokens do ticket do inline e de cada item: o que as respostas do modelo gastaram entre o marco que abre e o do portao', async ($, on) => {
+    const { marco, relogio } = mundo($, on)
+    const resposta = respostas($, on)
+    await marco({ marco: 'inicio', documento: 'doc' })
+    await marco({ marco: 'tickets', tickets: TICKETS })
+    await marco({ marco: 'fase', fase: 'implement', modo: 'inline' })
+    // a resposta de antes do ticket nao e de nenhum
+    await resposta(5000)
+    await marco({ marco: 'ticket', ticket: '01' })
+    await resposta(1200)
+    // o sub-agente que nao marcou ticket trabalha para o que esta aberto
+    await resposta(300, 'explorador')
+    await relogio.advance(segundos(5))
+    await marco({ marco: 'portao', ticket: '01', portao: 'vermelho' })
+    await resposta(700)
+    // sem resposta nenhuma entre os dois marcos, o ticket fica sem a contagem
+    await marco({ marco: 'ticket', ticket: '02' })
+    await marco({ marco: 'portao', ticket: '02', portao: 'verde' })
+    // o ticket que recomeca (o reparo) soma o trecho novo ao que ja tinha
+    await marco({ marco: 'ticket', ticket: '01' })
+    await resposta(500)
+    await marco({ marco: 'portao', ticket: '01', portao: 'verde', reparos: 1 })
+    await marco({ marco: 'fase', fase: 'revisao' })
+    await marco({ marco: 'item', item: 'Standards' })
+    await resposta(40_000, 'revisor')
+    await resposta(2500)
+    await relogio.advance(segundos(9))
+    await marco({ marco: 'item', item: 'Standards', portao: 'verde', detalhe: '2 achados' })
+    // o item que chega ja com o portao nao abriu: sem a contagem
+    await marco({ marco: 'item', fase: 'correcoes', item: 'Ajustes', portao: 'verde' })
+    const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
+    const q = await quadro(ui)
+    expect(q).toMatch(/01 \] {2}Mod do painel {2,}1 reparo {2}✓\n5s {2}2,0k tokens\n/)
+    expect(q).toMatch(/02 \] {2}Ferramenta faz_marco {2,}✓\n0s\n/)
+    expect(q).toMatch(/\nStandards {2,}2 achados ✓ {2}42,5k tokens {2,}9s\n/)
+    expect(q).toMatch(/\nAjustes {2,}✓ {2,}0s$/)
+  })
+
+  test('os tokens do ticket que um sub-agente marca sao os dos turnos dele, mesmo no inline, e as respostas dele ficam fora do item aberto ao mesmo tempo', async ($, on) => {
+    const { marco } = mundo($, on)
+    const resposta = respostas($, on)
+    on('turn.complete', () => ({ text: '' }))
+    const doAgente = (agentId: string, input: Record<string, unknown>) => $.tool.call({ tool: MARCO, agentId, ...input } as never)
+    const turno = (agentId: string, model: string, saida: number) =>
+      $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't', reason: 'answer', agentId, usage: { model, input_tokens: 0, output_tokens: saida, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } as never)
+    await marco({ marco: 'inicio', documento: 'doc' })
+    await marco({ marco: 'tickets', tickets: TICKETS })
+    // no inline, o ticket que o sub-agente marca nao conta pelo contador da sessao: o que o laco principal
+    // gasta enquanto ele roda nao e do ticket
+    await marco({ marco: 'fase', fase: 'implement', modo: 'inline' })
+    await doAgente('a1', { marco: 'ticket', ticket: '01' })
+    await doAgente('a2', { marco: 'ticket', ticket: '02' })
+    // a conciliacao aberta enquanto o agente do ticket 02 ainda trabalha: as respostas dele sao do ticket
+    await marco({ marco: 'item', item: 'Conciliação 1' })
+    await resposta(8000, 'a2')
+    await resposta(1500)
+    await marco({ marco: 'item', item: 'Conciliação 1', portao: 'verde' })
+    await doAgente('a1', { marco: 'portao', ticket: '01', portao: 'verde' })
+    // os turnos do mesmo agente somam; o modelo fora da tabela de precos soma os tokens sem o custo
+    await turno('a1', 'claude-sonnet-5-5', 20_000)
+    await turno('a1', 'claude-sonnet-5-5', 4_000)
+    await turno('a2', 'modelo-novo', 8_000)
+    const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
+    const q = await quadro(ui)
+    expect(q).toMatch(/01 \] {2}Mod do painel {2,}✓\n0s {2}US\$ 0,24 {2}24,0k tokens\n/)
+    expect(q).toMatch(/02 \] {2}Ferramenta faz_marco {2,}em curso ◐\n0s {2}8,0k tokens\n/)
+    expect(q).toMatch(/\nConciliação 1 {2,}✓ {2}1,5k tokens {2,}0s$/)
+  })
+
+  test('no inline, o ticket que o sub-agente abre e a sessao fecha guarda os tokens dos turnos dele, ate os do turno que termina depois do portao', async ($, on) => {
+    const { marco } = mundo($, on)
+    const resposta = respostas($, on)
+    on('turn.complete', () => ({ text: '' }))
+    const turno = (agentId: string, saida: number) =>
+      $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't', reason: 'answer', agentId, usage: { model: 'claude-sonnet-5-5', input_tokens: 0, output_tokens: saida, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } as never)
+    await marco({ marco: 'inicio', documento: 'doc' })
+    await marco({ marco: 'tickets', tickets: TICKETS })
+    await marco({ marco: 'fase', fase: 'implement', modo: 'inline' })
+    await $.tool.call({ tool: MARCO, agentId: 'a1', marco: 'ticket', ticket: '01' } as never)
+    // o que o laco principal gasta enquanto o agente roda nao e do ticket
+    await resposta(9000)
+    await turno('a1', 20_000)
+    // o agente parou sem marcar: a sessao marca o portao vermelho dele
+    await marco({ marco: 'portao', ticket: '01', portao: 'vermelho' })
+    const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
+    expect(await quadro(ui)).toMatch(/01 \] {2}Mod do painel {2,}✗\n0s {2}US\$ 0,20 {2}20,0k tokens\n/)
+    await turno('a1', 4_000)
+    expect(await quadro(ui)).toMatch(/01 \] {2}Mod do painel {2,}✗\n0s {2}US\$ 0,24 {2}24,0k tokens\n/)
+  })
+
+  test('os itens que rodam juntos na fase ficam sem os tokens de cada um, e o titulo do cartao mostra o total da fase, sem contar dobrado o que os dois dividiram', async ($, on) => {
+    const { marco, relogio } = mundo($, on)
+    const resposta = respostas($, on)
+    await marco({ marco: 'inicio', documento: 'doc' })
+    await marco({ marco: 'fase', fase: 'implement', modo: 'inline' })
+    await marco({ marco: 'fase', fase: 'revisao' })
+    // os dois eixos da revisao abrem juntos, cada um no sub-agente dele
+    await marco({ marco: 'item', item: 'Standards' })
+    await resposta(1000)
+    await marco({ marco: 'item', item: 'Spec' })
+    await resposta(40_000, 'r1')
+    await resposta(30_000, 'r2')
+    await relogio.advance(segundos(60))
+    await marco({ marco: 'item', item: 'Standards', portao: 'verde', detalhe: '6 achados' })
+    await resposta(6500, 'r2')
+    await relogio.advance(segundos(30))
+    await marco({ marco: 'item', item: 'Spec', portao: 'verde', detalhe: '2 achados' })
+    // o que vem depois do ultimo portao nao e da fase
+    await resposta(5000)
+    // as correcoes, com um item so: o total da fase e o dele
+    await marco({ marco: 'fase', fase: 'correcoes' })
+    await marco({ marco: 'item', item: 'Ajustes' })
+    await resposta(2500)
+    await marco({ marco: 'item', item: 'Ajustes', portao: 'verde' })
+    const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
+    const q = await quadro(ui)
+    expect(q).toMatch(/\nRevisão · 77,5k tokens\nStandards {2,}6 achados ✓ {2,}1m00s\nSpec {2,}2 achados ✓ {2,}1m30s\n/)
+    expect(q).toMatch(/\nCorreções · 2,5k tokens\nAjustes {2,}✓ {2}2,5k tokens {2,}0s$/)
+  })
+
+  test('o item em espera para de somar tokens, como o relogio dele, e volta a somar no marco seguinte', async ($, on) => {
+    const { marco, relogio } = mundo($, on)
+    const resposta = respostas($, on)
+    await marco({ marco: 'inicio', documento: 'doc' })
+    await marco({ marco: 'tickets', tickets: TICKETS })
+    await marco({ marco: 'fase', fase: 'implement', modo: 'sub-agents' })
+    await marco({ marco: 'item', item: 'Conciliação 1' })
+    await resposta(1000)
+    await relogio.advance(segundos(10))
+    // a conciliacao espera o ticket seguinte: o que o laco principal gasta ate ele pousar nao e dela
+    await marco({ marco: 'item', item: 'Conciliação 1', espera: true, detalhe: 'esperando 02' })
+    await resposta(90_000)
+    await relogio.advance(segundos(300))
+    await marco({ marco: 'item', item: 'Conciliação 1' })
+    await resposta(1500)
+    await relogio.advance(segundos(5))
+    await marco({ marco: 'item', item: 'Conciliação 1', portao: 'verde', detalhe: '2/2' })
+    const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
+    expect(await quadro(ui)).toMatch(/\nConciliação 1 {2,}2\/2 ✓ {2}2,5k tokens {2,}15s$/)
+  })
+
+  test('a troca de sessao no meio tira os tokens do ticket e do item em curso, que nao saem pela metade nem negativos; o fechado guarda os dele', async ($, on) => {
+    const novaSessao = estadoPorSessao(on)
+    const { marco, sessao, relogio } = mundo($, on)
+    const resposta = respostas($, on)
+    await sessao()
+    await marco({ marco: 'inicio', documento: 'doc' })
+    await marco({ marco: 'tickets', tickets: TICKETS })
+    await marco({ marco: 'fase', fase: 'implement', modo: 'inline' })
+    await marco({ marco: 'ticket', ticket: '01' })
+    await resposta(4000)
+    await marco({ marco: 'portao', ticket: '01', portao: 'verde' })
+    await marco({ marco: 'ticket', ticket: '02' })
+    await resposta(9000)
+    await marco({ marco: 'fase', fase: 'revisao' })
+    await marco({ marco: 'item', item: 'Standards' })
+    await resposta(1000)
+    // a sessao nova recomeca a contagem dela: o que o ticket e o item gastaram ate ali ninguem mais sabe
+    novaSessao()
+    await sessao()
+    await marco({ marco: 'inicio', documento: 'doc' })
+    await marco({ marco: 'ticket', ticket: '02' })
+    await resposta(500)
+    await marco({ marco: 'portao', ticket: '02', portao: 'verde' })
+    await marco({ marco: 'item', item: 'Standards' })
+    await resposta(300)
+    await relogio.advance(segundos(2))
+    await marco({ marco: 'item', item: 'Standards', portao: 'verde' })
+    // o item que abre na sessao nova e medido nela
+    await marco({ marco: 'item', item: 'Spec' })
+    await resposta(700)
+    await relogio.advance(segundos(3))
+    await marco({ marco: 'item', item: 'Spec', portao: 'verde' })
+    // o ticket cortado que recomeca depois segue sem tokens: o trecho novo sozinho seria a metade
+    await marco({ marco: 'ticket', ticket: '02' })
+    await resposta(2000)
+    await marco({ marco: 'portao', ticket: '02', portao: 'verde', reparos: 1 })
+    const ui = await $.ui.mount(PANE)
+    // o estado simulado nao avisa quem le: o teste redesenha depois da troca
+    await ui.press({ key: 'aba:execucao' })
+    await ui.redraw()
+    const q = await quadro(ui)
+    expect(q).toMatch(/01 \] {2}Mod do painel {2,}✓\n0s {2}4,0k tokens\n/)
+    expect(q).toMatch(/02 \] {2}Ferramenta faz_marco {2,}1 reparo {2}✓\n\d+s\n/)
+    // a fase com um item cortado tambem fica sem o total: so com o Spec, ele sairia pela metade
+    expect(q).toMatch(/\nRevisão\nStandards {2,}✓ {2,}2s\n/)
+    expect(q).toMatch(/\nSpec {2,}✓ {2}700 tokens {2,}3s$/)
+    expect(q.match(/tokens/g)).toHaveLength(2)
   })
 
   test('os tickets abertos na aba Execucao atravessam o /clear e o /resume', async ($, on) => {
@@ -3135,6 +3885,46 @@ describe('painel da leva', () => {
     expect((await ui.find({ type: 'Text', text: /^sonnet-5-5 / }))?.text).toMatch(/^sonnet-5-5\s+9%\s+2,5k\s+1,0k\s+0$/)
     expect((await ui.find({ type: 'Text', text: /^sessão principal/ }))?.text).toMatch(/\sopus-5-5\s+33,5k$/)
     expect((await ui.find({ type: 'Text', text: /^sonnet-review/ }))?.text).toMatch(/\ssonnet-5-5\s+3,5k$/)
+  })
+
+  test('o bloco Uso do Resumo e o custo da aba Uso mostram, depois do custo, os tokens de saida e os em cache de todos os loops', async ($, on) => {
+    const { marco, usar } = mundo($, on)
+    on('turn.complete', () => ({ text: '' }))
+    const turno = (saida: number, lido: number, criado: number, agentId?: string) =>
+      $.turn.complete({
+        answer: '', durationMs: 1, isAborted: false, turnId: 't', reason: 'answer', ...(agentId ? { agentId } : {}),
+        usage: { model: 'claude-opus-5-5', input_tokens: 1000, output_tokens: saida, cache_read_input_tokens: lido, cache_creation_input_tokens: criado },
+      } as never)
+    usar({ cost: { usd: 1.5 } })
+    await marco({ marco: 'inicio', documento: 'doc' })
+    await $.session.measure({ context: { window: 200000 }, rateLimits: [], cost: { usd: 2.75 }, changed: ['cost'] } as never)
+    const ui = await $.ui.mount(PANE)
+    // sem turno medido ainda, so o custo
+    expect(await quadro(ui)).toMatch(/\n\[ Uso \] {2}US\$ 1,25/)
+    expect(await quadro(ui)).not.toMatch(/saída/)
+    // o cache soma o lido e o escrito, como a coluna cache da tabela por modelo
+    await turno(200, 30000, 0)
+    await turno(1300, 0, 1500, 'ag1')
+    await ui.redraw()
+    expect(await quadro(ui)).toMatch(/\n\[ Uso \] {2}US\$ 1,25 · saída 1,5k · cache 31,5k/)
+    await ui.press({ key: 'aba:uso' })
+    expect(await quadro(ui)).toMatch(/\nCusto da leva 1 modelo · 2 agentes +US\$ 1,25\n +saída 1,5k · cache 31,5k\n/)
+  })
+
+  test('sem custo medido, a aba Uso mostra os tokens de saida e os em cache embaixo do total de tokens', async ($, on) => {
+    const { marco } = mundo($, on)
+    on('turn.complete', () => ({ text: '' }))
+    // a sessao nao mede custo: a leva fica sem ele
+    await marco({ marco: 'inicio', documento: 'doc' })
+    await $.turn.complete({
+      answer: '', durationMs: 1, isAborted: false, turnId: 't', reason: 'answer',
+      usage: { model: 'claude-opus-5-5', input_tokens: 1000, output_tokens: 200, cache_read_input_tokens: 30000, cache_creation_input_tokens: 0 },
+    } as never)
+    const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:uso' })
+    const q = await quadro(ui)
+    expect(q).not.toContain('Custo da leva')
+    expect(q).toMatch(/\nTokens desde o início da leva +31,2k\n +saída 200 · cache 30,0k\n/)
   })
 
   test('a aba Uso mostra o custo medido da leva, a janela de 5 h e o contexto; o historico guarda o custo', async ($, on) => {
@@ -3221,7 +4011,7 @@ describe('painel da leva', () => {
     expect(await ui.find({ text: /US\$/ })).toBeUndefined()
   })
 
-  test('no workflow, o ticket mostra o custo dos turnos do agente que o marcou, pelos tokens e o preco do modelo; o laco principal e o modelo sem preco ficam fora', async ($, on) => {
+  test('no workflow, o ticket mostra o custo dos turnos do agente que o marcou, pelos tokens e o preco do modelo, e os tokens deles; o laco principal fica fora, e o modelo sem preco soma so os tokens', async ($, on) => {
     const { marco, relogio } = mundo($, on)
     on('turn.complete', () => ({ text: '' }))
     const turno = (model: string, entrada: number, saida: number, lido: number, criado: number, agentId?: string) =>
@@ -3242,13 +4032,13 @@ describe('painel da leva', () => {
     await turno('claude-opus-5-5', 100_000, 10_000, 1_000_000, 0, 'a1')
     // Sonnet 5.5: 20k de saida a US$ 10, 0,5M lido a US$ 0,20 e 40k escritos no cache a 1,25 x US$ 2
     await turno('claude-sonnet-5-5', 0, 20_000, 500_000, 40_000, 'a2')
-    // o laco principal e o agente de modelo sem preco nao entram no custo do ticket
+    // o laco principal nao entra no ticket; o agente de modelo sem preco entra so nos tokens
     await turno('claude-opus-5-5', 1_000_000, 0, 0, 0)
     await turno('modelo-sem-preco', 1_000_000, 0, 0, 0, 'a1')
     const ui = await $.ui.mount(PANE)
     await ui.press({ key: 'aba:execucao' })
-    expect(await quadro(ui)).toMatch(/01 \] {2}Mod do painel {2,}✓\n1m00s {2}US\$ 0,80\n/)
-    expect(await quadro(ui)).toMatch(/02 \] {2}Ferramenta faz_marco {2,}✓\n1m00s {2}US\$ 0,40$/)
+    expect(await quadro(ui)).toMatch(/01 \] {2}Mod do painel {2,}✓\n1m00s {2}US\$ 0,80 {2}2,1M tokens\n/)
+    expect(await quadro(ui)).toMatch(/02 \] {2}Ferramenta faz_marco {2,}✓\n1m00s {2}US\$ 0,40 {2}560,0k tokens$/)
   })
 
   test('o item da revisao, das correcoes e da qualidade que rodou sozinho mostra o custo antes do tempo, e o titulo do cartao o total da fase; os que se cruzam, so o total', async ($, on) => {

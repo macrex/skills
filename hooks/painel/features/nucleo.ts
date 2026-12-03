@@ -5,20 +5,20 @@
 
 import { atom, read, update } from 'claude-code'
 import type { AgentInfo, BuiltinToolResults, EngineInterface, On, ProcessRunInit, RenderElement, UiPressArgument } from 'claude-code'
-import type { Git, GitArquivo, Grill, Leva, LevaAgente, LevaHistorico, VistaDoChanges } from '../../../types/index.d.ts'
+import type { Git, GitArquivo, Grill, GrillNoPainel, Leva, LevaAgente, LevaHistorico, QuestaoDaTela, VistaDoChanges } from '../../../types/index.d.ts'
 import { lerStatus, lerNumstat, arquivosDoStatus, lerBranches, lerCommits } from '../dominio/git.ts'
-import { FERRAMENTA, MARCOS, MARCOS_DO_GRILL, RONCO, FASES, PORTOES, MODOS, PERFIS, NO_HISTORICO, SKILL_DA_FASE, DA_LISTA, VIVOS, MUDAM, URL_DA_TELA, RETOMAR } from '../dominio/vocabulario.ts'
+import { FERRAMENTA, MARCOS, MARCOS_DO_GRILL, CANAIS_DO_GRILL, RONCO, FASES, PORTOES, MODOS, PERFIS, NO_HISTORICO, SKILL_DA_FASE, DA_LISTA, VIVOS, MUDAM, URL_DA_TELA, RETOMAR, FINAL_DA_TELA, FINAL_PUBLICADA } from '../dominio/vocabulario.ts'
 import type { Aba, Marco } from '../dominio/vocabulario.ts'
-import { nomeDa, somar, porcento, custoDosTokens, tabelaDeTempos, prevista } from '../dominio/formato.ts'
+import { nomeDa, somar, total, maisTokens, porcento, custoDosTokens, tabelaDeTempos, prevista } from '../dominio/formato.ts'
 import { TIME_MD, calibracao, comCalibracao, comLeva, medianas, pelaBase, previsaoDaLeva } from '../dominio/tempos.ts'
-import { novoId, semSkill, retoma, doInicio, aplicar, aplicarNoGrill, naTela, RESUMO_MAX, COMPLETO_MAX } from '../dominio/marcos.ts'
+import { novoId, semSkill, retoma, doInicio, aplicar, aplicarNoGrill, naTela, agenteDeTicket, RESUMO_MAX, COMPLETO_MAX } from '../dominio/marcos.ts'
 import { vivo, idDeParar, keyDeParar, alertas } from '../dominio/alertas.ts'
 import { arquivosDoDiff } from '../dominio/diff.ts'
 import { semBarra } from '../dominio/arvore.ts'
 import { visao as montarVisao } from '../dominio/visao.ts'
 import type { EntradaDaVisao, Visao } from '../dominio/visao.ts'
-import { rotaDa, idDaTela, NAO_RESPOSTA, questoesDaTela, respostasDaTela } from '../dominio/grill-tela.ts'
-import type { RespostaDaTela, EstadoDaTela, AvisoDaTela, Perguntas, QuestaoDaTela } from '../dominio/grill-tela.ts'
+import { rotaDa, idDaTela, NAO_RESPOSTA, questoesDaTela, respostasDaTela, novoNoPainel, respostasDoPainel, adrMarcada, comAcao, comEstado } from '../dominio/grill-tela.ts'
+import type { RespostaDaTela, EstadoDaTela, AvisoDaTela, Perguntas } from '../dominio/grill-tela.ts'
 import { chave, chaveDoHistorico, chaveDoGrill, chaveAntigaDoGrill, GRILLS_POR_WORKSPACE } from '../estado.ts'
 import type { Contexto } from '../estado.ts'
 import { primitivas } from '../desenho/primitivas.ts'
@@ -51,6 +51,9 @@ const GRILL = atom({ plugin: 'macrex-skills', key: 'grill' }, null)
 // Se o grill foi aberto nesta sessao (pelo marco grill ou pelo grilling da /faz), so no $.state:
 // o grill que o store traz de outra sessao, talvez abandonado, nao leva o AskUserQuestion a pagina.
 const GRILL_DA_SESSAO = atom({ plugin: 'macrex-skills', key: 'grillDaSessao' }, false)
+// O grill no painel: a rodada aberta ou a tela final da grill-tela e o rascunho, so na sessao, enquanto
+// o painel Faz do herdr-app passou na conferencia (abrirNoPainelOuNaPagina); vale o da URL do grill desta janela.
+const GRILL_NO_PAINEL = atom({ plugin: 'macrex-skills', key: 'grillNoPainel' }, null)
 // A aba do pane, so na sessao; a que o estado de antes da atualizacao guarda e nao existe mais cai na Resumo (a visao).
 const ABA = atom({ plugin: 'macrex-skills', key: 'aba' }, 'resumo')
 // Os tickets abertos na aba Execucao, que mostram as notas, so na sessao.
@@ -71,6 +74,9 @@ const FILTRO = atom({ plugin: 'macrex-skills', key: 'filtro' }, '')
 const SO_ALTERADOS = atom({ plugin: 'macrex-skills', key: 'soAlterados' }, null)
 // Os tokens de cada turno desde o inicio da leva (ou da sessao, antes dela), so na sessao.
 const USO = atom({ plugin: 'macrex-skills', key: 'uso' }, {})
+// O contador de tokens da sessao, que os marcos da leva fotografam como o custo: os de cada resposta
+// do modelo com a leva aberta (turn.step), menos as do agente que ja marcou um ticket. So na sessao, e so cresce.
+const CONTADOR = atom({ plugin: 'macrex-skills', key: 'contador' }, 0)
 // A ultima medida da sessao (session.measure): o custo, o contexto e a janela de 5 h, so na sessao.
 const MEDIDA = atom({ plugin: 'macrex-skills', key: 'medida' }, null)
 // As chaves dos alertas ja avisados num toast, so na sessao: a chave que volta depois de sumir avisa de novo.
@@ -148,6 +154,9 @@ async function sincronizarTela($: EngineInterface) {
     const r = await $.http.fetch(rotaDa(url, 'estado'))
     if (r.ok) estado = JSON.parse(r.text)
   } catch {}
+  // o grill no painel deste endereco recebe a rodada aberta ou a tela final da pagina dele
+  const lido = estado
+  if (lido) await update($, GRILL_NO_PAINEL, p => (p?.url === url ? comEstado(p, lido) : p))
   const abertas: EstadoDaTela['historico'] = estado?.fase === 'rodada' && estado.rodada ? [{ rodada: estado.rodada }] : []
   // a rodada do terminal que o registrar gravou na sessao ja esta no grill, pelo AskUserQuestion dela
   const daTela = [...(estado?.historico ?? []).filter(h => !h.terminal), ...abertas].flatMap(({ rodada, respostas }) =>
@@ -172,9 +181,50 @@ async function sincronizarTela($: EngineInterface) {
   if (mudou) await salvarGrill($, novo!)
 }
 
+// O canal de um grill: o que o marco grill pediu so para ele ganha do configurado. Fora do cli, o
+// AskUserQuestion dele vai a grill-tela; no painel, a face dela e o painel Faz do herdr-app
+const canalDo = (ctx: Contexto, grill: Grill | null) => grill?.canal ?? ctx.canal
 // um subcomando da grill-tela; o que nem roda volta como falha
 const rodarTela = ($: EngineInterface, args: string[], init?: ProcessRunInit) =>
   $.process.run(['node', `${$.plugin.root}/skills/grill-tela/scripts/grill-tela.js`, ...args], init).catch(() => ({ exitCode: 1, stdout: '' }))
+// O iniciar da grill-tela para um grill, com a URL que ele imprime; no canal painel, sem abrir o
+// navegador: a face e o painel
+const iniciarTela = async ($: EngineInterface, ctx: Contexto, grill: Grill | null, args: string[]) =>
+  URL_DA_TELA.exec((await rodarTela($, ['iniciar', '--projeto', nomeDa(await $.session.root()), ...args, ...(canalDo(ctx, grill) === 'painel' ? ['--sem-navegador'] : [])])).stdout)?.[0]
+// Os textos que o plugin devolve ao agente e os toasts de uma rodada na grill-tela, pela face em que
+// ela ficou para o usuario responder: a pagina (tela) ou o painel Faz do herdr-app (painel)
+type Face = 'tela' | 'painel'
+const NA_FACE = {
+  tela: {
+    onde: (url: string) => `na grill-tela, em ${url}`,
+    dizer: 'diga ao usuario que o grill esta na tela, com esta URL',
+    umaPorVez: 'a pagina mostra uma rodada por vez',
+    // o aviso do grilling da /faz, antes da primeira pergunta
+    inicio: (url: string) => `O grill desta /faz vai a grill-tela, em ${url}: escreva esta URL ao usuario antes da primeira pergunta, para ele saber onde responder. As rodadas seguem pelo AskUserQuestion, que o plugin publica nessa pagina.`,
+    aParte: 'na grill-tela',
+    seguir: 'Siga o grill: a rodada seguinte vai pelo AskUserQuestion, e a tela final do grill, a esta URL.',
+    voltou: 'o usuário voltou ao terminal pela página',
+    deixou: 'a grill-tela',
+  },
+  painel: {
+    onde: (url: string) => `no painel Faz do herdr-app, na aba Grill (o endereco do grill e ${url})`,
+    dizer: 'diga ao usuario que o grill esta no painel Faz, na aba Grill',
+    umaPorVez: 'o painel mostra uma rodada por vez',
+    inicio: (url: string) => `O grill desta /faz vai ao painel Faz do herdr-app, na aba Grill, que o plugin ja abriu: diga isso ao usuario antes da primeira pergunta, para ele saber onde responder. As rodadas seguem pelo AskUserQuestion, que o plugin leva ao painel; o endereco do grill e ${url}, e a tela final vai a ele pela skill grill-tela.`,
+    aParte: 'no painel Faz',
+    seguir: 'Siga o grill: a rodada seguinte vai pelo AskUserQuestion, e a tela final, pela skill grill-tela, a esta URL, que o plugin tambem leva ao painel.',
+    voltou: 'o usuário voltou ao terminal pelo painel',
+    deixou: 'o painel Faz',
+  },
+} as const
+// Onde o grill fica para o usuario responder, ja avisado: no canal painel, o painel Faz ou, sem ele,
+// a pagina (a queda avisa por que); no tela, a pagina, com o toast de onde ela esta, porque o
+// navegador pode nao ter aberto
+async function faceDoGrill($: EngineInterface, ctx: Contexto, grill: Grill | null, url: string): Promise<Face> {
+  if (canalDo(ctx, grill) === 'painel') return (await abrirNoPainelOuNaPagina($, ctx, url)) ? 'painel' : 'tela'
+  $.ui.toast(`Grill na tela: ${url}`)
+  return 'tela'
+}
 // O grill do terminal no historico de grills: a rodada respondida no dialogo, ou o sim com o
 // documento, vai a sessao do grill na tela ou a do terminal, que a primeira rodada cria. A grill-tela
 // so grava em sessao no terminal, e a falha nunca para o grill. O sim do grill que a pagina conduz
@@ -191,8 +241,9 @@ async function registrarNoHistoricoDeGrills($: EngineInterface, corpo: { tipo: '
   const novo = await update($, GRILL, g => (g?.id === grill.id ? { ...g, registro: url } : g))
   if (novo?.registro === url) await salvarGrill($, novo)
 }
-// O AskUserQuestion do grill no canal tela: a rodada vai a pagina da grill-tela, que sobe na
-// primeira, e a chamada volta na hora, respondida sem respostas e com a URL no contexto (a recusa o
+// O AskUserQuestion do grill nos canais tela e painel: a rodada vai a pagina da grill-tela, que sobe na
+// primeira (no painel, sem abrir o navegador: quem a mostra e a aba Grill do painel Faz, e a pagina
+// so na queda), e a chamada volta na hora, respondida sem respostas e com a URL no contexto (a recusa o
 // terminal mostra como erro), para o agente dizer ao usuario onde responder e encerrar o turno, sem
 // ficar preso no AskUserQuestion; o tique escuta a pagina
 // (ouvirTela) e a resposta chega ao agente num prompt do plugin. A pagina que nao sobe ou recusa a
@@ -208,13 +259,12 @@ async function pelaTela($: EngineInterface, e: { questions: Perguntas }, ctx: Co
     return {
       result: { questions: e.questions, answers: {} },
       context: [
-        `A rodada ${aberta.n} do grill segue sem resposta na grill-tela, em ${aberta.url}, e estas perguntas nao foram publicadas: a pagina mostra uma rodada por vez. ` +
+        `A rodada ${aberta.n} do grill segue sem resposta ${NA_FACE[aberta.face].onde(aberta.url)}, e estas perguntas nao foram publicadas: ${NA_FACE[aberta.face].umaPorVez}. ` +
           `Encerre o turno; quando a resposta da rodada ${aberta.n} chegar, faca estas perguntas de novo pelo AskUserQuestion.`,
       ],
     }
   }
-  const projeto = nomeDa(await $.session.root())
-  const iniciar = async (...mais: string[]) => URL_DA_TELA.exec((await rodarTela($, ['iniciar', '--projeto', projeto, ...mais])).stdout)?.[0]
+  const iniciar = (...mais: string[]) => iniciarTela($, ctx, grill, mais)
   // o pelaTela so roda com o grill aberto (emGrill)
   const outro = () => iniciar('--pedido', grill!.pedido)
   // o estado da pagina, ou null quando ela nao responde
@@ -228,8 +278,8 @@ async function pelaTela($: EngineInterface, e: { questions: Perguntas }, ctx: Co
   }
   const responde = async (u: string) => (await estadoDa(u)) !== null
   // a pagina guardada que parou de responder volta pelo --retomar do grill dela, ou sobe outra; a
-  // que responde mas ja encerrou o grill dela (telaFim) recusaria a rodada, e sobe outra; todas
-  // abrem o navegador
+  // que responde mas ja encerrou o grill dela (telaFim) recusaria a rodada, e sobe outra; fora do
+  // canal painel, todas abrem o navegador
   let url = grill!.tela
   if (url && !(await responde(url))) url = (await iniciar('--retomar', '--id', idDaTela(url) ?? '')) ?? (await outro())
   else if (!url || grill!.telaFim) url = await outro()
@@ -241,16 +291,15 @@ async function pelaTela($: EngineInterface, e: { questions: Perguntas }, ctx: Co
   const publicada = url && (await rodarTela($, ['rodada', url, '-'], { stdin: JSON.stringify({ rodada: n, questoes }) })).exitCode === 0
   if (publicada) {
     await update($, GRILL, g => g && { ...g, tela: url, telaFim: false })
-    await sincronizarTela($)
     // a rodada so e publicada com a url (o let nao deixa o if estreitar)
-    ctx.rodadaNaTela = { url: url!, n, questions: e.questions, textos: [] }
-    // o aviso de onde a rodada esta: o navegador pode nao ter aberto
-    $.ui.toast(`Grill na tela: ${url}`)
+    const face = await faceDoGrill($, ctx, grill, url!)
+    await sincronizarTela($)
+    ctx.rodadaNaTela = { url: url!, n, questions: e.questions, textos: [], face }
     return {
       result: { questions: e.questions, answers: {} },
       context: [
-        `A rodada ${n} do grill foi publicada na grill-tela, em ${url}, e espera a resposta do usuario la; por isso o AskUserQuestion voltou sem respostas. Nao pergunte de novo: ` +
-          `diga ao usuario que o grill esta na tela, com esta URL, e encerre o turno. A resposta chega na proxima mensagem, enviada pelo plugin.`,
+        `A rodada ${n} do grill foi publicada ${NA_FACE[face].onde(url!)}, e espera a resposta do usuario la; por isso o AskUserQuestion voltou sem respostas. Nao pergunte de novo: ` +
+          `${NA_FACE[face].dizer}, e encerre o turno. A resposta chega na proxima mensagem, enviada pelo plugin.`,
       ],
     }
   }
@@ -271,6 +320,7 @@ async function ouvirTela($: EngineInterface, ctx: Contexto) {
   } catch {}
   // a rodada seguinte publicada durante a consulta ja tomou o lugar desta
   if (ctx.rodadaNaTela !== aberta) return
+  const daFace = NA_FACE[aberta.face]
   if (msg?.tipo === 'texto') aberta.textos.push(msg.texto)
   if (msg?.tipo === 'rodada' && msg.rodada === aberta.n) {
     ctx.rodadaNaTela = null
@@ -280,14 +330,14 @@ async function ouvirTela($: EngineInterface, ctx: Contexto) {
       const escolha = r?.escolha ?? NAO_RESPOSTA[r?.marca as string] ?? 'sem resposta'
       return `- ${q.question} Resposta: ${r?.comentario ? `${escolha} (${r.comentario})` : escolha}`
     })
-    const aParte = aberta.textos.map(t => `O usuário escreveu à parte na grill-tela, antes de responder: ${t}`)
-    const text = [`Rodada ${aberta.n} do grill respondida na grill-tela, em ${aberta.url}:`, ...respostas, ...aParte, 'Siga o grill: a rodada seguinte vai pelo AskUserQuestion, e a tela final do grill, a esta URL.']
+    const aParte = aberta.textos.map(t => `O usuário escreveu à parte ${daFace.aParte}, antes de responder: ${t}`)
+    const text = [`Rodada ${aberta.n} do grill respondida ${daFace.onde(aberta.url)}:`, ...respostas, ...aParte, daFace.seguir]
     await $.prompt.submit({ text: text.join('\n') })
   }
   if (msg?.tipo === 'cli') {
     ctx.rodadaNaTela = null
-    await voltarAoTerminal($, aberta.url, aberta.n, 'o usuário voltou ao terminal pela página')
-    await $.prompt.submit({ text: `O usuário deixou a grill-tela e voltou ao terminal: refaça a rodada ${aberta.n} do grill pelo AskUserQuestion, que agora pergunta no terminal.` })
+    await voltarAoTerminal($, aberta.url, aberta.n, daFace.voltou)
+    await $.prompt.submit({ text: `O usuário deixou ${daFace.deixou} e voltou ao terminal: refaça a rodada ${aberta.n} do grill pelo AskUserQuestion, que agora pergunta no terminal.` })
   }
 }
 
@@ -326,7 +376,11 @@ async function abrirHistorico($: EngineInterface) {
 // antes do primeiro session.measure dela. Os tickets perdem o inicio do custo: o portao do ticket
 // em curso sai sem custo, que a sessao velha nao deixou medido ate o fim. Os itens e as entradas
 // das fases andam o mesmo que o inicio da leva, para o fechado guardar o custo e a fase somar numa
-// base so; sem o inicio velho da leva, nao ha quanto andar, e eles perdem o custo.
+// base so; sem o inicio velho da leva, nao ha quanto andar, e eles perdem o custo. O contador de
+// tokens e do $.state e tambem recomeca: num processo novo nao ha de onde rebasear; no /clear, no
+// /resume e no hot reload ele poderia atravessar, e o plugin escolheu nao o carregar. Em todos, o
+// ticket e o item perdem o inicio do trecho em curso, e a medida deles fica cortada (null, sem tokens:
+// nem o que ja tinham somado sai sozinho); os tokens de quem nao tinha trecho em curso ficam.
 async function carregar($: EngineInterface, raiz: string, idDoGrill: string | undefined) {
   // o store devolve unknown: cada chave guarda o que o mod gravou nela
   const salva = (await $.store.get(chave(raiz))) as Leva | undefined
@@ -338,7 +392,9 @@ async function carregar($: EngineInterface, raiz: string, idDoGrill: string | un
     const entradas = salva.custoEntradas && { custoEntradas: Object.fromEntries(Object.entries(salva.custoEntradas).flatMap(([f, c]) => (andar(c) == null ? [] : [[f, andar(c)!]]))) }
     return { ...salva, custoInicio, tickets: salva.tickets.map(({ custoInicio, ...t }) => t), ...itens, ...entradas }
   }
-  if (salva) await update($, LEVA, () => (usd == null ? salva : rebaseada(salva, usd)))
+  const semTrecho = <T extends { tokensInicio?: number }>({ tokensInicio, ...t }: T) => (tokensInicio == null ? t : { ...t, tokens: null })
+  const semTrechoEmCurso = (l: Leva): Leva => ({ ...l, tickets: l.tickets.map(semTrecho), ...(l.itens && { itens: l.itens.map(semTrecho) }) })
+  if (salva) await update($, LEVA, () => semTrechoEmCurso(usd == null ? salva : rebaseada(salva, usd)))
   const historico = (await $.store.get(chaveDoHistorico(raiz))) as LevaHistorico[] | undefined
   if (historico) await update($, HISTORICO, () => historico)
   const antigo = (await $.store.get(chaveAntigaDoGrill(raiz))) as Grill | undefined
@@ -664,6 +720,52 @@ async function noChanges($: EngineInterface, ctx: Contexto, key: string, texto?:
     }
   }
 }
+// o grill no painel em curso: o do endereco que o grill desta janela consulta, ate a volta ao terminal
+// ou o entendimento, que pode chegar pelo terminal com a rodada ou a tela final ainda no painel
+async function grillNoPainelEmCurso($: EngineInterface) {
+  const grill = await read($, GRILL)
+  const p = await read($, GRILL_NO_PAINEL)
+  return p && grill?.tela === p.url && !grill.telaFim && grill.documento == null ? p : null
+}
+// Os botoes e campos do grill no painel, pela key. Quem entrega ao agente a resposta da rodada e a
+// volta ao terminal e a escuta de sempre (ouvirTela); o sim e o ajuste da tela final chegam ao
+// aguardar que o agente deixou esperando, como os da pagina
+async function noGrillDoPainel($: EngineInterface, key: string, texto = '') {
+  const p = await grillNoPainelEmCurso($)
+  if (!p) return
+  const mudar = (como: (a: GrillNoPainel) => GrillNoPainel) => update($, GRILL_NO_PAINEL, a => (a?.url === p.url ? como(a) : a))
+  // a recusa da grill-tela fica no erro; depois do envio aceito, a consulta do estado roda na hora
+  const postar = async (rota: string, corpo: unknown) => {
+    let erro: string | undefined = 'a grill-tela não respondeu'
+    try {
+      const r = await $.http.fetch(rotaDa(p.url, rota), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) })
+      erro = r.ok ? undefined : ((JSON.parse(r.text) as { erro?: string } | null)?.erro ?? 'a grill-tela recusou o envio')
+    } catch {}
+    await mudar(({ erro: _antes, ...a }) => ({ ...a, ...(erro && { erro }) }))
+    if (!erro) await sincronizarTela($)
+    return !erro
+  }
+  const { rodada, final } = p
+  switch (key) {
+    case 'final:enviar-ajuste':
+      return final && postar('respostas', { tipo: 'ajuste', texto: p.ajuste ?? '' })
+    case 'final:confirmar':
+      return final && postar('respostas', { tipo: 'sim', adrs: final.tabela.map((_, i) => i).filter(i => adrMarcada(p, final, i)) })
+    case 'rodada:enviar-texto':
+      if (rodada && (await postar('respostas', { tipo: 'texto', texto: p.texto }))) await mudar(a => ({ ...a, texto: '', enviadas: a.enviadas + 1 }))
+      return
+    case 'rodada:enviar':
+      return rodada && postar('respostas', { tipo: 'rodada', rodada: rodada.rodada, respostas: respostasDoPainel(rodada.questoes, p.resp) })
+    case 'rodada:terminal': {
+      if (!rodada) return
+      // a pagina confirma antes de ir, e o painel tambem; o dialogo dispensado rejeita: e o mesmo que ficar
+      const resposta = await $.ui.ask('Seguir no terminal? A próxima rodada vai ao terminal, e o painel para de receber perguntas.', ['Seguir no terminal', 'Ficar no painel']).catch(() => '')
+      return resposta === 'Seguir no terminal' && postar('cli', {})
+    }
+  }
+  // o que nao envia so muda o rascunho
+  return mudar(a => comAcao(a, key, texto))
+}
 // o refazer que a ferramenta nao espera: uma rodada em curso e, no maximo, uma pendente; as chamadas
 // que chegam no meio so pedem a pendente, sem empilhar os processos do git
 function refazerSemEsperar($: EngineInterface, ctx: Contexto) {
@@ -778,13 +880,15 @@ async function anotarEspera($: EngineInterface, desde: number) {
   await $.store.set(chave(await $.session.root()), nova)
   await update($, LEVA, () => nova)
 }
-// O turno do sub-agente que marcou tickets da leva aberta soma o custo dele, pelos tokens e o preco
-// do modelo, a cada um deles; o do laco principal o custo da sessao ja mede (no inline).
+// O turno do sub-agente que marcou tickets da leva aberta soma a cada um deles os tokens dele e o
+// custo, pelos tokens e o preco do modelo (o modelo fora da tabela soma so os tokens); o do laco
+// principal o custo e o contador de tokens da sessao ja medem (no inline).
 async function custarTickets($: EngineInterface, agentId: string, uso: Parameters<typeof custoDosTokens>[0]) {
   const usd = custoDosTokens(uso)
-  const dele = (l: Leva | null) => usd != null && l != null && !l.fechada && l.tickets.some(t => t.agentes?.includes(agentId))
+  const gasto = total(uso)
+  const dele = (l: Leva | null) => l != null && !l.fechada && agenteDeTicket(l, agentId)
   if (!dele(await read($, LEVA))) return
-  const leva = await update($, LEVA, l => (dele(l) ? { ...l!, tickets: l!.tickets.map(t => (t.agentes?.includes(agentId) ? { ...t, custo: (t.custo ?? 0) + usd! } : t)) } : l))
+  const leva = await update($, LEVA, l => (dele(l) ? { ...l!, tickets: l!.tickets.map(t => (t.agentes?.includes(agentId) ? { ...t, tokens: maisTokens(t.tokens, gasto), ...(usd != null && { custo: (t.custo ?? 0) + usd }) } : t)) } : l))
   if (leva) await $.store.set(chave(await $.session.root()), leva)
 }
 // Avisa num toast os alertas novos e redesenha a faixa quando a lista muda; diz se ha algum.
@@ -864,7 +968,7 @@ export function registrarSessao(on: On, ctx: Contexto) {
           marco: { type: 'string', enum: [...MARCOS, ...MARCOS_DO_GRILL] },
           documento: { type: 'string', description: 'inicio e entendimento: o documento da leva (titulo da nota ou caminho)' },
           pedido: { type: 'string', maxLength: 60, description: 'grill: o pedido em poucas palavras' },
-          canal: { type: 'string', enum: ['cli'], description: 'grill: so quando o usuario pediu o terminal para este grill, no lugar da tela configurada' },
+          canal: { type: 'string', enum: CANAIS_DO_GRILL, description: 'grill: so quando o usuario pediu, para este grill, o terminal (cli) ou o painel Faz do herdr-app (painel), no lugar do canal configurado' },
           linha: { type: 'string', maxLength: 4000, description: 'linha: a linha da leva que o /faz imprimiu ao fim do grill, inteira e com as mesmas quebras' },
           fase: { type: 'string', enum: FASES },
           modo: { type: 'string', enum: MODOS, description: 'fase implement e tickets: como o implement roda' },
@@ -1010,9 +1114,14 @@ export function registrarMarcosEGrill(on: On, ctx: Contexto) {
     const antes = await read($, LEVA)
     // o custo da sessao, que o inicio, a fase, o item e o fechamento guardam, e no inline o ticket e o
     // portao (nos modos paralelos os tickets correm juntos); erro aqui nunca para a leva
-    const comUsd = ['inicio', 'fase', 'item', 'fechamento'].includes(e.marco) || (['ticket', 'portao'].includes(e.marco) && antes?.modo === 'inline')
+    const noInline = ['ticket', 'portao'].includes(e.marco) && antes?.modo === 'inline'
+    const comUsd = ['inicio', 'fase', 'item', 'fechamento'].includes(e.marco) || noInline
     const usd = comUsd ? await $.session.usage().then(u => u.cost?.usd, () => undefined) : undefined
-    const leva = aplicar(antes, e, await $.clock.now(), usd, chamada.agentId)!
+    // o contador de tokens da sessao, que o item fotografa e, no inline, o ticket que o laco principal
+    // marca: o que um sub-agente marca soma os turnos dele (custarTickets), e os dois juntos contariam dobrado
+    const comContador = e.marco === 'item' || (noInline && !chamada.agentId)
+    const contador = comContador ? await read($, CONTADOR) : undefined
+    const leva = aplicar(antes, e, await $.clock.now(), usd, chamada.agentId, contador)!
     // deny e a forma de um hook devolver erro de ferramenta: o modelo recebe o texto como erro
     if (leva.erro) return { deny: leva.erro }
     // o marco tickets da a previsao dos tickets pela base do time.md do vault e calcula a da leva pelas ondas
@@ -1133,17 +1242,16 @@ export function registrarMarcosEGrill(on: On, ctx: Contexto) {
     const r = await next(e)
     // no canal tela, o grill da /faz nasce na grill-tela ja aqui, e a URL vai ao agente antes da
     // primeira pergunta: o AskUserQuestion que o pelaTela segura nunca espera sem ela a vista
-    const doGrill = daFaz && ctx.canalTela && r.result !== undefined && (await emGrillDaSessao($)) && (await read($, GRILL))
-    if (doGrill && !doGrill.tela && doGrill.canal !== 'cli') {
-      const url = URL_DA_TELA.exec((await rodarTela($, ['iniciar', '--projeto', nomeDa(await $.session.root()), '--pedido', doGrill.pedido])).stdout)?.[0]
+    const doGrill = daFaz && r.result !== undefined && (await emGrillDaSessao($)) && (await read($, GRILL))
+    if (doGrill && !doGrill.tela && canalDo(ctx, doGrill) !== 'cli') {
+      const url = await iniciarTela($, ctx, doGrill, ['--pedido', doGrill.pedido])
       if (!url) return r
       const novo = await update($, GRILL, g => g && { ...g, tela: url })
       if (novo) await salvarGrill($, novo)
-      $.ui.toast(`Grill na tela: ${url}`)
-      const aviso = `O grill desta /faz vai a grill-tela, em ${url}: escreva esta URL ao usuario antes da primeira pergunta, para ele saber onde responder. As rodadas seguem pelo AskUserQuestion, que o plugin publica nessa pagina.`
-      return { ...r, context: [...(r.context ?? []), aviso] }
+      const face = await faceDoGrill($, ctx, doGrill, url)
+      return { ...r, context: [...(r.context ?? []), NA_FACE[face].inicio(url)] }
     }
-    if (!ctx.canalTela || nome !== 'grilling' || daFaz || r.result === undefined || (await emGrillDaSessao($))) return r
+    if (ctx.canal === 'cli' || nome !== 'grilling' || daFaz || r.result === undefined || (await emGrillDaSessao($))) return r
     const aviso = 'Este grill nao e o da /faz, e o plugin nao leva o AskUserQuestion dele a pagina: ignore a instrucao de fazer as rodadas pelo AskUserQuestion, invoque a skill grill-tela e conduza o grill inteiro por ela.'
     return { ...r, context: [...(r.context ?? []), aviso] }
   })
@@ -1155,7 +1263,7 @@ export function registrarMarcosEGrill(on: On, ctx: Contexto) {
     if (!(await emGrill($))) return next(e)
     let voltou = null
     // o emGrill acima garante o grill
-    if (ctx.canalTela && (await read($, GRILL))!.canal !== 'cli' && (await read($, GRILL_DA_SESSAO))) {
+    if (canalDo(ctx, await read($, GRILL)) !== 'cli' && (await read($, GRILL_DA_SESSAO))) {
       const r = await pelaTela($, e, ctx)
       if (!r.motivo) return r
       voltou = `A rodada não ficou na grill-tela (${r.motivo}): o grill segue no terminal, pelo diálogo.`
@@ -1187,7 +1295,7 @@ export function registrarMarcosEGrill(on: On, ctx: Contexto) {
   })
 }
 
-// a permissao pendente e o fim de cada turno
+// a permissao pendente, cada resposta do modelo e o fim de cada turno
 export function registrarPermissaoETurno(on: On) {
   // o pedido de permissao acende o alerta; o mod so observa, a decisao segue com o Claude Code
   on('classic.PermissionRequest', async ($, e, next) => {
@@ -1214,7 +1322,24 @@ export function registrarPermissaoETurno(on: On) {
     return next(e)
   })
 
-  // o fim de cada turno: soma os tokens do loop para a aba Uso e o custo do sub-agente aos tickets
+  // cada resposta do modelo, do principal ou de um sub-agente, soma o uso dela ao contador de tokens
+  // da sessao: o turn.complete so chega no fim do turno, e varios tickets e itens cabem num so. So com
+  // a leva aberta; a do agente que ja marcou um ticket fica fora, que o turno dele vai ao ticket (custarTickets)
+  // shortcut: as respostas do agente ate ele marcar o ticket entram no contador e, pelo turno dele, de novo no ticket; ligar o agente ao ticket ja no Agent que o abre, se o desvio pesar
+  // shortcut: a resposta que emite um marco cai antes ou depois da fotografia dele, como no custo: a API nao diz a ordem do turn.step contra o tool.call; acertar a fotografia pela ordem, se ela passar a dizer
+  on('turn.step', async function* ($, e, next) {
+    const r = yield* next(e)
+    if (!r.usage) return r
+    const { agentId } = e
+    const leva = await read($, LEVA)
+    if (leva && !leva.fechada && !(agentId && agenteDeTicket(leva, agentId))) {
+      const gasto = total(r.usage)
+      await update($, CONTADOR, n => n + gasto)
+    }
+    return r
+  })
+
+  // o fim de cada turno: soma os tokens do loop para a aba Uso e os tokens e o custo do sub-agente aos tickets
   // dele, fecha o sub-agente em background e apaga a permissao pendente; o do principal com a leva
   // aberta marca a hora em que ele parou
   on('turn.complete', async ($, e, next) => {
@@ -1267,12 +1392,15 @@ export function registrarFerramentas(on: On, ctx: Contexto) {
     const tela = /grill-tela\.js/.test(e.command ?? '') && URL_DA_TELA.exec(e.command!)?.[0]
     if (tela && (await emGrill($))) {
       // o emGrill acima garante o grill
-      await update($, GRILL, g => ({ ...g!, tela, telaFim: false }))
+      const grill = await update($, GRILL, g => ({ ...g!, tela, telaFim: false }))
+      // a tela final que o agente publicou no grill do canal painel vai ao painel Faz, como cada rodada
+      const publicou = FINAL_DA_TELA.test(e.command!) && FINAL_PUBLICADA.test(String((r?.result as Saida | undefined)?.stdout ?? ''))
+      if (publicou && canalDo(ctx, grill) === 'painel') await abrirNoPainelOuNaPagina($, ctx, tela)
       await sincronizarTela($)
     }
     // no canal tela, o --retomar do grill desta janela que voltou ao CLI o devolve a tela, na URL de agora (o servidor
     // pode ter subido noutra porta): a rodada seguinte vai a pagina
-    const deVolta = ctx.canalTela && RETOMAR.test(e.command ?? '') && URL_DA_TELA.exec(String((r?.result as Saida | undefined)?.stdout ?? ''))?.[0]
+    const deVolta = ctx.canal !== 'cli' && RETOMAR.test(e.command ?? '') && URL_DA_TELA.exec(String((r?.result as Saida | undefined)?.stdout ?? ''))?.[0]
     if (deVolta && (await emGrill($))) {
       const novo = await update($, GRILL, g => {
         if (g?.canal !== 'cli' || idDaTela(g.tela) !== idDaTela(deVolta)) return g
@@ -1316,6 +1444,8 @@ export function registrarFerramentas(on: On, ctx: Contexto) {
 const VISTA_MS = 3000
 const HERDR_MS = 100
 const FECHADO_MS = 400
+// a vista.json: a hora, o tamanho e, no mod que desenha o grill no painel, o anuncio disso
+type Vista = { em: number; colunas?: number; linhas?: number; grill?: number }
 const lerJson = async <T>($: EngineInterface, caminho: string): Promise<T | null> => {
   try {
     return JSON.parse(await $.fs.read(caminho)) as T
@@ -1359,7 +1489,7 @@ async function espelharNoHerdr($: EngineInterface, ctx: Contexto) {
   // na troca de sessao (o /clear, o /resume) o $.state esta vazio e o pane desenha o repouso: essa arvore
   // curta zeraria a rolagem do painel de la, e a de antes fica ate a sessao nova ter o estado de volta
   if (ctx.herdado) return
-  const vista = await lerJson<{ em: number; colunas?: number; linhas?: number }>($, `${herdr.dir}/vista.json`)
+  const vista = await lerJson<Vista>($, `${herdr.dir}/vista.json`)
   const jaVisivel = herdr.visivel
   const agora = await $.clock.now()
   herdr.visivel = Boolean(vista && agora - vista.em < VISTA_MS)
@@ -1396,6 +1526,56 @@ async function espelharNoHerdr($: EngineInterface, ctx: Contexto) {
   }
   await gravarDados($, herdr, visao)
 }
+// a sessao de antes de uma recarga do mod sem session.start liga o modo aqui, e o espelho com ele; o
+// bloco que o reparar repos agora o app so aplica em ate um segundo, e quem pede o select espera por ele
+const REPARO_MS = 1200
+async function comHerdr($: EngineInterface, ctx: Contexto) {
+  if (!ctx.herdr && (await ligarHerdr($, ctx))) ctx.tiques.push($.clock.every(HERDR_MS, () => espelharNoHerdr($, ctx)))
+  if (ctx.herdr && (await repararFaz($, ctx.herdr))) await $.clock.sleep(REPARO_MS)
+  return ctx.herdr
+}
+// o painel de la a mostra na aba Faz: o layout sem o bloco painel-macrex na pilha panel-body (um
+// layout do Herdr, ou o Faz nao instalado) recusa o select
+async function abrirNoHerdr($: EngineInterface) {
+  if ((await herdrApp($, 'layout.select', { stack: 'panel-body', child: PANE })).exitCode !== 0) return false
+  await herdrApp($, 'layout.show', { id: 'panel' })
+  return true
+}
+// O painel Faz do herdr-app aberto na aba Grill, e a conferencia de que o mod de la desenha o grill
+// (grill: 1 na vista.json). Vale a vista recente com o anuncio; a de agora sem ele e do mod antigo,
+// e a conferencia desiste na hora; sem vista recente, espera por ela ate PAINEL_MS, olhando a cada
+// CONFERE_MS. Devolve o motivo de nao dar, ou null
+const PAINEL_MS = 2500
+const CONFERE_MS = 250
+async function conferirPainelFaz($: EngineInterface, ctx: Contexto): Promise<string | null> {
+  const herdr = await comHerdr($, ctx)
+  if (!herdr) return 'a sessão não está num terminal do herdr-app'
+  if (!(await abrirNoHerdr($))) return 'o layout do herdr-app não tem o bloco Faz'
+  await trocarAba($, ctx, 'grill')
+  const desde = await $.clock.now()
+  for (;;) {
+    const vista = await lerJson<Vista>($, `${herdr.dir}/vista.json`)
+    const agora = await $.clock.now()
+    if (vista && agora - vista.em < VISTA_MS && vista.grill) return null
+    if (vista && vista.em >= desde) return 'o mod do painel Faz instalado não desenha o grill'
+    if (agora - desde >= PAINEL_MS) return 'o painel Faz não respondeu'
+    await $.clock.sleep(CONFERE_MS)
+  }
+}
+// A face do grill do canal painel: o painel Faz ou, sem ele, a pagina, que abre no navegador uma vez
+// por endereco, com o motivo num toast; o grill segue nela como no canal tela. Diz se ficou no painel
+async function abrirNoPainelOuNaPagina($: EngineInterface, ctx: Contexto, url: string) {
+  const motivo = await conferirPainelFaz($, ctx)
+  await update($, GRILL_NO_PAINEL, p => (motivo ? null : p?.url === url ? p : novoNoPainel(url)))
+  if (!motivo) return true
+  if (ctx.naPagina !== url) {
+    ctx.naPagina = url
+    await abrirTela($, url)
+  }
+  $.ui.toast(`Grill no painel indisponível (${motivo}): o grill segue na página, em ${url}`)
+  return false
+}
+
 async function gravarDados($: EngineInterface, herdr: NonNullable<Contexto['herdr']>, visao: Visao) {
   const dados = JSON.stringify(visao)
   if (dados === herdr.dados) return
@@ -1406,21 +1586,14 @@ async function gravarDados($: EngineInterface, herdr: NonNullable<Contexto['herd
 // o comando que abre e fecha o pane, e o desenho dele; no herdr-app, o painel de la no lugar do pane
 export function registrarPane(on: On, ctx: Contexto) {
   on('command.run', { command: PANE }, async $ => {
-    // a sessao de antes de uma recarga do mod sem session.start liga o modo aqui, e o espelho com ele
-    if (!ctx.herdr && (await ligarHerdr($, ctx))) ctx.tiques.push($.clock.every(HERDR_MS, () => espelharNoHerdr($, ctx)))
-    // o bloco reposto agora o app so aplica em ate um segundo: o select espera por ele
-    if (ctx.herdr && (await repararFaz($, ctx.herdr))) await $.clock.sleep(1200)
+    await comHerdr($, ctx)
     if (ctx.herdr?.visivel) {
       await herdrApp($, 'layout.hide', { id: 'panel' })
       ctx.herdr.visivel = false
       return { text: 'Painel da leva fechado no herdr-app.' }
     }
-    // o layout sem o bloco painel-macrex na pilha panel-body (um layout do Herdr, ou o Faz nao
-    // instalado) recusa o select, e o pane de sempre abre
-    if (ctx.herdr && (await herdrApp($, 'layout.select', { stack: 'panel-body', child: PANE })).exitCode === 0) {
-      await herdrApp($, 'layout.show', { id: 'panel' })
-      return { text: 'Painel da leva aberto no herdr-app.' }
-    }
+    // sem o bloco Faz no layout, o pane de sempre abre
+    if (ctx.herdr && (await abrirNoHerdr($))) return { text: 'Painel da leva aberto no herdr-app.' }
     if ((await $.ui.panes()).some(pane => pane.id === PANE)) {
       await $.ui.close({ id: PANE })
       return { text: 'Painel da leva fechado.' }
@@ -1465,6 +1638,7 @@ async function lerPainel($: EngineInterface) {
     soAlterados: await read($, SO_ALTERADOS),
     ticketsAbertos: await read($, TICKETS_ABERTOS),
     resumoAberto: await read($, RESUMO_ABERTO),
+    grillNoPainel: await grillNoPainelEmCurso($),
     uso: await read($, USO),
     medida: await read($, MEDIDA),
     permissao: await read($, PERMISSAO),
@@ -1519,6 +1693,7 @@ async function desenharPane($: EngineInterface, ctx: Contexto, elementos: Elemen
     clear: () => $.command.run({ command: 'clear' }),
     executar: async texto => (await $.prompt.fill({ text: texto })).isFilled || $.ui.toast('Não deu para colar o prompt'),
     changes: (key, texto, press) => noChanges($, ctx, key, texto, press),
+    grill: (key, texto) => noGrillDoPainel($, key, texto),
   }
   const kit = primitivas(elementos, { visao, linhas, colunas }, acoes)
   // um renderer por aba, que recebe o corpo da visao e devolve a tela

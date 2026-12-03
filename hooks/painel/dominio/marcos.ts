@@ -1,9 +1,9 @@
 // O reducer dos marcos da leva e do grill, puro: o estado novo ou a recusa, sem tocar no antigo.
 
 import type { Grill, Leva, LevaItem, LevaTicket } from '../../../types/index.d.ts'
-import { MARCOS, FASES, PORTOES, MODOS, PERFIS, FASES_COM_ITENS, SKILL_DA_FASE, CONTROLE } from './vocabulario.ts'
+import { MARCOS, FASES, PORTOES, MODOS, PERFIS, FASES_COM_ITENS, SKILL_DA_FASE, CONTROLE, CANAIS_DO_GRILL } from './vocabulario.ts'
 import type { Marco } from './vocabulario.ts'
-import { comCusto } from './formato.ts'
+import { comCusto, maisTokens } from './formato.ts'
 
 // a recusa de um marco; o estado aplicado a contrasta pelo erro ausente. Toda recusa e uma frase
 // (tem espaco), nunca vazia: e o que deixa o if (x.erro) separar uma do outro
@@ -40,12 +40,13 @@ export function levaNaCompactacao(leva: Leva) {
 }
 
 // Aplica um marco ao estado na hora `agora`, com o custo da sessao `usd` (no inicio, na fase, no
-// fechamento e, no modo inline, no ticket e no portao), e o `agentId` do sub-agente que marcou o
-// proprio ticket; devolve o estado novo ou { erro } sem tocar no antigo. O switch nao tem default:
+// fechamento e, no modo inline, no ticket e no portao), o `agentId` do sub-agente que marcou o
+// proprio ticket e o contador de tokens da sessao `contador` (no item e, no modo inline, no ticket e
+// no portao que o laco principal marca); devolve o estado novo ou { erro } sem tocar no antigo. O switch nao tem default:
 // o MARCOS.includes ja recusou o marco de fora dele, e o undefined do tipo nunca sai. O estado
 // aplicado guarda a hora do marco (marcadaEm), que o hooks/so-com-pedido.ts le.
-export function aplicar(leva: Leva | null, m: Marco, agora: number, usd: number | undefined, agentId?: string): Aplicado<Leva> | Erro | undefined {
-  const novo = aplicarSemHora(leva, m, agora, usd, agentId)
+export function aplicar(leva: Leva | null, m: Marco, agora: number, usd: number | undefined, agentId?: string, contador?: number): Aplicado<Leva> | Erro | undefined {
+  const novo = aplicarSemHora(leva, m, agora, usd, agentId, contador)
   return novo && !novo.erro ? { ...novo, marcadaEm: agora } : novo
 }
 
@@ -64,10 +65,31 @@ function resumoDo(m: Marco): Erro | { resumo?: string; resumoCompleto?: string }
 // a previsao ausente, ou um inteiro de minutos
 const minutos = (v: unknown) => v == null || (Number.isInteger(v) && (v as number) >= 1)
 
-// o agente que marca o ticket entra nos dele: os turnos dele somam o custo do ticket (turn.complete)
+// o agente que marca o ticket entra nos dele: os turnos dele somam o custo e os tokens do ticket (turn.complete)
 const comAgente = (t: LevaTicket, agentId: string | undefined) => (agentId && !t.agentes?.includes(agentId) ? { ...t, agentes: [...(t.agentes ?? []), agentId] } : t)
+// o agente ja marcou um ticket da leva: os turnos dele vao ao ticket, e as respostas dele ficam fora do contador da sessao
+export const agenteDeTicket = (leva: Leva, agentId: string) => leva.tickets.some(t => t.agentes?.includes(agentId))
 
-function aplicarSemHora(leva: Leva | null, m: Marco, agora: number, usd: number | undefined, agentId: string | undefined): Aplicado<Leva> | Erro | undefined {
+// Os tokens do ticket e do item pelo contador da sessao, trecho a trecho: o marco que abre guarda o
+// contador, e o que fecha o trecho (o portao e, no item, a espera) soma o que passou ao que ja havia
+// (o que recomeca guarda a medida de antes). Sem o inicio nao ha trecho a somar, e o total fica como
+// esta: o do ticket que um sub-agente abriu sao os turnos dele (custarTickets), e o que a troca de
+// sessao cortou ja vem null do carregar. O em curso sem o inicio nao abre outro no meio, que contaria
+// so do marco para a frente; o item que esperava abre.
+type ComTokens = { estado: string; tokensInicio?: number; tokens?: number | null }
+const tokensAoAbrir = (v: ComTokens | undefined, contador: number | undefined, esperava = false) => (v?.estado === 'em-curso' && !esperava ? v.tokensInicio : contador)
+const tokensAoFechar = (v: ComTokens | undefined, contador: number | undefined) => (contador == null || v?.tokensInicio == null ? v?.tokens : maisTokens(v.tokens, contador - v.tokensInicio))
+// Os trechos abertos juntos na mesma fase nao contam dobrado: o que passou ate este marco vai a um so
+// deles, e todos seguem daqui. A soma dos itens e o que o contador mediu na fase (tokensDaFase), e o
+// item que se cruzou com outro nao mostra o dele (tokensDoItem).
+const semDobra = (itens: LevaItem[], fase: string, contador: number | undefined) => {
+  const juntos = itens.filter(i => i.fase === fase && i.tokensInicio != null)
+  if (contador == null || juntos.length < 2) return itens
+  const passou = contador - Math.min(...juntos.map(i => i.tokensInicio!))
+  return itens.map(i => (juntos.includes(i) ? { ...i, tokens: i === juntos[0] ? maisTokens(i.tokens, passou) : i.tokens, tokensInicio: contador } : i))
+}
+
+function aplicarSemHora(leva: Leva | null, m: Marco, agora: number, usd: number | undefined, agentId: string | undefined, contador: number | undefined): Aplicado<Leva> | Erro | undefined {
   if (m.marco === 'inicio') {
     if (typeof m.documento !== 'string' || !m.documento.trim()) return { erro: 'inicio exige documento (titulo da nota ou caminho)' }
     if (m.sujos != null && !(Array.isArray(m.sujos) && m.sujos.every(s => typeof s === 'string'))) {
@@ -133,8 +155,9 @@ function aplicarSemHora(leva: Leva | null, m: Marco, agora: number, usd: number 
     case 'ticket':
       return {
         ...leva,
-        // o custo do ticket conta do primeiro inicio, como o tempo, e so no inline
-        tickets: leva.tickets.map(t => (t.id === String(m.ticket) ? comAgente({ ...t, estado: 'em-curso', inicioEm: t.inicioEm ?? agora, custoInicio: t.custoInicio ?? usd }, agentId) : t)),
+        // o custo do ticket conta do primeiro inicio, como o tempo, e so no inline; os tokens, trecho a
+        // trecho e so no marco do laco principal (tokensAoAbrir)
+        tickets: leva.tickets.map(t => (t.id === String(m.ticket) ? comAgente({ ...t, estado: 'em-curso', inicioEm: t.inicioEm ?? agora, custoInicio: t.custoInicio ?? usd, tokensInicio: tokensAoAbrir(t, contador) }, agentId) : t)),
       }
     case 'portao': {
       if (!PORTOES.includes(m.portao as string)) return { erro: `portao deve ser verde ou vermelho, veio ${m.portao}` }
@@ -147,7 +170,7 @@ function aplicarSemHora(leva: Leva | null, m: Marco, agora: number, usd: number 
       // o mesmo portao de novo (a sessao reenviando o que o agente do workflow ja marcou) guarda o
       // fim e o custo do primeiro e so acrescenta o que veio
       const veio = Object.fromEntries(Object.entries(portao).filter(([, v]) => v !== undefined))
-      const aplicado = (t: LevaTicket) => (t.estado === portao.estado && t.fimEm != null ? { ...t, ...veio, fimEm: t.fimEm } : { ...t, ...portao, ...custo(t) })
+      const aplicado = (t: LevaTicket) => (t.estado === portao.estado && t.fimEm != null ? { ...t, ...veio, fimEm: t.fimEm } : { ...t, ...portao, ...custo(t), tokensInicio: undefined, tokens: tokensAoFechar(t, contador) })
       return { ...leva, tickets: leva.tickets.map(t => (t.id === String(m.ticket) ? comAgente(aplicado(t), agentId) : t)) }
     }
     case 'item': {
@@ -160,7 +183,7 @@ function aplicarSemHora(leva: Leva | null, m: Marco, agora: number, usd: number 
       if (m.item.trim() === FASES_COM_ITENS[f]) return { erro: `item repete o titulo do cartao (${m.item}): nomeie o passo, ex. Achados da revisao, Testes, Build` }
       // o mesmo item da mesma fase e atualizado, e guarda a hora em que comecou; o que ja
       // chega com o portao, sem ter aberto em curso, conta da entrada na fase
-      const itens = leva.itens ?? []
+      const itens = semDobra(leva.itens ?? [], f, contador)
       const velho = itens.find(i => i.fase === f && i.titulo === m.item)
       // a espera abre com espera true e fecha no marco seguinte do item, o do portao inclusive
       const parado = velho?.esperaDesde
@@ -178,6 +201,9 @@ function aplicarSemHora(leva: Leva | null, m: Marco, agora: number, usd: number 
         // o custo conta do primeiro marco em curso; o que chega com o portao nao abriu, ate reabrir
         custoInicio: velho?.custoInicio ?? (m.portao ? undefined : usd),
         custoFim: m.portao ? usd : undefined,
+        // a espera fecha o trecho de tokens, como para o relogio, e o marco seguinte sem ela abre outro
+        tokensInicio: m.portao || m.espera ? undefined : tokensAoAbrir(velho, contador, parado != null),
+        tokens: m.portao || m.espera ? tokensAoFechar(velho, contador) : velho?.tokens,
       }
       return { ...leva, itens: velho ? itens.map(i => (i === velho ? novo : i)) : [...itens, novo] }
     }
@@ -193,8 +219,9 @@ function aplicarSemHora(leva: Leva | null, m: Marco, agora: number, usd: number 
 export function aplicarNoGrill(grill: Grill | null, m: Marco, agora: number): Aplicado<Grill> | Erro {
   if (m.marco === 'grill') {
     if (typeof m.pedido !== 'string' || !m.pedido.trim()) return { erro: 'grill exige o pedido em poucas palavras' }
-    // o canal cli e o terminal que o usuario pediu so para este grill, no lugar da opcao tela
-    return { id: novoId(agora), pedido: m.pedido, inicio: agora, perguntas: [], ...(m.canal === 'cli' && { canal: 'cli' as const }) }
+    // o canal e o que o usuario pediu so para este grill, no lugar do configurado: o terminal ou o painel
+    const canal = CANAIS_DO_GRILL.find(c => c === m.canal)
+    return { id: novoId(agora), pedido: m.pedido, inicio: agora, perguntas: [], ...(canal && { canal }) }
   }
   if (!grill) return { erro: 'nenhum grill neste workspace: registre o marco grill antes' }
   if (m.marco === 'linha') {

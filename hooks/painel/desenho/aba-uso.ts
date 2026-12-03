@@ -14,6 +14,8 @@ export function abaUso({ Text, tela, cartao, apagado, linhaLarga, largura }: Pri
       null,
       linhaLarga(largura, [['Tokens '], [u.tokensDesde, { color: APAGADO }]], [[u.tokens, { bold: true }]]),
       u.custo && linhaLarga(largura, [[`${u.custo.titulo} `], [u.custo.texto, { color: APAGADO }]], [[u.custo.valor, { bold: true }]]),
+      // os tokens de saida e os em cache, apagados, embaixo do custo ou, sem custo medido, do total
+      u.saidaECache && linhaLarga(largura, [['']], [[u.saidaECache]], { color: APAGADO }),
       limites !== '' && h(Text, { color: TEXTO }, limites),
     ),
     ...(u.vazio

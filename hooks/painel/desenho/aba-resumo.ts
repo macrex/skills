@@ -39,7 +39,7 @@ export function abaResumo({ Box, Text, tela, cartao, apagado, botao }: Primitiva
       // um segmento por ticket, na cor do portao dele
       bloco('execucao', execucao, execucao.segmentos.length > 0 && h(Text, {}, ' ', ...execucao.segmentos.map(s => h(Text, { color: DO_PORTAO[s][1] }, '■'))), mais(execucao.texto)),
       bloco('codigo', codigo, codigo.mais + codigo.menos > 0 && h(Text, {}, h(Text, { color: VERDE }, ` +${codigo.mais}`), h(Text, { color: VERMELHO }, ` -${codigo.menos}`)), mais(codigo.texto)),
-      bloco('uso', uso, mais(uso.janela && `${uso.janela.nome} ${uso.janela.texto}`), mais(uso.contexto && `${uso.contexto.nome} ${uso.contexto.texto}`)),
+      bloco('uso', uso, mais(uso.saidaECache), mais(uso.janela && `${uso.janela.nome} ${uso.janela.texto}`), mais(uso.contexto && `${uso.contexto.nome} ${uso.contexto.texto}`)),
     ),
     r.historico && cartao('Histórico', ...r.historico.map(apagado)),
     h(Box, { marginTop: 1 }, botao(r.limpar, () => acoes.limpar())),

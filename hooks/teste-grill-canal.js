@@ -7,7 +7,8 @@
 //   2. perguntar: o grilling com e sem o prefixo `mattpocock-skills:` recebe a instrucao de
 //      perguntar o canal (cita o AskUserQuestion e a grill-tela), sem decidir permissao;
 //   3. tela: recebe a instrucao de fazer as rodadas pelo AskUserQuestion, que o plugin leva a
-//      grill-tela, e a tela final pela skill, sem perguntar;
+//      grill-tela, e a tela final pela skill, sem perguntar; painel: a mesma coisa, com a rodada
+//      no painel Faz do herdr-app, e a regra dos outros harnesses e a de tela;
 //   4. a opcao do plugin ganha de GRILL_CANAL; sem a opcao, GRILL_CANAL decide;
 //   5. sem env, o pluginConfigs do settings.json decide; corrompido vale cli;
 //   6. ligado, outra skill, JSON invalido, stdin vazio e `{}` passam calados, com status 0;
@@ -56,6 +57,17 @@ assert.match(INSTRUCAO.tela, /grill-tela/);
 assert.match(INSTRUCAO.tela, /sem perguntar/);
 assert.match(INSTRUCAO.tela, /rodada pelo AskUserQuestion/);
 assert.match(INSTRUCAO.tela, /tela final/);
+assert.match(INSTRUCAO.painel, /painel Faz do herdr-app/);
+assert.match(INSTRUCAO.painel, /rodada pelo AskUserQuestion/);
+assert.match(INSTRUCAO.painel, /tela final/);
+// o que o plugin faz com a rodada, dito igual nos dois: a chamada volta sem respostas, nunca recusada
+for (const modo of ['tela', 'painel']) {
+  assert.match(INSTRUCAO[modo], /devolve a chamada sem respostas/);
+  assert.ok(!INSTRUCAO[modo].includes('recusa'), `${modo}: o plugin nao recusa a chamada`);
+}
+// com a opcao em painel, o pedido "na tela" nao tem marco: o agente passa a URL
+assert.match(INSTRUCAO.painel, /Pediu a tela para este grill\? Nao ha marco para isso/);
+assert.match(INSTRUCAO.perguntar, /CLI \(como de costume\) ou tela/, 'o perguntar segue oferecendo so CLI ou tela');
 
 // 1. cli por padrao
 calado(rodar(skill('grilling')), 'sem opcao nenhuma');
@@ -66,6 +78,7 @@ for (const v of ['cli', '', 'qualquer', 'true']) calado(rodar(skill('grilling'),
 for (const nome of ['grilling', 'mattpocock-skills:grilling']) {
   injeta(rodar(skill(nome), opcao('perguntar')), 'perguntar');
   injeta(rodar(skill(nome), opcao('tela')), 'tela');
+  injeta(rodar(skill(nome), opcao('painel')), 'painel');
 }
 injeta(rodar(skill('grilling'), opcao(' Tela ')), 'tela');
 
@@ -97,13 +110,15 @@ assert.strictEqual(r.status, 0);
 assert.strictEqual(r.stdout, `<grill-canal>\n${REGRA.perguntar}\n</grill-canal>\n`);
 r = rodar('', {}, ['regra', 'tela']);
 assert.strictEqual(r.stdout, `<grill-canal>\n${REGRA.tela}\n</grill-canal>\n`);
+r = rodar('', {}, ['regra', 'painel']);
+assert.strictEqual(r.stdout, `<grill-canal>\n${REGRA.tela}\n</grill-canal>\n`, 'nos outros harnesses, painel vale tela');
 r = rodar('', {}, ['regra', 'cli']);
 assert.strictEqual(r.status, 1, 'regra cli e recusada: cli e nao ter a regra');
 for (const modo of ['perguntar', 'tela']) {
   assert.match(REGRA[modo], /grill-tela/);
   assert.ok(!REGRA[modo].includes('AskUserQuestion'), 'a regra vale para harness sem AskUserQuestion');
 }
-assert.deepStrictEqual(['perguntar', 'pergunta', 'tela', 'navegador', 'browser', 'cli', '', null, 'x'].map(canal),
-  ['perguntar', 'perguntar', 'tela', 'tela', 'tela', 'cli', 'cli', 'cli', 'cli']);
+assert.deepStrictEqual(['perguntar', 'pergunta', 'tela', 'navegador', 'browser', 'painel', 'cli', '', null, 'x'].map(canal),
+  ['perguntar', 'perguntar', 'tela', 'tela', 'tela', 'painel', 'cli', 'cli', 'cli', 'cli']);
 
-console.log('hook do grill ok: cli por padrao, perguntar e tela injetam a instrucao do modo, opcao, GRILL_CANAL e settings.json decidem, e a regra sai para o AGENTS.md');
+console.log('hook do grill ok: cli por padrao, perguntar, tela e painel injetam a instrucao do modo, opcao, GRILL_CANAL e settings.json decidem, e a regra sai para o AGENTS.md');

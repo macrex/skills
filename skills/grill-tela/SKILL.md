@@ -5,14 +5,16 @@ description: Canal tela do grilling do Matt Pocock — o mesmo grill, respondido
 
 # grill-tela — o grill do Matt numa tela HTML local
 
-# Versao: 2.14
+# Versao: 2.15
 
 Esta skill só troca o canal do `grilling`, cujas regras continuam valendo: em vez de perguntar no
 terminal, você publica cada rodada numa página local e espera o usuário responder lá. O
 `grilling` ainda não está carregado nesta sessão? Carregue-o antes, como o seu harness carrega uma
 skill.
 
-O canal do grill tem três modos: `cli` (o padrão), `perguntar` e `tela`. No Claude Code é a opção
+O canal do grill tem quatro modos: `cli` (o padrão), `perguntar`, `tela` e `painel`, que é a tela
+respondida na aba Grill do painel Faz do herdr-app e só existe no Claude Code: nos outros harnesses,
+`painel` vale `tela`. No Claude Code é a opção
 **Canal do grill** do plugin (`/config`); no Pi, `GRILL_CANAL`; no Codex e no Antigravity, o bloco
 `<grill-canal>` no `AGENTS.md`. Em `cli`, esta skill só entra quando o usuário a pede.
 
@@ -23,10 +25,12 @@ O programa é `scripts/grill-tela.js`, relativo à pasta deste SKILL.md. Abaixo,
 
 Leia só o seu. **Esperar** é como rodar o passo 4 do ciclo.
 
-- **Claude Code** — pasta: a "Base directory for this skill". No modo `tela`, as rodadas não
-  passam por esta skill: faça cada uma pelo `AskUserQuestion`, e o plugin sobe a página, publica a
-  rodada, espera a resposta e a devolve como a do diálogo, com a URL da página. A skill entra só
-  na fronteira vazia, para o passo 6 nessa URL; nenhum resultado trouxe a URL? O usuário voltou ao
+- **Claude Code** — pasta: a "Base directory for this skill". Nos modos `tela` e `painel`, as rodadas não
+  passam por esta skill: faça cada uma pelo `AskUserQuestion`, e o plugin sobe a página (no `painel`,
+  leva a rodada ao painel Faz no lugar de abrir o navegador), publica a
+  rodada e devolve a chamada sem respostas, com a URL do grill: siga o que o resultado dela diz, e a
+  resposta chega na mensagem seguinte. A skill entra só
+  na fronteira vazia, para o passo 6 nessa URL, que no `painel` o plugin também leva ao painel Faz; nenhum resultado trouxe a URL? O usuário voltou ao
   CLI, e o grill termina nele. Pedida pelo usuário, escolhida no `perguntar` ou mandada pelo
   plugin (o grill de fora da `/faz`, cujo `AskUserQuestion` ele não leva à página), ela faz o
   ciclo inteiro. Esperar: `G aguardar <url>` com `run_in_background: true`, e **encerre o turno**; o

@@ -5,15 +5,16 @@
 // quem alinha e cada superficie. Toda acao leva a key do botao ou do campo que o pane desenha para o
 // mesmo estado, e o clique volta so com ela. Puro.
 
-import type { Arvore, CodigoArquivo, CodigoBase, Git, GitAberto, GitArquivo, GitCommit, Grill, Leva, LevaAgente, LevaHistorico, LevaItem, LevaMedida, LevaTicket, UsoDoLoop, VistaDoChanges } from '../../../types/index.d.ts'
+import type { Arvore, CodigoArquivo, CodigoBase, Git, GitAberto, GitArquivo, GitCommit, Grill, GrillNoPainel, RodadaDaTela, FinalDaTela, Leva, LevaAgente, LevaHistorico, LevaItem, LevaMedida, LevaTicket, UsoDoLoop, VistaDoChanges } from '../../../types/index.d.ts'
 import { haQuanto } from './git.ts'
-import { ABAS, TRILHO, FASES_COM_ITENS, DO_AGENTE, TOKENS } from './vocabulario.ts'
+import { ABAS, TRILHO, FASES_COM_ITENS, DO_AGENTE } from './vocabulario.ts'
 import type { Aba, Tokens } from './vocabulario.ts'
-import { duracao, dolares, porcento, tokens, prevista, daMaquina, verdes, custoDoItem, custoDaFase, ateResetar, somar, nomeDa, modeloCurto } from './formato.ts'
+import { duracao, dolares, porcento, tokens, prevista, daMaquina, verdes, custoDoItem, tokensDoItem, custoDaFase, tokensDaFase, ateResetar, somar, total, nomeDa, modeloCurto } from './formato.ts'
 import { alertas, vivo, semSaida, textoSemSaida, keyDeParar } from './alertas.ts'
 import { semSkill, naTela } from './marcos.ts'
 import { linhasDaArvore } from './arvore.ts'
 import { pedacos, ateOTeto } from './diff.ts'
+import { NAO_RESPOSTA, respDe, questaoAVista, adrMarcada } from './grill-tela.ts'
 
 // o estado do painel ja lido, campo a campo como o $.state o guarda (types/index.d.ts)
 export type EntradaDaVisao = {
@@ -41,6 +42,8 @@ export type EntradaDaVisao = {
   ticketsAbertos: string[]
   // o resumo da aba Grill expandido no completo
   resumoAberto: boolean
+  // o grill no painel em curso (o do grill desta janela), com a rodada aberta ou a tela final e o rascunho
+  grillNoPainel: GrillNoPainel | null
   // por loop: 'sessao' para o principal, o agentId para cada sub-agente
   uso: Record<string, UsoDoLoop>
   medida: LevaMedida | null
@@ -62,6 +65,11 @@ export type EntradaDaVisao = {
 
 // um botao ou campo: a key que volta no clique e o texto dele
 export type Acao = { key: string; rotulo: string }
+// um campo de texto do grill no painel: a key que volta na digitacao, o valor e a dica. O dono muda
+// quando o valor passa a ser de outra coisa (outra questao, depois de um envio) ou quando uma regra, e
+// nao a digitacao, trocou o texto (a opcao que limpa a resposta propria, o Cancelar do ajuste): o campo
+// do herdr-app troca o texto na hora, sem esperar o prazo da digitacao
+export type Campo<K extends string = string> = { key: K; valor: string; placeholder: string; dono: string }
 // uma barra de progresso: o texto pronto e quanto dela enche, de 0 a 1; acima, so nas previsoes,
 // passou do previsto (a fracao para em 1)
 export type Medidor = { texto: string; fracao: number; acima?: boolean }
@@ -88,7 +96,11 @@ export type BarraDeAcao =
   | { tipo: 'prompt'; texto: string; clear: Acao & { key: 'grill:clear' }; executar: Acao & { key: 'grill:colar' }; tela?: Acao & { key: 'tela:abrir' } }
   // o arquivo aberto na aba Codigo (nome, a ultima parte do caminho), com as linhas somadas e tiradas
   | { tipo: 'diff'; caminho: string; nome: string; mais: number; menos: number; copiar: Acao & { key: `diff:copiar:${string}` }; descartar: Acao & { key: `diff:descartar:${string}` } }
-  // o grill com pergunta aguardando, fora da aba Grill; abrir leva a ela
+  // a rodada do grill no painel, na aba Grill: o Seguir no terminal, o Anterior e o Proxima, que na ultima questao e o Enviar
+  | { tipo: 'rodada'; texto: string; terminal: Acao & { key: 'rodada:terminal' }; anterior?: Acao & { key: 'rodada:anterior' }; proxima?: Acao & { key: 'rodada:proxima' }; enviar?: Acao & { key: 'rodada:enviar' } }
+  // a tela final do grill no painel, na aba Grill: o Confirmo o entendimento e o Ajustar; com o ajuste aberto, o campo dele, o Enviar ajuste e o Cancelar; erro, a recusa do ultimo envio
+  | { tipo: 'final'; texto: string; confirmar?: Acao & { key: 'final:confirmar' }; ajustar?: Acao & { key: 'final:ajustar' }; ajuste?: Campo<'final:ajuste'>; enviar?: Acao & { key: 'final:enviar-ajuste' }; cancelar?: Acao & { key: 'final:cancelar' }; erro?: string }
+  // o grill com pergunta, ou com a tela final, aguardando, fora da aba Grill; abrir leva a ela
   | { tipo: 'grill'; texto: string; abrir: Acao & { key: 'barra:grill' } }
   // o primeiro alerta; mais, quantos outros ha; parar, quando ele e de um agente vivo
   | { tipo: 'alerta'; texto: string; vermelho: boolean; mais: number; parar?: Acao & { key: `agente:parar:${string}` } }
@@ -133,13 +145,41 @@ export type Resumo = {
   execucao: BlocoDoResumo<'execucao'> & { segmentos: LevaTicket['estado'][]; texto?: string }
   // texto: o total do projeto
   codigo: BlocoDoResumo<'codigo'> & { mais: number; menos: number; texto?: string }
-  // numero: o custo; a janela de 5 h e o contexto, cada um com o nome (5 h, contexto) e a porcentagem no texto
-  uso: BlocoDoResumo<'uso'> & { janela?: Medidor & { nome: string }; contexto?: Medidor & { nome: string } }
+  // numero: o custo; saidaECache: os tokens de saida e os em cache, num texto so, depois dele; a janela
+  // de 5 h e o contexto, cada um com o nome (5 h, contexto) e a porcentagem no texto
+  uso: BlocoDoResumo<'uso'> & { saidaECache?: string; janela?: Medidor & { nome: string }; contexto?: Medidor & { nome: string } }
   limpar: Acao & { key: 'painel:limpar' }
   // as ultimas levas, uma linha cada, so com a leva fechada
   historico?: string[]
 }
 
+// A rodada aberta do grill no painel, uma questao por vez: as opcoes (a marcada e a recomendada), a
+// resposta propria, a nota, as tres nao-respostas (a ligada e a da questao) e a mensagem a parte, que
+// nao fecha a rodada e chega ao agente com as respostas dela (o Enviar so com texto; enviada, depois de uma ir)
+export type OpcaoDaRodada = Acao & { key: `rodada:opcao:${number}`; descricao?: string; previa?: string; recomendada: boolean; marcada: boolean }
+export type RodadaDaVisao = {
+  n: number
+  // questao 1 de 3
+  progresso: string
+  tema: string
+  pergunta: string
+  contexto?: string
+  opcoes: OpcaoDaRodada[]
+  propria: Campo<'rodada:propria'>
+  nota: Campo<'rodada:nota'>
+  nao: (Acao & { key: `rodada:nao:${string}`; ligada: boolean })[]
+  aParte: { campo: Campo<'rodada:texto'>; enviar?: Acao & { key: 'rodada:enviar-texto' }; enviada?: string }
+  // a recusa do ultimo envio
+  erro?: string
+}
+// A tela final do grill no painel: por decisao, a escolha, de onde ela veio (recomendada aceita, ditada
+// por voce, delegada ao agente), o motivo, as alternativas e a caixa Registrar como ADR; o campo do
+// ajuste e a recusa do envio vao na barra de acao
+export type FinalDaVisao = {
+  // 6 decisoes: confirme, ou diga o que mudar
+  texto: string
+  linhas: { n: number; decisao: string; escolha: string; origem?: string; motivo?: string; alternativas?: string[]; adr: Acao & { key: `final:adr:${number}`; ligado: boolean } }[]
+}
 // estadoTexto, como no ticket: respondida, sem resposta, aguardando
 export type PerguntaDaVisao = { tema: string; pergunta: string; estado: 'respondida' | 'sem-resposta' | 'aguardando'; estadoTexto: string; resposta?: string }
 export type GrillDaVisao = {
@@ -162,6 +202,9 @@ export type GrillDaVisao = {
     // o resumo que o agente escreveu: o do fechamento da leva deste grill, que soma o que ela fez, ou
     // o do entendimento; o texto e o curto ou, expandido, o completo, e o alternar so vem com o completo
     resumo?: { daLeva: boolean; texto: string; expandido: boolean; alternar?: Acao & { key: 'grill:resumo' } }
+    // a rodada aberta do grill no painel, ou a tela final dele, respondidas aqui
+    rodada?: RodadaDaVisao
+    final?: FinalDaVisao
     // a pagina do grill na grill-tela, enquanto ele nao tem o Prompt: com o Prompt, o Grill na tela
     // vai na barra de acao, e a key nunca entra duas vezes na mesma arvore
     tela?: Acao & { key: 'tela:abrir' }
@@ -189,13 +232,16 @@ export type TicketDaVisao = {
   previsto?: string
   contra?: Medidor
   custo?: string
+  // o total de tokens do ticket, com a unidade (412,0k tokens); sem medida, ausente
+  tokens?: string
   agente?: AgenteDaVisao
   // so no ticket aberto: as notas ou, sem elas ainda, o texto do vazio
   notas?: string
   semNotas?: string
 }
-// o passo de uma fase e a conciliacao de uma onda; estadoTexto, como no ticket: em curso, aguardando, verde, vermelho
-export type ItemDaVisao = { titulo: string; estado: EstadoDoPortao; estadoTexto: string; detalhe?: string; tempo?: string; custo?: string }
+// o passo de uma fase e a conciliacao de uma onda; estadoTexto, como no ticket: em curso, aguardando, verde, vermelho;
+// tokens, como no ticket
+export type ItemDaVisao = { titulo: string; estado: EstadoDoPortao; estadoTexto: string; detalhe?: string; tempo?: string; custo?: string; tokens?: string }
 export type Execucao = {
   tipo: 'execucao'
   // sem leva, o texto do vazio, e o resto fica sem nada
@@ -210,8 +256,8 @@ export type Execucao = {
   // os agentes da leva que nenhum ticket mostra: os vivos e os 5 ultimos que pararam
   fora: AgenteDaVisao[]
   // Revisao, Correcoes e Qualidade, e os itens do implement que nenhuma onda mostra: so as que tem
-  // itens, com o custo da fase
-  fases: { fase: string; nome: string; custo?: string; itens: ItemDaVisao[] }[]
+  // itens, com o custo da fase e o total de tokens dela (460,5k tokens), que soma os itens que rodaram juntos
+  fases: { fase: string; nome: string; custo?: string; tokens?: string; itens: ItemDaVisao[] }[]
 }
 
 // uma linha da arvore: a pasta abre e fecha pela key (no So alterados ela vem sempre aberta e sem key:
@@ -316,6 +362,8 @@ export type Uso = {
   tokensDesde: string
   // Custo da leva, ou da sessao; texto: 3 modelos · 6 agentes
   custo?: { titulo: string; valor: string; texto: string }
+  // os tokens de saida e os em cache, como no bloco Uso do Resumo: embaixo do custo ou, sem custo medido, do total
+  saidaECache?: string
   // a janela de 5 h (reinicio: reseta em 2h14) e o contexto, cada um com o nome
   janela?: Medidor & { nome: string; reinicio?: string }
   contexto?: Medidor & { nome: string }
@@ -353,6 +401,14 @@ function contraPrevisto(previsao: number, real: number) {
   return { pct: `${pct}%`, tempo: `${duracao(real)} de ≈${prevista(previsao)}`, fracao: Math.min(1, real / (previsao * 60000)), acima: pct > 100 }
 }
 const naAba = (aba: string): Aba => (aba in ABAS ? (aba as Aba) : 'resumo')
+// os tokens de saida e os em cache de todos os loops (saída 43,3k · cache 1,8M); o cache soma o lido
+// e o escrito, como a coluna cache da aba Uso. Sem turno medido, nada
+function comSaidaECache(uso: Record<string, UsoDoLoop>): { saidaECache?: string } {
+  const loops = Object.values(uso)
+  if (loops.length === 0) return {}
+  const soma = (de: (u: UsoDoLoop) => number) => tokens(loops.reduce((n, u) => n + de(u), 0))
+  return { saidaECache: `saída ${soma(u => u.output_tokens)} · cache ${soma(u => u.cache_read_input_tokens + u.cache_creation_input_tokens)}` }
+}
 
 export function visao(e: EntradaDaVisao): Visao {
   const { leva } = e
@@ -398,9 +454,10 @@ function cabecalho(e: EntradaDaVisao, grill: Grill | null): Cabecalho {
   }
 }
 
-// A barra de acao: a da aba aberta (o Prompt na Grill, o arquivo aberto na Codigo); sem ela, nesta
-// ordem, o Prompt que a leva ainda nao tirou da tela, o grill aguardando resposta, o primeiro alerta e
-// a leva fechada sem o /cpv
+// A barra de acao: a da aba aberta (na Grill, a rodada ou a tela final do grill no painel e, sem
+// elas, o Prompt; o commit ou o push na Changes; o arquivo aberto na Codigo); sem ela, nesta ordem, o
+// Prompt que a leva ainda nao tirou da tela, o grill aguardando a resposta ou o sim da tela final, o
+// primeiro alerta e a leva fechada sem o /cpv
 function barra(e: EntradaDaVisao, aba: Aba, grill: Grill | null, doCodigo: Codigo | Changes | null): BarraDeAcao {
   const prompt = (g: Grill): BarraDeAcao => ({
     tipo: 'prompt',
@@ -409,6 +466,8 @@ function barra(e: EntradaDaVisao, aba: Aba, grill: Grill | null, doCodigo: Codig
     executar: { key: 'grill:colar', rotulo: 'Executar' },
     ...(g.tela && { tela: GRILL_NA_TELA }),
   })
+  if (aba === 'grill' && e.grillNoPainel?.rodada) return barraDaRodada(e.grillNoPainel.rodada, e.grillNoPainel.questao)
+  if (aba === 'grill' && e.grillNoPainel?.final) return barraDaFinal(e.grillNoPainel, e.grillNoPainel.final)
   if (aba === 'grill' && e.grill?.linha) return prompt(e.grill)
   // o Changes: o commit nas Alteracoes, o Push no Historico quando ha o que enviar
   const doChanges = doCodigo?.tipo === 'changes' && e.git && !e.git.semGit ? (doCodigo.vista === 'alteracoes' ? composer(e, e.git) : envio(e.git)) : null
@@ -421,7 +480,8 @@ function barra(e: EntradaDaVisao, aba: Aba, grill: Grill | null, doCodigo: Codig
   }
   if (grill?.linha) return prompt(grill)
   const aguardando = aba !== 'grill' && grill && grill.documento == null && grill.perguntas.find(p => p.resposta == null)
-  if (aguardando) return { tipo: 'grill', texto: `o grill aguarda a sua resposta · ${aguardando.tema}`, abrir: { key: 'barra:grill', rotulo: 'Abrir Grill' } }
+  const espera = aguardando ? `o grill aguarda a sua resposta · ${aguardando.tema}` : aba !== 'grill' && e.grillNoPainel?.final ? 'o grill aguarda o seu sim · tela final' : null
+  if (espera) return { tipo: 'grill', texto: espera, abrir: { key: 'barra:grill', rotulo: 'Abrir Grill' } }
   const [primeiro, ...outros] = alertas({ leva: e.leva, agentes: e.agentes, permissao: e.permissao, agora: e.agora })
   if (primeiro) {
     const { agente } = primeiro
@@ -500,6 +560,7 @@ function resumo(e: EntradaDaVisao, grill: Grill | null): Resumo {
           vazio: false,
           // so o custo da leva, como na aba Uso: o da sessao inteira (a medida) nao e o dela
           ...(leva.custo != null ? { numero: dolares(leva.custo) } : { rotulo: 'sem custo medido' }),
+          ...comSaidaECache(e.uso),
           ...(m?.janela && { janela: { nome: '5 h', ...medidor(m.janela.percentUsed) } }),
           ...(m?.contexto != null && { contexto: { nome: 'contexto', ...medidor(m.contexto) } }),
         }
@@ -517,6 +578,74 @@ function passada(l: LevaHistorico) {
 }
 
 const DA_PERGUNTA = { respondida: 'respondida', 'sem-resposta': 'sem resposta', aguardando: 'aguardando' } as const
+
+function barraDaRodada(rodada: RodadaDaTela, questao: number): BarraDeAcao {
+  const { i, total } = questaoAVista(rodada, questao)
+  return {
+    tipo: 'rodada',
+    texto: `rodada ${rodada.rodada} · questão ${i + 1} de ${total}`,
+    terminal: { key: 'rodada:terminal', rotulo: 'Seguir no terminal' },
+    ...(i > 0 && { anterior: { key: 'rodada:anterior', rotulo: 'Anterior' } }),
+    ...(i < total - 1 ? { proxima: { key: 'rodada:proxima', rotulo: 'Próxima' } } : { enviar: { key: 'rodada:enviar', rotulo: `Enviar rodada ${rodada.rodada}` } }),
+  }
+}
+// de onde veio a escolha de uma decisao, nos textos da pagina da grill-tela
+const ORIGEM: Record<string, string> = { aceitou: 'recomendada aceita', ditou: 'ditada por você', agente: 'delegada ao agente' }
+const marcadasDe = (p: GrillNoPainel, final: FinalDaTela) => final.tabela.filter((_, i) => adrMarcada(p, final, i)).length
+function barraDaFinal(p: GrillNoPainel, final: FinalDaTela): BarraDeAcao {
+  const adrs = marcadasDe(p, final)
+  return {
+    tipo: 'final',
+    texto: `tela final · ${plural(final.tabela.length, 'decisão', 'decisões')} · ${adrs === 0 ? 'nenhuma' : adrs} como ADR`,
+    ...(p.ajuste == null
+      ? { confirmar: { key: 'final:confirmar', rotulo: 'Confirmo o entendimento' }, ajustar: { key: 'final:ajustar', rotulo: 'Ajustar' } }
+      : {
+          // o dono: a versao da final (a republicada recomeca o campo) e as trocas (o Cancelar limpa o texto)
+          ajuste: { key: 'final:ajuste', valor: p.ajuste, placeholder: 'o que precisa mudar?', dono: `${p.versao ?? 0}:${p.trocas}` },
+          enviar: { key: 'final:enviar-ajuste', rotulo: 'Enviar ajuste' },
+          cancelar: { key: 'final:cancelar', rotulo: 'Cancelar' },
+        }),
+    ...(p.erro && { erro: p.erro }),
+  }
+}
+function finalDaVisao(p: GrillNoPainel, final: FinalDaTela): FinalDaVisao {
+  return {
+    texto: `${plural(final.tabela.length, 'decisão', 'decisões')}. Confirme o entendimento, ou diga o que mudar: o agente reabre uma rodada só com isso.`,
+    linhas: final.tabela.map((l, i) => ({
+      n: i + 1,
+      decisao: l.decisao,
+      escolha: l.escolha,
+      ...(l.origem && ORIGEM[l.origem] && { origem: ORIGEM[l.origem] }),
+      ...(l.motivo && { motivo: l.motivo }),
+      ...(l.alternativas?.length && { alternativas: l.alternativas }),
+      adr: { key: `final:adr:${i}` as const, rotulo: 'Registrar como ADR', ligado: adrMarcada(p, final, i) },
+    })),
+  }
+}
+function rodadaDaVisao(p: GrillNoPainel, rodada: RodadaDaTela): RodadaDaVisao {
+  const { i, q, total } = questaoAVista(rodada, p.questao)
+  const a = respDe(p.resp, q)
+  const dono = `${rodada.rodada}:${q.id}`
+  return {
+    n: rodada.rodada,
+    progresso: `questão ${i + 1} de ${total}`,
+    tema: q.cabecalho,
+    pergunta: q.titulo,
+    ...(q.contexto && { contexto: q.contexto }),
+    opcoes: q.opcoes.map((o, j) => ({ key: `rodada:opcao:${j}` as const, rotulo: o.rotulo, ...(o.descricao && { descricao: o.descricao }), ...(o.previa && { previa: o.previa }), recomendada: Boolean(o.recomendada), marcada: a.opcao === j })),
+    // as trocas entram so no dono da resposta propria: e o texto dela que a opcao e a nao-resposta limpam
+    propria: { key: 'rodada:propria', valor: a.propria, placeholder: 'ou escreva a sua resposta', dono: `${dono}:${p.trocas}` },
+    nota: { key: 'rodada:nota', valor: a.com, placeholder: 'o porquê, uma ressalva, um detalhe', dono },
+    nao: Object.entries(NAO_RESPOSTA).map(([marca, rotulo]) => ({ key: `rodada:nao:${marca}` as const, rotulo, ligada: a.nao === marca })),
+    aParte: {
+      campo: { key: 'rodada:texto', valor: p.texto, placeholder: 'uma dúvida ou um recado ao agente', dono: String(p.enviadas) },
+      ...(p.texto.trim() && { enviar: { key: 'rodada:enviar-texto' as const, rotulo: 'Enviar mensagem' } }),
+      // a escuta guarda a mensagem e a entrega com as respostas, quando a rodada fecha
+      ...(p.enviadas > 0 && { enviada: 'mensagem guardada: vai ao agente com as respostas desta rodada' }),
+    },
+    ...(p.erro && { erro: p.erro }),
+  }
+}
 
 function grillDaVisao(e: EntradaDaVisao): GrillDaVisao {
   const historico = { key: 'grill:historico' as const, rotulo: 'Histórico' }
@@ -548,6 +677,8 @@ function grillDaVisao(e: EntradaDaVisao): GrillDaVisao {
       }),
       ...(g.documento && { entendimento: g.documento }),
       ...(resumo && { resumo }),
+      ...(e.grillNoPainel?.rodada && { rodada: rodadaDaVisao(e.grillNoPainel, e.grillNoPainel.rodada) }),
+      ...(e.grillNoPainel?.final && { final: finalDaVisao(e.grillNoPainel, e.grillNoPainel.final) }),
       ...(g.tela && !g.linha && { tela: GRILL_NA_TELA }),
     },
   }
@@ -581,10 +712,12 @@ function execucao(e: EntradaDaVisao, _grill: Grill | null, daBarra: BarraDeAcao)
   const realDe = (t: ComTempo) => (t.inicioEm != null && (t.fimEm != null || t.estado === 'em-curso') ? daMaquina(t.inicioEm, t.fimEm ?? agora, leva.esperas)! - esperou(t) : undefined)
   const estadoDe = (t: ComTempo): EstadoDoPortao => (t.estado === 'em-curso' && t.esperaDesde != null ? 'aguardando' : (t.estado as EstadoDoPortao))
   const TEXTO_DO_ESTADO: Record<EstadoDoPortao, string> = { pendente: 'pendente', 'em-curso': 'em curso', aguardando: 'aguardando', verde: 'verde', vermelho: 'vermelho' }
+  // o total de tokens com a unidade; o zero e de quem nenhuma resposta contada alcancou: sem medida
+  const comTokens = (n: number | null | undefined) => (n ? { tokens: `${tokens(n)} tokens` } : {})
   const item = (i: LevaItem, daFase: LevaItem[]): ItemDaVisao => {
     const real = realDe(i)
     const custo = custoDoItem(i, daFase)
-    return { titulo: i.titulo, estado: estadoDe(i), estadoTexto: TEXTO_DO_ESTADO[estadoDe(i)], ...(i.detalhe && { detalhe: i.detalhe }), ...(real != null && { tempo: duracao(real) }), ...(custo != null && { custo: dolares(custo) }) }
+    return { titulo: i.titulo, estado: estadoDe(i), estadoTexto: TEXTO_DO_ESTADO[estadoDe(i)], ...(i.detalhe && { detalhe: i.detalhe }), ...(real != null && { tempo: duracao(real) }), ...(custo != null && { custo: dolares(custo) }), ...comTokens(tokensDoItem(i, daFase)) }
   }
   // o tempo do ticket contra o previsto dele: 3m12s de ≈4m · 80%
   const contra = (previsao: number, real: number): Medidor => {
@@ -613,6 +746,7 @@ function execucao(e: EntradaDaVisao, _grill: Grill | null, daBarra: BarraDeAcao)
       ...(t.previsao != null && { previsto: `≈${prevista(t.previsao)}` }),
       ...(t.previsao != null && real != null && { contra: contra(t.previsao, real) }),
       ...(t.custo != null && { custo: dolares(t.custo) }),
+      ...comTokens(t.tokens),
       ...(agente && { agente: agenteDaVisao(agente, agora, comParar) }),
       ...(aberto && (t.notas ? { notas: t.notas } : { semNotas: 'sem notas ainda' })),
     }
@@ -652,7 +786,7 @@ function execucao(e: EntradaDaVisao, _grill: Grill | null, daBarra: BarraDeAcao)
       // do implement, so os itens que nenhuma onda mostra (o segundo da mesma onda, os da leva sem tickets)
       const itens = daFase.filter(i => !nasOndas.includes(i))
       const custo = custoDaFase(itens)
-      return itens.length > 0 ? [{ fase: f, nome, ...(custo != null && { custo: dolares(custo) }), itens: itens.map(i => item(i, daFase)) }] : []
+      return itens.length > 0 ? [{ fase: f, nome, ...(custo != null && { custo: dolares(custo) }), ...comTokens(tokensDaFase(itens)), itens: itens.map(i => item(i, daFase)) }] : []
     }),
   }
 }
@@ -835,7 +969,6 @@ function envio(git: Git): BarraDeAcao {
 function uso(e: EntradaDaVisao): Uso {
   const { leva, medida: m, agora } = e
   const loops = Object.entries(e.uso)
-  const total = (u: Tokens) => TOKENS.reduce((n, k) => n + u[k], 0)
   const porModelo: Record<string, Tokens> = {}
   for (const [, u] of loops) porModelo[u.modelo] = somar(porModelo[u.modelo], u)
   const tudo = loops.reduce((n, [, u]) => n + total(u), 0)
@@ -847,6 +980,7 @@ function uso(e: EntradaDaVisao): Uso {
     tokens: tokens(tudo),
     tokensDesde: leva ? 'desde o início da leva' : 'desde o início da sessão',
     ...(custo && { custo: { titulo: custo[0], valor: dolares(custo[1]), texto: `${plural(modelos, 'modelo', 'modelos')} · ${plural(loops.length, 'agente', 'agentes')}` } }),
+    ...comSaidaECache(e.uso),
     ...(m?.janela && {
       janela: {
         nome: 'Janela de 5 h',

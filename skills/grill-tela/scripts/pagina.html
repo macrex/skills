@@ -335,6 +335,7 @@ function painelAviso(){
 const R = () => E.rodada;
 const Q = () => R().questoes;
 // toda questão nasce com a recomendada marcada, para a rodada poder ir direto no Enviar, ou com a marca do rascunho
+// copiada em hooks/painel/dominio/grill-tela.ts (respDe), para o grill no painel: mudou aqui, muda lá
 const resp = q => S.resp[`${R().rodada}:${q.id}`] ||= { opcao:recIdx(q), propria:'', com:'', abreProp:false, abreCom:false, nao:null, ...doRascunho(q) };
 // a página recarregada no meio da rodada volta com as marcas que o servidor guardou
 function doRascunho(q){
@@ -361,10 +362,13 @@ const marca = q => { const a=resp(q); return a.nao || (a.opcao!==null ? (a.opcao
 const nProntas = () => Q().filter(marca).length;
 const qi = i => Q()[i];
 // as nao-respostas: a questao vai sem escolha, so com a marca
+// copiadas em hooks/painel/dominio/grill-tela.ts (NAO_RESPOSTA): mudou aqui, muda lá
 const NAO = { delegado:'Decida você', esclarecer:'Não entendi', adiado:'Adiar' };
 const ROTULO = { aceito:'aceita', outra:'trocada', delegado:'decida você', esclarecer:'não entendi', adiado:'adiada' };
 const GLIFO = { aceito:'✓', outra:'⇄', delegado:'→', esclarecer:'?', adiado:'…' };
 
+// as quatro regras de marcação abaixo (escolher, naoResponder, propria e comentar) estão copiadas em
+// hooks/painel/dominio/grill-tela.ts (marcar), para o grill no painel: mudou aqui, muda lá
 function escolher(i,o){ const a=resp(qi(i)); a.opcao=o; a.propria=''; a.abreProp=false; a.nao=null; salvaRascunho(); render(); }
 // clicar de novo na mesma marca a desfaz e volta à recomendada
 function naoResponder(i,k){ const a=resp(qi(i)); a.nao = a.nao===k ? null : k; a.opcao = a.nao ? null : recIdx(qi(i)); a.propria=''; a.abreProp=false; salvaRascunho(); render(); }
@@ -376,6 +380,7 @@ function abrir(i, campo){ resp(qi(i))[campo]=true; render(); const el=document.q
 async function enviar(){
   if(S.enviando || nProntas()<Q().length) return;
   S.enviando=true; parar(); clearTimeout(tRascunho); tRascunho=null; // o envio limpa o rascunho no servidor
+  // o corpo do envio está copiado em hooks/painel/dominio/grill-tela.ts (respostasDoPainel): mudou aqui, muda lá
   const respostas = Q().map(q=>{ const a=resp(q); return { id:q.id, opcao:a.opcao, propria:a.propria, marca:a.nao, comentario:a.com }; });
   const r = await api('respostas','POST',{ tipo:'rodada', rodada:R().rodada, respostas });
   S.enviando=false; S.erro = r.ok ? '' : (r.json && r.json.erro || 'o servidor recusou o envio');
@@ -526,6 +531,7 @@ function telaFinal(){
         <span class="muted" style="font-size:12.5px">O sim volta ao terminal com as decisões marcadas como ADR, e esta URL segue abrindo o grill.</span></div>`}</div></div>`;
 }
 // de onde veio a escolha, e a caixa de ADR, que nasce marcada nas decisões duráveis; a chave leva a versão, para uma final republicada recomeçar
+// copiadas em hooks/painel/dominio/visao.ts (ORIGEM) e em grill-tela.ts, na mesma pasta (adrMarcada): mudou aqui, muda lá
 const ORIGEM = { aceitou:'<span class="aceito">recomendada aceita</span>', ditou:'<span class="outra">ditada por você</span>', agente:'delegada ao agente' };
 const chaveAdr = i => `${E.versao}:${i}`;
 const adrMarcada = i => S.adr[chaveAdr(i)] ?? E.final.tabela[i].duravel === true;

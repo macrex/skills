@@ -5,6 +5,8 @@ import type { Leva, LevaAgente } from '../../../types/index.d.ts'
 export const FERRAMENTA = 'faz_marco'
 export const MARCOS = ['inicio', 'fase', 'tickets', 'ticket', 'portao', 'item', 'fechamento']
 export const MARCOS_DO_GRILL = ['grill', 'entendimento', 'linha']
+// o canal que o marco grill aceita, so para aquele grill, por cima do configurado
+export const CANAIS_DO_GRILL = ['cli', 'painel'] as const
 // O mascote do Claude Code, identico ao do cabecalho, parado; so os z se mexem: cada ronco solta um z que
 // sobe uma linha e anda uma coluna por quadro. Linhas de mesma largura, para o desenho nao pular
 // quando o pane o centraliza.
@@ -77,6 +79,10 @@ export const MUDAM = ['Edit', 'Write', 'NotebookEdit', 'Bash', 'PowerShell']
 export const LIMITE_DO_CODE = 9900
 // a pagina de um grill na grill-tela: todo comando `grill-tela.js <subcomando> <url>` leva a URL dela
 export const URL_DA_TELA = /http:\/\/127\.0\.0\.1:\d+\/g\/[^/\s?]+\/\d{8}-\d{6}\?t=[0-9a-f]+/
+// o final da grill-tela, com que o agente publica a tela final do grill
+export const FINAL_DA_TELA = /grill-tela\.js["']?\s+final\b/
+// o que esse final imprime quando a tela final foi publicada (skills/grill-tela/scripts/grill-tela.js)
+export const FINAL_PUBLICADA = /^Tela final na tela/m
 // o --retomar da grill-tela, que imprime a URL do grill retomado
 export const RETOMAR = /grill-tela\.js["']?\s+iniciar\b.*\s--retomar\b/
 
