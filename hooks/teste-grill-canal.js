@@ -6,9 +6,10 @@
 //      padrao e o fluxo de sempre do usuario;
 //   2. perguntar: o grilling com e sem o prefixo `mattpocock-skills:` recebe a instrucao de
 //      perguntar o canal (cita o AskUserQuestion e a grill-tela), sem decidir permissao;
-//   3. tela: recebe a instrucao de fazer as rodadas pelo AskUserQuestion, que o plugin leva a
-//      grill-tela, e a tela final pela skill, sem perguntar; painel: a mesma coisa, com a rodada
-//      no painel Faz do herdr-app, e a regra dos outros harnesses e a de tela;
+//   3. tela e painel: recebem a instrucao neutra de conduzir o grill pela grill-tela, sem perguntar
+//      e sem prometer que o plugin publica a rodada (o mod diz isso no grill da /faz, com a frase
+//      que o hook nomeia, conferida no nucleo.ts); a regra dos
+//      outros harnesses e a de tela, e cita o bloco <grill-canal> no lugar dos settings.json;
 //   4. a opcao do plugin ganha de GRILL_CANAL; sem a opcao, GRILL_CANAL decide;
 //   5. sem env, o pluginConfigs do settings.json decide; corrompido vale cli;
 //   6. ligado, outra skill, JSON invalido, stdin vazio e `{}` passam calados, com status 0;
@@ -31,7 +32,7 @@ const base = { ...process.env, CLAUDE_CONFIG_DIR: casa, CLAUDE_PROJECT_DIR: casa
 delete base.CLAUDE_PLUGIN_OPTION_GRILL_CANAL;
 delete base.GRILL_CANAL;
 
-const { INSTRUCAO, REGRA, canal } = require('./grill-canal.js');
+const { INSTRUCAO, REGRA, PROMOCAO, canal } = require('./grill-canal.js');
 const rodar = (entrada, env = {}, args = []) =>
   spawnSync(process.execPath, [hook, ...args], { input: entrada, encoding: 'utf8', env: { ...base, ...env } });
 const skill = (nome) => JSON.stringify({ tool_name: 'Skill', tool_input: { skill: nome } });
@@ -54,21 +55,28 @@ const opcao = (v) => ({ CLAUDE_PLUGIN_OPTION_GRILL_CANAL: v });
 // os textos de cada modo
 assert.match(INSTRUCAO.perguntar, /AskUserQuestion/);
 assert.match(INSTRUCAO.perguntar, /grill-tela/);
-assert.match(INSTRUCAO.tela, /grill-tela/);
-assert.match(INSTRUCAO.tela, /sem perguntar/);
-assert.match(INSTRUCAO.tela, /rodada pelo AskUserQuestion/);
-assert.match(INSTRUCAO.tela, /tela final/);
 assert.match(INSTRUCAO.painel, /painel Faz do herdr-app/);
-assert.match(INSTRUCAO.painel, /rodada pelo AskUserQuestion/);
-assert.match(INSTRUCAO.painel, /tela final/);
-// o que o plugin faz com a rodada, dito igual nos dois: a chamada volta sem respostas, nunca recusada
+// tela e painel sao neutros: mandam conduzir pela grill-tela, o que serve a qualquer grill, e nao
+// prometem o que so o mod do plugin faz, e so no grill da /faz (ele o diz no resultado da skill ou do
+// marco grill, com a frase PROMOCAO, que o hook nomeia e o mod escreve)
 for (const modo of ['tela', 'painel']) {
-  assert.match(INSTRUCAO[modo], /devolve a chamada sem respostas/);
-  assert.ok(!INSTRUCAO[modo].includes('recusa'), `${modo}: o plugin nao recusa a chamada`);
+  assert.match(INSTRUCAO[modo], /sem perguntar o canal, invoque a skill grill-tela e conduza o grill por ela/);
+  assert.ok(INSTRUCAO[modo].includes(`salvo se o resultado desta chamada, ou o do marco grill da /faz, disser "${PROMOCAO}"`), `${modo}: a excecao nomeia a promocao do mod`);
+  for (const promessa of ['o plugin a publica', 'o plugin a leva', 'devolve a chamada sem respostas']) {
+    assert.ok(!INSTRUCAO[modo].includes(promessa), `${modo}: o hook nao promete "${promessa}", que so o mod faz`);
+  }
 }
+assert.ok(fs.readFileSync(path.join(__dirname, 'painel', 'features', 'nucleo.ts'), 'utf8').includes(`const PUBLICA = '${PROMOCAO}'`), 'o mod promove com a frase que o hook nomeia');
 // com a opcao em painel, o pedido "na tela" nao tem marco: o agente passa a URL
-assert.match(INSTRUCAO.painel, /Pediu a tela para este grill\? Nao ha marco para isso/);
+assert.match(INSTRUCAO.painel, /Pediu a tela para este grill da \/faz\? Nao ha marco para isso/);
 assert.match(INSTRUCAO.perguntar, /CLI \(como de costume\) ou tela/, 'o perguntar segue oferecendo so CLI ou tela');
+// a configuracao que o pedido do usuario nunca muda e a de cada harness: os settings.json so existem
+// no Claude Code, e nos outros ela e o bloco <grill-canal>
+for (const modo of ['perguntar', 'tela', 'painel']) {
+  assert.match(INSTRUCAO[modo], /nunca mude a opcao do canal, os settings\.json nem a variavel GRILL_CANAL/);
+  assert.match(REGRA[modo], /nunca mude o bloco <grill-canal> nem a variavel GRILL_CANAL/);
+  assert.ok(!REGRA[modo].includes('settings.json'), `a regra ${modo} dos outros harnesses nao cita os settings.json`);
+}
 
 // 1. cli por padrao
 calado(rodar(skill('grilling')), 'sem opcao nenhuma');

@@ -20,15 +20,16 @@ distribui como o plugin `image-preview@macrex`.
 - No `.claude-plugin/plugin.json`, o `title` e a `description` da opção `window` estão em português.
   O `README.md` segue o do upstream e a chama de **Preview in a window**.
 - O `LICENSE` vem da raiz do upstream.
-- O `README.md` é o do upstream, sem mudar: aqui a instalação é `/plugin install image-preview@macrex`,
-  não a do `better-claude`, e o `claude plugin test ./plugins/image-preview` da seção Development
-  não tem o que rodar. A suíte do mod roda a partir de uma cópia da pasta do upstream:
+- O `README.md` é o do upstream com três trechos ajustados a esta cópia: a instalação, que aqui é
+  `/plugin install image-preview@macrex`, e não a do `better-claude`; a pasta das imagens no Windows,
+  a da correção acima; e a seção Development, porque o `claude plugin test ./plugins/image-preview`
+  não tem o que rodar: a suíte do mod roda a partir de uma cópia da pasta do upstream, com
   `claude plugin test <pasta do upstream>/plugins/image-preview`.
 
 ## Como atualizar
 
 Recopie a pasta `plugins/image-preview` do upstream por cima desta, apague o
-`hooks/register.test.tsx`, devolva o rótulo em português da opção `window`, traga o `LICENSE` se ele
-mudou e troque o commit acima pelo novo. Reaplique a correção do Windows se o upstream ainda não a
+`hooks/register.test.tsx`, devolva o rótulo em português da opção `window` e os três trechos do
+`README.md`, traga o `LICENSE` se ele mudou e troque o commit acima pelo novo. Reaplique a correção do Windows se o upstream ainda não a
 tiver. A versão do `plugin.json` é a do upstream com a patch subida por correção local (0.1.0 virou
 0.1.1).

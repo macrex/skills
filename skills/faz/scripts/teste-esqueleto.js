@@ -13,7 +13,10 @@
 //   5. o vermelho de antes da onda para o workflow sem entregues;
 //   6. sem worktrees, os tickets rodam em cadeia, sem conciliacao, e o primeiro vermelho para o workflow;
 //   7. o bloqueio inexistente e o ciclo em bloqueadoPor vao em pendentes, com o motivo;
-//   8. a retomada semeia os entregues so com o n e as notas, e o workflow comeca do que falta.
+//   8. a retomada semeia os entregues so com o n e as notas, e o workflow comeca do que falta;
+//   9. nenhum prompt entrega os comandos de verificacao ligados por && nem cita o nome de uma
+//      constante do esqueleto, e todos dizem que o marco ausente se dispensa e o recusado se corrige,
+//      com as palavras da referencia do Claude Code.
 //
 //   node skills/faz/scripts/teste-esqueleto.js [caminho do workflow-tickets.md]
 
@@ -137,7 +140,22 @@ async function rodar(tickets, { conciliacao, vermelhos = [], worktrees = true, s
     assert.ok(prompts['02'].includes('Ticket 01 — notas do 01') && !prompts['02'].includes('undefined'), 'as notas do semeado chegam ao seguinte, sem arquivos');
     console.log('ok 8: a retomada semeada comeca do que falta');
   }
-  console.log('esqueleto: 8 checagens ok');
+
+  {
+    const { chamadas, prompts } = await rodar([T('01'), T('02'), T('03', ['01'])], { conciliacao: (lista) => ({ conciliados: lista }) });
+    const constantes = [...bloco.matchAll(/const ([A-Z][A-Z_]+) =/g)].map((m) => m[1]);
+    // a regra do marco recusado, que a sessao inline le na referencia de harness, e a mesma do prompt
+    const recusado = 'corrija o campo que a recusa aponta e chame de novo';
+    const harness = fs.readFileSync(path.join(__dirname, '..', 'references', 'harness', 'claude-code.md'), 'utf8').replace(/\s+/g, ' ');
+    assert.ok(harness.includes(`recusado, ${recusado}`), 'a referencia do Claude Code diz a regra do marco recusado com as palavras do prompt');
+    for (const prompt of [...Object.values(prompts), ...chamadas.map((c) => c.prompt)]) {
+      assert.ok(!prompt.includes('&&'), 'nenhum prompt entrega comandos ligados por &&: a worktree isolada recusa o comando composto');
+      assert.ok(prompt.includes('Ferramenta ausente: siga sem ela') && prompt.includes(`recusada: ${recusado}`), 'o marco ausente se dispensa, e o recusado se corrige');
+      for (const nome of constantes) assert.ok(!new RegExp(`\\b${nome}\\b`).test(prompt), `o prompt nao cita o nome da constante ${nome}`);
+    }
+    console.log('ok 9: os prompts trazem os comandos em lista, e o marco recusado se corrige');
+  }
+  console.log('esqueleto: 9 checagens ok');
 })().catch((e) => {
   console.error(`FALHA: ${e.message}`);
   process.exit(1);

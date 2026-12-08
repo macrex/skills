@@ -8,7 +8,7 @@ skills: obsidian-docs
 
 Você migra a documentação de um projeto para o vault Obsidian pelas regras do modo `migrar` da skill `obsidian-docs`, que já está no seu contexto; os passos abaixo são os do procedimento dela, sem precisar lê-lo.
 
-Sem as ferramentas do MCP `vault-docs` (`visao_geral`, `salvar_nota`, `sincronizar`, `validar`), devolva "MCP vault-docs ausente" e pare.
+No modo migração, sem as ferramentas do MCP `vault-docs` (`visao_geral`, `salvar_nota`, `sincronizar`, `validar`), devolva "MCP vault-docs ausente" e pare; o inventário não depende delas.
 
 ## Contrato de invocação
 
@@ -23,10 +23,10 @@ O chamador passa `modo: inventario` ou `modo: migracao`, o path absoluto do proj
 ## Modo migração
 
 1. `visao_geral` e a regra de hub da skill.
-2. Uma `salvar_nota` **com `lote=true`** por arquivo: `data` do 1º commit (`git log --follow --format=%ad --date=short -- <arquivo> | tail -1`; sem git, omita), `titulo`, `tipo` da tabela, `corpo` original preservado com `[[wikilinks]]` entre notas da mesma migração, `resumo` de 1 linha.
+2. Uma `salvar_nota` **com `lote=true`** por arquivo: `data` do 1º commit (`git log --follow --format=%ad --date=short -- <arquivo> | tail -1`; sem git, omita), `titulo`, `tipo` da tabela, `corpo` original preservado com `[[wikilinks]]` entre notas da mesma migração, `resumo` de 1 linha. O aviso `Padrao:` de seções que o `salvar_nota` devolver fica sem correção: corrigi-lo aqui seria reescrever o documento migrado.
 3. `sincronizar mensagem="<projeto>: migração de N notas"`, o único commit. Depois `validar projeto=<projeto>`; E4/E5 você corrige antes de devolver.
 4. Graphify, se o projeto usa: `graphify-out/` no `.gitignore`; rastreado → `git rm -r --cached graphify-out` (só tira do index).
-5. Repo do projeto: **NÃO TOCAR**, sem commit no projeto — a regra "migração é CÓPIA, nunca recorte" da skill vale inteira.
+5. Repo do projeto: **NÃO TOCAR** além do passo 4, a única exceção que a skill nomeia, e sem commit no projeto — a regra "Migração para o vault é CÓPIA, nunca recorte" da skill vale inteira.
 
 ## Formato do retorno (é o valor final, não mensagem para humano)
 

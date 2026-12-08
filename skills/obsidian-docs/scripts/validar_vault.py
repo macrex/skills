@@ -22,7 +22,11 @@ Checagens:
   A3 (aviso) projeto sem hub
   Padrao de nota, so contado por padrao e listado com --tipo padrao:
   A4 entrada de hub sem resumo, A5 nota acima do teto, A6 secoes do padrao
-  ausentes, A7 mais de 3 tags, A8 nome longo, A9 resumo do hub longo
+  ausentes, A7 mais de 3 tags, A8 nome longo, A9 resumo do hub longo, A10 remendo
+  em nota de estado
+  Ciclo de vida (--tipo ciclo lista so ele):
+  A11 (aviso) nota com 'Substituída por' que nao esta obsoleta
+  A12 (aviso) ticket aberto de spec resolvida
 """
 import argparse
 import os
@@ -37,7 +41,7 @@ def main():
     ap.add_argument("--vault", default=None,
                     help="pasta de projetos do vault (senao OBSIDIAN_VAULT)")
     ap.add_argument("--resumo", action="store_true", help="so o placar")
-    ap.add_argument("--tipo", default=None, help="frontmatter | links | orfas | hub | padrao")
+    ap.add_argument("--tipo", default=None, help="frontmatter | links | orfas | hub | padrao | ciclo")
     ap.add_argument("--projeto", default=None, help="so as notas deste projeto")
     args = ap.parse_args()
 

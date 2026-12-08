@@ -34,7 +34,8 @@ for (const [valor, modo] of [['perguntar', 'perguntar'], ['tela', 'tela'], [' Na
   const regra = evento.systemPromptOptions.sections['grill-canal'];
   assert.strictEqual(regra, grillCanal.REGRA[modo], `GRILL_CANAL=${valor}`);
   assert.match(regra, /grill-tela/);
-  assert.ok(!regra.includes('<grill-canal>'), 'sem a tag: o Pi a poe');
+  // a regra cita o bloco <grill-canal> pelo nome, mas nao vem embrulhada nele
+  assert.ok(!regra.startsWith('<grill-canal>') && !regra.includes('</grill-canal>'), 'sem a tag: o Pi a poe');
   assert.strictEqual(evento.systemPromptOptions.sections.outra, 'x', 'as outras secoes ficam');
   await handlers.get('before_agent_start')({});
 }

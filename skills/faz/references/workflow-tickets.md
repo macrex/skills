@@ -51,14 +51,18 @@ const SO_LOCAL = 'sem trailer de assistente; nada de push. Na working tree princ
 const GIT = WORKTREES
   ? `Commit so no branch do ticket, de dentro da worktree dele, ${SO_LOCAL}`
   : 'Nao faca git commit nem push; na working tree principal, tambem nao faca git add, stash, checkout nem reset.'
+// cada comando na sua crase: ligados por &&, o agente cola a linha inteira, e a worktree isolada recusa o comando composto
+const emLista = (comandos) => comandos.map((c) => `\`${c}\``).join(', ')
+// o que o portao do ticket deixa de fora, para a conciliacao
+const DE_FORA = VERIFICACAO.filter((c) => !VERIFICACAO_TICKET.includes(c))
 
 const PREAMBULO = [
   'Voce implementa UM ticket. Leia-o no tracker, e leia a spec que ele referencia, antes de tocar no codigo.',
   `${GIT} Cirurgico: toda linha alterada rastreia ate o ticket.`,
   'Nao suba a versao do projeto: ela sobe uma vez, no fechamento da leva.',
   'Teste antes, nos seams que a spec acordou. Servico externo e dublado, nunca chamado de verdade.',
-  `Portao obrigatorio antes de responder: ${(WORKTREES ? VERIFICACAO_TICKET : VERIFICACAO).join(' && ')}. So responda depois de ver a saida verde.`,
-  WORKTREES ? `Do que leva minutos (${VERIFICACAO.filter((c) => !VERIFICACAO_TICKET.includes(c)).join(', ') || 'nada'}), rode so a parte que cobre o que voce mudou (a parte do e2e da tela que tocou), nunca o conjunto: ele roda na conciliacao, com a maquina livre.` : '',
+  `Portao obrigatorio antes de responder, um comando por chamada: ${emLista(WORKTREES ? VERIFICACAO_TICKET : VERIFICACAO)}. So responda depois de ver a saida verde.`,
+  WORKTREES ? `Do que leva minutos (${emLista(DE_FORA) || 'nada'}), rode so a parte que cobre o que voce mudou (a parte do e2e da tela que tocou), nunca o conjunto: ele roda na conciliacao, com a maquina livre.` : '',
   // o conflito com o que ja pousou e de quem escreveu a mudanca: o ticket chega a conciliacao com a ponta do branch da leva
   WORKTREES ? `Com o portao verde e commitado, mescle a ponta do branch da leva no seu: \`git merge ${BRANCH}\` de dentro da sua worktree. O merge trouxe commits? Resolva voce mesmo os conflitos, que voce conhece a intencao da mudanca, conclua o merge, rode o portao de novo e commite; so responda com ele verde.` : '',
   INSTAVEL,
@@ -117,12 +121,14 @@ const naMesmaWorktree = (t, w) => [
   commitar(t, w),
 ].join('\n')
 
+// a recusa da faz_marco diz o campo errado: seguir sem ela apagaria os marcos do ticket no painel
+const SEM_MARCO = 'Ferramenta ausente: siga sem ela; recusada: corrija o campo que a recusa aponta e chame de novo.'
 // o painel da leva marca o tempo real do ticket so se o agente disser quando comecou e acabou:
 // a sessao so ve o fim do workflow
 const marcos = (t, reparos) => [
   `Painel da leva: carregue mcp__macrex-skills__faz_marco pelo ToolSearch e, como primeira acao, chame-a com { marco: 'ticket', ticket: '${t.n}' };`,
   `como ultima, antes de responder, com { marco: 'portao', ticket: '${t.n}', portao: 'verde' ou 'vermelho' (o seu portao), reparos: ${reparos}, testes, notas (ate 500 caracteres) }.`,
-  'Ferramenta ausente ou recusada: siga sem ela.',
+  SEM_MARCO,
 ].join('\n')
 
 function prompt(t, onde) {
@@ -132,15 +138,14 @@ function prompt(t, onde) {
 }
 
 function conciliar(onda, prontos, feitos) {
-  const deFora = VERIFICACAO.filter((c) => !VERIFICACAO_TICKET.includes(c))
   return [
     `Voce concilia a onda ${onda} no branch da leva, ${BRANCH}, sem perguntar nada a ninguem. Commit so no branch da leva, ${SO_LOCAL}`,
-    `Painel da leva: carregue mcp__macrex-skills__faz_marco pelo ToolSearch e, como primeira acao, chame-a com { marco: 'item', item: 'Conciliação ${onda}' }; se for esperar o ticket seguinte, antes chame-a com o mesmo item, espera true e detalhe 'esperando <n>', e de novo sem espera quando ele chegar; como ultima, de novo com o mesmo item, portao 'verde' ou 'vermelho' (a ultima verificacao do branch da leva) e detalhe '<conciliados>/${prontos.length}'. Ferramenta ausente ou recusada: siga sem ela.`,
+    `Painel da leva: carregue mcp__macrex-skills__faz_marco pelo ToolSearch e, como primeira acao, chame-a com { marco: 'item', item: 'Conciliação ${onda}' }; se for esperar o ticket seguinte, antes chame-a com o mesmo item, espera true e detalhe 'esperando <n>', e de novo sem espera quando ele chegar; como ultima, de novo com o mesmo item, portao 'verde' ou 'vermelho' (a ultima verificacao do branch da leva) e detalhe '<conciliados>/${prontos.length}'. ${SEM_MARCO}`,
     `Trabalhe em ${LEVA_WT}, a worktree do branch da leva; se ela nao existe, crie-a com \`git -C "${RAIZ}" worktree add "${LEVA_WT}" ${BRANCH}\` e instale nela a dependencia que o .gitignore deixa de fora e a verificacao pede. Os comandos sao do bash: rode todo git com -C "${LEVA_WT}" e a verificacao de dentro dela.`,
     'A ponta atual do branch da leva ja passou pela verificacao (a inteira na conciliacao anterior; na primeira onda, o portao de cada ticket rodou sobre ela): nao a verifique antes dos merges.',
-    `Para cada branch abaixo, nesta ordem, anote a ponta (\`git -C "${LEVA_WT}" rev-parse HEAD\`) e confira \`git -C "${LEVA_WT}" merge-base --is-ancestor HEAD <branch>\`. Saiu 0: a ponta e ancestral do branch, e a arvore do merge e a que o portao do ticket verificou; faca \`git -C "${LEVA_WT}" merge --no-ff <branch>\` e siga, sem verificacao rapida. Senao, faca \`git -C "${LEVA_WT}" -c rerere.enabled=true merge --no-ff <branch>\`, resolva os conflitos voce mesmo, juntando a intencao dos dois lados, conclua o merge e rode a verificacao rapida: ${VERIFICACAO_RAPIDA.join(' && ')}, com os testes dos arquivos que aquele merge trouxe; a suite inteira fica para a VERIFICACAO do fim.`,
+    `Para cada branch abaixo, nesta ordem, anote a ponta (\`git -C "${LEVA_WT}" rev-parse HEAD\`) e confira \`git -C "${LEVA_WT}" merge-base --is-ancestor HEAD <branch>\`. Saiu 0: a ponta e ancestral do branch, e a arvore do merge e a que o portao do ticket verificou; faca \`git -C "${LEVA_WT}" merge --no-ff <branch>\` e siga, sem verificacao rapida. Senao, faca \`git -C "${LEVA_WT}" -c rerere.enabled=true merge --no-ff <branch>\`, resolva os conflitos voce mesmo, juntando a intencao dos dois lados, conclua o merge e rode a verificacao rapida, um comando por vez: ${emLista(VERIFICACAO_RAPIDA)}, com os testes dos arquivos que aquele merge trouxe; a suite inteira fica para a verificacao inteira, depois do ultimo merge.`,
     `Rapida vermelha: ate dois reparos, cada um commitado no branch da leva. Vermelha depois deles: desfaca aquele merge com \`git -C "${LEVA_WT}" reset --hard <a ponta anotada>\`, ponha o ticket em recusados e siga para o seguinte.`,
-    `${prontos.length === 1 ? `Com o unico ticket da onda pousado no caso do ancestral, rode so o que o portao dele deixou de fora (${deFora.join(' && ') || 'nada: nenhuma verificacao'}); senao, depois` : 'Depois'} do ultimo merge, rode a verificacao inteira, uma vez, um comando por vez: ${VERIFICACAO.join(' && ')}. Vermelha: ache o merge que trouxe a falha pelo que ela toca; sem causa evidente, \`git -C "${LEVA_WT}" bisect start --first-parent HEAD <a primeira ponta anotada>\` com a inteira como teste. Ate dois reparos, cada um commitado; vermelha depois deles, desfaca o merge culpado (reset --hard para a ponta de antes dele), ponha o culpado em recusados, e tambem o branch seguinte que ja traz o merge dele (\`git -C "${LEVA_WT}" merge-base --is-ancestor <o merge do culpado> <branch>\`), refaca os outros que vinham depois como os pousos acima (o rerere repete os conflitos ja resolvidos) e rode a inteira de novo. Falha que nao toca nenhum ticket da onda: rode a inteira na primeira ponta anotada; vermelha la, o vermelho e de antes da onda: desfaca todos os merges (reset --hard para ela), nenhum conciliado, va direto a remocao e devolva o resultado dessa verificacao.`,
+    `${prontos.length === 1 ? `Com o unico ticket da onda pousado no caso do ancestral, rode so o que o portao dele deixou de fora (${emLista(DE_FORA) || 'nada: nenhuma verificacao'}); senao, depois` : 'Depois'} do ultimo merge, rode a verificacao inteira, uma vez, um comando por vez: ${emLista(VERIFICACAO)}. Vermelha: ache o merge que trouxe a falha pelo que ela toca; sem causa evidente, \`git -C "${LEVA_WT}" bisect start --first-parent HEAD <a primeira ponta anotada>\` com a inteira como teste. Ate dois reparos, cada um commitado; vermelha depois deles, desfaca o merge culpado (reset --hard para a ponta de antes dele), ponha o culpado em recusados, e tambem o branch seguinte que ja traz o merge dele (\`git -C "${LEVA_WT}" merge-base --is-ancestor <o merge do culpado> <branch>\`), refaca os outros que vinham depois como os pousos acima (o rerere repete os conflitos ja resolvidos) e rode a inteira de novo. Falha que nao toca nenhum ticket da onda: rode a inteira na primeira ponta anotada; vermelha la, o vermelho e de antes da onda: desfaca todos os merges (reset --hard para ela), nenhum conciliado, va direto a remocao e devolva o resultado dessa verificacao.`,
     `Uma verificacao vale para a arvore em que rodou: commitar o que acabou de passar nao pede outra, e o reparo se commita antes de ser verificado; as rodadas que confirmam um reparo contam como a verificacao dele. ${INSTAVEL}`,
     prontos.map((f) => `- ticket ${f.t.n}: ${ramo(f.t)}`).join('\n') || '(nenhum)',
     `Por fim remova estas worktrees com \`git -C "${RAIZ}" worktree remove --force <caminho>\`, o branch worktree-<pasta> que o harness criou com cada uma, se existe, e os branches dos tickets da onda com \`git -C "${RAIZ}" branch -D\`, menos os dos parados da onda e os que voce pos em recusados: esses guardam o trabalho para o usuario. Em cada um desses, antes de remover a worktree, desfaca nela o merge em curso, se ha um (\`git -C <worktree> merge --abort\`), e commite o que sobrou, se ha o que commitar (\`git -C <worktree> add -A\` e \`git -C <worktree> commit -m "WIP ticket <n>: parado"\`); removida a worktree, renomeie o branch com \`git -C "${RAIZ}" branch -m ${BRANCH}-<n> ${PARADO}-<n>\`. O que nao sair (arquivo preso no Windows) vai em notes. Nunca remova ${LEVA_WT} nem ${BRANCH}.`,

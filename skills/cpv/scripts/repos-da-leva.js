@@ -380,7 +380,7 @@ function texto(repos, info) {
   linhas.push(`transcript: ${t.arquivo ? t.harness : `nao encontrado (${t.harness}) — so a varredura do cwd`}`);
   linhas.push('');
   linhas.push(`REPOSITORIOS DA LEVA (${fazer.length})`);
-  if (!fazer.length) linhas.push('  (nenhum com mudanca pendente)');
+  if (!fazer.length) linhas.push(`  (nenhum com mudanca pendente: ${citados.length ? 'pergunte pelos citados em comando, abaixo' : 'pare'})`);
 
   const bloco = (r, i) => {
     const ahead = r.ahead === null ? 'sem upstream' : `ahead ${r.ahead}`;

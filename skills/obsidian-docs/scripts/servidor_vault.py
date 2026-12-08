@@ -202,6 +202,21 @@ def nome_alvo(link):
     return link.rsplit("/", 1)[-1].strip()
 
 
+def links_quebrados(links, todas):
+    """Os alvos de `links` que nao existem no vault inteiro (`todas` e a lista de notas()), pelo nome
+    do alvo. E a comparacao unica do aviso do salvar_nota e do E4 do validar."""
+    faltam = {nome_alvo(l) for l in links} - {n["nome"] for n in todas}
+    # .base e .canvas sao linkaveis no Obsidian sem serem notas; a varredura do vault so roda para
+    # o alvo que nenhuma nota cobriu, e o salvar_nota comum nao a paga
+    if faltam:
+        for raiz, dirs, arqs in os.walk(VAULT):
+            dirs[:] = [d for d in dirs if d not in IGNORAR]
+            for a in arqs:
+                if os.path.splitext(a)[1].lower() in (".base", ".canvas"):
+                    faltam -= {a, os.path.splitext(a)[0]}
+    return sorted(faltam)
+
+
 def eh_hub(n):
     return (n["fm"].get("tipo") == "hub" or n["rel"] == "Home.md"
             or bool(n["projeto"] and n["rel"] == f"{n['projeto']}/{n['projeto']}.md"))
@@ -1159,8 +1174,7 @@ def salvar_nota(projeto="", tipo="", titulo="", corpo="", resumo="", status="ati
             linhas.append("Aviso: ja existiam hubs parecidos — confira se nao era um deles: "
                           + ", ".join(parecidos))
     atuais = notas()
-    nomes = {n["nome"] for n in atuais}
-    quebrados = sorted(l for l in links_de(texto) if l not in nomes)
+    quebrados = links_quebrados(links_de(texto), atuais)
     if quebrados:
         linhas.append("Wikilinks sem nota no vault (corrija ou crie a nota): "
                       + ", ".join(f"[[{l}]]" for l in quebrados))
@@ -1457,17 +1471,16 @@ OBRIGATORIOS = ("projeto", "tipo", "status", "data")
 
 def validar_vault(projeto=None, tipo=None):
     """(erros, avisos, totais) — o mesmo vocabulario e parser que a gravacao usa."""
-    todas = notas()
+    todas = do_vault = notas()
     idx = indice(todas)
     if projeto:
         p = normalizar(projeto)
         todas = [n for n in todas if n["projeto"] and normalizar(n["projeto"]) == p]
     por_rel = {n["rel"]: n for n in todas}
     erros, avisos = [], []
-    por_nome, links_para, com_saida = {}, defaultdict(list), set()
+    links_para, com_saida = defaultdict(list), set()
     projetos = defaultdict(list)
     for n in todas:
-        por_nome.setdefault(n["nome"], n["rel"])
         if n["projeto"]:
             projetos[n["projeto"]].append(n)
         fm = frontmatter(n["texto"])
@@ -1486,19 +1499,10 @@ def validar_vault(projeto=None, tipo=None):
         for alvo in n["links"]:
             # [[Specs/2026-01-10 X]] e link valido: o alvo e o nome do arquivo
             links_para[nome_alvo(alvo)].append(n["rel"])
-    if not projeto:  # com filtro de projeto, links para fora dele nao sao erro
-        # .base e .canvas sao linkaveis no Obsidian sem serem notas. A varredura
-        # so serve ao E4, entao fica aqui dentro: com filtro ela seria descartada.
-        alvos_validos = set(por_nome)
-        for raiz, dirs, arqs in os.walk(VAULT):
-            dirs[:] = [d for d in dirs if d not in IGNORAR]
-            for a in arqs:
-                if os.path.splitext(a)[1].lower() in (".base", ".canvas"):
-                    alvos_validos.add(a)
-                    alvos_validos.add(os.path.splitext(a)[0])
-        for alvo, origens in sorted(links_para.items()):
-            if alvo not in alvos_validos:
-                erros.append(("E4", origens[0], f"wikilink quebrado: [[{alvo}]]"))
+    # com filtro de projeto, os links sao os das notas dele, conferidos contra o vault inteiro: o
+    # link para a nota de outro projeto nao e erro
+    for alvo in links_quebrados(links_para, do_vault):
+        erros.append(("E4", links_para[alvo][0], f"wikilink quebrado: [[{alvo}]]"))
     for proj, nomes in sorted(projetos.items()):
         hub = next((n for n in todas if n["rel"] == f"{proj}/{proj}.md"), None)
         if hub is None:
@@ -2175,7 +2179,7 @@ def atender(msg):
         responder(id_, {
             "protocolVersion": versao if versao in PROTOCOLOS else PROTOCOLO_PADRAO,
             "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": {"name": "obsidian-docs", "version": "2.3.0"},
+            "serverInfo": {"name": "vault-docs", "version": "2.3.0"},
             "instructions": INSTRUCOES,
         })
         if VAULT is not None:  # le e normaliza o vault antes da primeira ferramenta

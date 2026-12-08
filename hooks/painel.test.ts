@@ -1683,21 +1683,42 @@ describe('painel da leva', () => {
     const nativas: string[] = []
     on('tool.call', { tool: 'AskUserQuestion' }, ($, e) => { nativas.push(e.questions[0].question); return { result: { questions: e.questions, answers: { [e.questions[0].question]: 'Sim' } } } as never })
     await sessao()
-    expect((await marco({ marco: 'grill', pedido: 'so este no painel', canal: 'painel' })).deny).toBeUndefined()
+    const soEste = await marco({ marco: 'grill', pedido: 'so este no painel', canal: 'painel' })
+    expect(soEste.deny).toBeUndefined()
+    // o mod vai levar as rodadas deste grill ao painel: o marco o promove
+    expect(soEste.result).toMatch(/O plugin publica as rodadas deste grill: faca cada uma pelo AskUserQuestion/)
     g.vista(relogio)
     const r = await g.perguntar($, 'Primeira?')
     expect(g.comandos).toEqual([['iniciar', '--projeto', 'a', '--pedido', 'so este no painel', '--sem-navegador'], ['rodada', g.URL, '-']])
     expect(g.herdr.pedidos).toEqual(ABRIR_O_PAINEL)
     expect(r.context?.[0]).toMatch(/no painel Faz do herdr-app, na aba Grill/)
     expect(nativas).toEqual([])
-    // outro grill, sem o canal no marco: o configurado (cli) vale, e a rodada pergunta no dialogo
-    await marco({ marco: 'grill', pedido: 'o de sempre' })
+    // outro grill, sem o canal no marco: o configurado (cli) vale, sem promocao, e a rodada pergunta no dialogo
+    expect((await marco({ marco: 'grill', pedido: 'o de sempre' })).result).toBe('marco registrado; grill')
     await g.perguntar($, 'Outra?')
     expect(nativas).toEqual(['Outra?'])
   })
 
+  test('no canal painel, o grilling da /faz sem pedido nao promove o grill, que ainda nao existe; o marco grill que o cria o promove, e o mod cumpre: a rodada vai ao painel', { options: { grill_canal: 'painel' } }, async ($, on) => {
+    const { marco, sessao, relogio } = mundo($, on)
+    const g = grillNoPainel(on)
+    const nativas: string[] = []
+    on('tool.call', { tool: 'AskUserQuestion' }, ($, e) => { nativas.push(e.questions[0].question); return { result: { questions: e.questions, answers: {} } } as never })
+    on('tool.call', { tool: 'Skill' }, () => ({ result: 'ok' }) as never)
+    on('skill.prompt', ($, e) => ({ text: e.text }))
+    await sessao()
+    g.vista(relogio)
+    await $.skill.prompt({ skill: 'macrex-skills:faz', text: 'x' })
+    expect((await $.tool.call({ tool: 'Skill', skill: 'mattpocock-skills:grilling', args: '' } as never)).context).toBeUndefined()
+    expect((await marco({ marco: 'grill', pedido: 'o grill da faz' })).result).toMatch(/O plugin publica as rodadas deste grill: faca cada uma pelo AskUserQuestion/)
+    const r = await g.perguntar($, 'Primeira?')
+    expect(g.comandos).toEqual([['iniciar', '--projeto', 'a', '--pedido', 'o grill da faz', '--sem-navegador'], ['rodada', g.URL, '-']])
+    expect(r.context?.[0]).toMatch(/no painel Faz do herdr-app, na aba Grill/)
+    expect(nativas).toEqual([])
+  })
+
   test('no canal painel, o grilling da /faz cria o grill na grill-tela sem navegador, abre o painel Faz e diz ao agente onde o grill esta', { options: { grill_canal: 'painel' } }, async ($, on) => {
-    const { sessao, relogio } = mundo($, on)
+    const { marco, sessao, relogio } = mundo($, on)
     const g = grillNoPainel(on)
     on('tool.call', { tool: 'Skill' }, () => ({ result: 'ok' }) as never)
     on('skill.prompt', ($, e) => ({ text: e.text }))
@@ -1708,7 +1729,10 @@ describe('painel da leva', () => {
     expect(g.comandos).toEqual([['iniciar', '--projeto', 'a', '--pedido', 'grill no painel do herdr', '--sem-navegador']])
     expect(g.herdr.pedidos).toEqual(ABRIR_O_PAINEL)
     expect(r.context?.join('\n')).toMatch(/painel Faz do herdr-app, na aba Grill/)
+    expect(r.context?.join('\n')).toMatch(/O plugin publica as rodadas deste grill no painel: faca cada uma pelo AskUserQuestion/)
     expect(r.context?.join('\n')).toContain(g.URL)
+    // o marco grill da mesma leva de chamadas acha o grill ja promovido, com a pagina: nao repete
+    expect((await marco({ marco: 'grill', pedido: 'o resumo' })).result).toBe('marco registrado; grill')
   })
 
   test('no canal painel, a aba Grill mostra a rodada uma questao por vez, com as marcas da pagina, e o Enviar manda as respostas a grill-tela', { options: { grill_canal: 'painel' } }, async ($, on) => {
@@ -2274,7 +2298,7 @@ describe('painel da leva', () => {
     expect(comandos.filter(c => c === 'iniciar')).toEqual([])
   })
 
-  test('no canal tela, so o grill desta sessao vai a pagina; o grilling de fora da /faz vai a grill-tela; o Seguir no terminal entre rodadas leva o grill ao CLI', { options: { grill_canal: 'tela' } }, async ($, on) => {
+  test('no canal tela, so o grill desta sessao vai a pagina, promovido pelo mod; o grilling de fora da /faz nao recebe aviso; o Seguir no terminal entre rodadas leva o grill ao CLI', { options: { grill_canal: 'tela' } }, async ($, on) => {
     // o grill abandonado de outra sessao, que o store traz de volta
     const { sessao, relogio } = mundo($, on, { 'grill:D:/ws/a': { pedido: 'grill velho', inicio: 0, perguntas: [] } })
     const URL = 'http://127.0.0.1:4321/g/a/20261009-142524?t=abc123'
@@ -2313,11 +2337,14 @@ describe('painel da leva', () => {
     expect(comandos).toEqual([])
     expect(nativas).toEqual(['Algo mais?'])
 
-    // o grilling de fora da /faz nao abre grill no painel: o resultado manda conduzi-lo pela grill-tela
-    expect((await grilling('um grill qualquer')).context?.join('\n')).toMatch(/invoque a skill grill-tela e conduza o grill inteiro por ela/)
-    // o da /faz abre o grill desta sessao, que vai a pagina
+    // o grilling de fora da /faz nao abre grill no painel nem recebe aviso do mod: a instrucao do hook
+    // do canal ja manda conduzi-lo pela grill-tela
+    expect((await grilling('um grill qualquer')).context).toBeUndefined()
+    // o da /faz abre o grill desta sessao, que vai a pagina, e o mod o promove: as rodadas pelo AskUserQuestion
     await $.skill.prompt({ skill: 'macrex-skills:faz', text: 'x' })
-    expect((await grilling('pedido da faz')).context?.join('\n')).toContain(URL)
+    const daFaz = (await grilling('pedido da faz')).context?.join('\n')
+    expect(daFaz).toContain(URL)
+    expect(daFaz).toMatch(/O plugin publica as rodadas deste grill nessa pagina: faca cada uma pelo AskUserQuestion/)
     await perguntar()
     expect(comandos).toEqual(['iniciar', 'rodada'])
     expect(nativas).toEqual(['Algo mais?'])

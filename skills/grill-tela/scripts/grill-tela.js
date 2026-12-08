@@ -324,7 +324,9 @@ function servidor() {
     const mudou = () => S.versao++;
     if (rota === 'GET estado') return responder(res, 200, S);
     if (rota === 'POST rodada' || rota === 'POST final') {
-      if (S.fase === 'concluido' || S.fase === 'cli') return responder(res, 409, { erros: [`o grill já terminou (${S.fase})`] });
+      if (S.fase === 'concluido') return responder(res, 409, { erros: ['o grill já terminou (concluido)'] });
+      // o usuario voltou ao terminal depois de rodadas na tela: e nesta recusa que o agente descobre
+      if (S.fase === 'cli') return responder(res, 409, { erros: ['o grill voltou ao terminal e termina nele: siga pelas perguntas nativas do seu harness (no Claude Code, o AskUserQuestion), sem publicar na tela; à tela ele só volta se o usuário pedir, pelo iniciar com --retomar'] });
       const final = rota === 'POST final';
       const erros = final ? errosDaFinal(corpo) : errosDaRodada(corpo);
       if (erros.length) return responder(res, 400, { erros });
@@ -756,7 +758,12 @@ async function main() {
       return console.log('A tela foi avisada: o grill segue no terminal.');
     }
   } catch (e) {
-    sai(`o servidor da grill-tela não respondeu (${e.code || e.message}); siga o grill no CLI`);
+    // a mensagem e o que o agente le na hora: leva o comando de retomar, que sobe o servidor de novo
+    let [, projeto, id] = URL_DO_GRILL.exec(url);
+    try {
+      projeto = decodeURIComponent(projeto);
+    } catch (_) { /* URL mal escapada: o nome vai como veio */ }
+    sai(`o servidor da grill-tela não respondeu (${e.code || e.message}); tente uma vez \`node "${__filename}" iniciar --projeto "${projeto}" --retomar --id ${id}\` e, se ele falhar, siga o grill no CLI`);
   }
   sai(`subcomando desconhecido: ${cmd}`);
 }

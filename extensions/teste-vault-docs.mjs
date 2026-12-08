@@ -16,9 +16,20 @@ import assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import criarExtensao from './vault-docs.ts';
+
+// A pasta que o servidor procura no `Repo:` do hub para a sessao: o repositorio principal (o pai do
+// --git-common-dir), que numa worktree do git nao e o cwd; fora do git, o proprio cwd
+function repoDaSessao() {
+  try {
+    const comum = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return comum.endsWith('.git') ? dirname(comum) : process.cwd();
+  } catch {
+    return process.cwd();
+  }
+}
 
 const PREFIXO = 'mcp__vault-docs__';
 const FERRAMENTAS = [
@@ -123,7 +134,7 @@ const resultado = await salvar.execute('chamada-1', {
   resumo: 'nota criada pelo autoteste',
   data: '2026-01-01',
   descricao_projeto: 'projeto temporario do autoteste',
-  repo: process.cwd(), // o hub aponta a pasta da sessao: o contexto dele entra no system prompt
+  repo: repoDaSessao(), // o hub aponta a pasta da sessao: o contexto dele entra no system prompt
 });
 assert.match(resultado.content[0].text, /Salva/, 'salvar_nota responde com a confirmacao do servidor');
 

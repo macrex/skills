@@ -46,14 +46,15 @@ fs.writeFileSync(path.join(nascente, 'a.txt'), 'a\n');
 const vazio = path.join(base, 'vazio');
 fs.mkdirSync(vazio);
 
-// Roda o descobridor com a casa temporaria e sem herdar a sessao do harness que
+// O descobridor roda com a casa temporaria e sem herdar a sessao do harness que
 // executa este teste; cada caso poe so a sua.
+const ENV_DO_TESTE = { ...process.env, HOME: base, USERPROFILE: base, CLAUDECODE: '', CLAUDE_CODE_SESSION_ID: '', PI_SESSION_ID: '', PI_SESSION_FILE: '' };
 function roda(args, env) {
   const saida = execFileSync(process.execPath, [
     path.join(__dirname, 'repos-da-leva.js'), '--json', '--cwd', vazio, ...args,
   ], {
     encoding: 'utf8',
-    env: { ...process.env, HOME: base, USERPROFILE: base, CLAUDECODE: '', CLAUDE_CODE_SESSION_ID: '', PI_SESSION_ID: '', PI_SESSION_FILE: '', ...env },
+    env: { ...ENV_DO_TESTE, ...env },
   });
   const { info, repos } = JSON.parse(saida);
   return { info, repos, raizes: repos.map((r) => r.raiz) };
@@ -92,13 +93,27 @@ fs.writeFileSync(path.join(projetos, 'teste-cpv-comando.jsonl'), [
 const porComando = roda(['--sessao', 'teste-cpv-comando'], {});
 const doCitado = porComando.repos.find((r) => r.raiz === citado);
 assert.deepStrictEqual(doCitado && doCitado.origens, ['comando'], `o repo citado em comando entra com a origem comando; veio: ${JSON.stringify(porComando.raizes)}`);
-const textoComando = execFileSync(process.execPath, [path.join(__dirname, 'repos-da-leva.js'), '--cwd', vazio, '--sessao', 'teste-cpv-comando'], {
-  encoding: 'utf8',
-  env: { ...process.env, HOME: base, USERPROFILE: base, CLAUDECODE: '', CLAUDE_CODE_SESSION_ID: '', PI_SESSION_ID: '', PI_SESSION_FILE: '' },
-});
+// o relatorio em texto de uma sessao
+const textoDe = (sessao) =>
+  execFileSync(process.execPath, [path.join(__dirname, 'repos-da-leva.js'), '--cwd', vazio, '--sessao', sessao], { encoding: 'utf8', env: ENV_DO_TESTE });
+const textoComando = textoDe('teste-cpv-comando');
 const [daLeva, citadosTexto = ''] = textoComando.split('CITADOS EM COMANDO');
 assert.ok(daLeva.includes(editado) && !daLeva.includes(citado), `o citado fica fora da leva:\n${textoComando}`);
 assert.ok(citadosTexto.includes(citado) && !textoComando.includes(citadoLimpo), `o citado sujo pede a pergunta, o limpo some:\n${textoComando}`);
+
+// 3c) a lista da leva vazia diz a acao: com citado em comando (a sessao so mexeu noutro repositorio
+// pelo shell), perguntar por ele; sem citado, parar
+const textoDa = (sessao, linhas) => {
+  fs.writeFileSync(path.join(projetos, `${sessao}.jsonl`), linhas.join('\n') + '\n');
+  return textoDe(sessao);
+};
+const PERGUNTE = '(nenhum com mudanca pendente: pergunte pelos citados em comando, abaixo)';
+const PARE = '(nenhum com mudanca pendente: pare)';
+const [vaziaComCitado, citadosDaVazia = ''] = textoDa('teste-cpv-so-comando', [comando('Bash', `cd "${citado}" && python patch.py`)]).split('CITADOS EM COMANDO');
+assert.ok(vaziaComCitado.includes('REPOSITORIOS DA LEVA (0)') && vaziaComCitado.includes(PERGUNTE) && !vaziaComCitado.includes(PARE), `a lista vazia com citado manda perguntar, nao parar:\n${vaziaComCitado}`);
+assert.ok(citadosDaVazia.includes(citado), `o citado segue na secao dele:\n${citadosDaVazia}`);
+const vaziaSemCitado = textoDa('teste-cpv-so-leitura', [uso('Read', path.join(lido, 'a.txt'))]);
+assert.ok(vaziaSemCitado.includes('REPOSITORIOS DA LEVA (0)') && vaziaSemCitado.includes(PARE) && !vaziaSemCitado.includes('CITADOS EM COMANDO'), `a lista vazia sem citado manda parar:\n${vaziaSemCitado}`);
 
 // 4a) transcript do Pi: cabecalho com o cwd da sessao, edit relativo a ele
 const piSessao = path.join(base, 'pi.jsonl');
@@ -163,4 +178,4 @@ const marcas = [...fs.readFileSync(path.join(__dirname, '..', 'SKILL.md'), 'utf8
 assert.ok(marcas.length >= 10, `o SKILL.md cita as marcas da saida; veio: ${JSON.stringify(marcas)}`);
 for (const m of marcas) assert.ok(fontes.includes(m), `o SKILL.md cita \`${m}\`, que nenhum script imprime`);
 
-console.log('ok: Read nao marca o repo, Edit marca; repo sem commit aparece marcado; .obsidian marca o vault; repo so citado em comando pede pergunta; Pi e Codex marcam pelo transcript deles; as marcas do SKILL.md saem dos scripts');
+console.log('ok: Read nao marca o repo, Edit marca; repo sem commit aparece marcado; .obsidian marca o vault; repo so citado em comando pede pergunta; a lista vazia diz a acao; Pi e Codex marcam pelo transcript deles; as marcas do SKILL.md saem dos scripts');

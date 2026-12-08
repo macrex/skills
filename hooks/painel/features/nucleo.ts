@@ -191,13 +191,17 @@ const iniciarTela = async ($: EngineInterface, ctx: Contexto, grill: Grill | nul
 // Os textos que o plugin devolve ao agente e os toasts de uma rodada na grill-tela, pela face em que
 // ela ficou para o usuario responder: a pagina (tela) ou o painel Faz do herdr-app (painel)
 type Face = 'tela' | 'painel'
+// A promocao do grill da /faz da instrucao neutra do hook do canal as rodadas pelo AskUserQuestion: o
+// hook espera esta frase (PROMOCAO, em hooks/grill-canal.js; o teste-grill-canal.js confere as duas)
+const PUBLICA = 'O plugin publica as rodadas deste grill'
+const PELO_DIALOGO = 'faca cada uma pelo AskUserQuestion, como no CLI, e invoque a skill grill-tela so na fronteira vazia, para a tela final'
 const NA_FACE = {
   tela: {
     onde: (url: string) => `na grill-tela, em ${url}`,
     dizer: 'diga ao usuario que o grill esta na tela, com esta URL',
     umaPorVez: 'a pagina mostra uma rodada por vez',
-    // o aviso do grilling da /faz, antes da primeira pergunta
-    inicio: (url: string) => `O grill desta /faz vai a grill-tela, em ${url}: escreva esta URL ao usuario antes da primeira pergunta, para ele saber onde responder. As rodadas seguem pelo AskUserQuestion, que o plugin publica nessa pagina.`,
+    // o aviso do grilling da /faz, antes da primeira pergunta, com a promocao
+    inicio: (url: string) => `O grill desta /faz vai a grill-tela, em ${url}: escreva esta URL ao usuario antes da primeira pergunta, para ele saber onde responder. ${PUBLICA} nessa pagina: ${PELO_DIALOGO}, nessa URL.`,
     aParte: 'na grill-tela',
     seguir: 'Siga o grill: a rodada seguinte vai pelo AskUserQuestion, e a tela final do grill, a esta URL.',
     voltou: 'o usuário voltou ao terminal pela página',
@@ -207,7 +211,7 @@ const NA_FACE = {
     onde: (url: string) => `no painel Faz do herdr-app, na aba Grill (o endereco do grill e ${url})`,
     dizer: 'diga ao usuario que o grill esta no painel Faz, na aba Grill',
     umaPorVez: 'o painel mostra uma rodada por vez',
-    inicio: (url: string) => `O grill desta /faz vai ao painel Faz do herdr-app, na aba Grill, que o plugin ja abriu: diga isso ao usuario antes da primeira pergunta, para ele saber onde responder. As rodadas seguem pelo AskUserQuestion, que o plugin leva ao painel; o endereco do grill e ${url}, e a tela final vai a ele pela skill grill-tela.`,
+    inicio: (url: string) => `O grill desta /faz vai ao painel Faz do herdr-app, na aba Grill, que o plugin ja abriu: diga isso ao usuario antes da primeira pergunta, para ele saber onde responder. ${PUBLICA} no painel: ${PELO_DIALOGO}, no endereco do grill, ${url}, que o plugin tambem leva ao painel.`,
     aParte: 'no painel Faz',
     seguir: 'Siga o grill: a rodada seguinte vai pelo AskUserQuestion, e a tela final, pela skill grill-tela, a esta URL, que o plugin tambem leva ao painel.',
     voltou: 'o usuário voltou ao terminal pelo painel',
@@ -1113,7 +1117,10 @@ export function registrarMarcosEGrill(on: On, ctx: Contexto) {
       if (e.marco === 'entendimento') await registrarNoHistoricoDeGrills($, { tipo: 'sim', documento: grill.documento })
       // a linha que o localizador ja trouxe nao vai de novo
       if (e.marco === 'linha' && grill.linha !== atual?.linha) await registrarNoHistoricoDeGrills($, { tipo: 'linha', linha: grill.linha! })
-      return { result: `marco registrado; ${e.marco}` }
+      // o grill da /faz que o grilling nao promoveu (veio sem pedido, ou ainda nao veio): o
+      // AskUserQuestion dele o pelaTela leva a pagina, que sobe na primeira rodada
+      const promove = e.marco === 'grill' && !grill.tela && canalDo(ctx, grill) !== 'cli'
+      return { result: `marco registrado; ${e.marco}${promove ? `\n${PUBLICA}: ${PELO_DIALOGO}, no endereco que o resultado da primeira rodada trouxer.` : ''}` }
     }
     const antes = await read($, LEVA)
     // o custo da sessao, que o inicio, a fase, o item e o fechamento guardam, e no inline o ticket e o
@@ -1226,7 +1233,7 @@ export function registrarMarcosEGrill(on: On, ctx: Contexto) {
   // que o /faz invoca abre o grill no painel com o pedido dele, sem esperar o marco grill, que o
   // agente pode esquecer; o marco que chega depois so troca o pedido pelo resumo. No canal tela, o
   // grilling de fora da /faz nao abre grill no painel, e o AskUserQuestion dele nao iria a pagina:
-  // o resultado da skill manda conduzi-lo pela grill-tela, o ciclo inteiro
+  // a instrucao do hook do canal (hooks/grill-canal.js) ja manda conduzi-lo pela grill-tela
   on('tool.call', { tool: 'Skill' }, async ($, e, next) => {
     const nome = String(e.skill ?? '').split(':').pop() as string
     if (Object.values(SKILL_DA_FASE).includes(nome)) await update($, SKILLS, lista => (lista.includes(nome) ? lista : [...lista, nome]))
@@ -1254,9 +1261,7 @@ export function registrarMarcosEGrill(on: On, ctx: Contexto) {
       const face = await faceDoGrill($, ctx, doGrill, url)
       return { ...r, context: [...(r.context ?? []), NA_FACE[face].inicio(url)] }
     }
-    if (ctx.canal === 'cli' || nome !== 'grilling' || daFaz || r.result === undefined || (await emGrillDaSessao($))) return r
-    const aviso = 'Este grill nao e o da /faz, e o plugin nao leva o AskUserQuestion dele a pagina: ignore a instrucao de fazer as rodadas pelo AskUserQuestion, invoque a skill grill-tela e conduza o grill inteiro por ela.'
-    return { ...r, context: [...(r.context ?? []), aviso] }
+    return r
   })
 
   // as rodadas do grill pelo CLI: cada pergunta entra pelo tema e espera a resposta (as da

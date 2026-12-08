@@ -18,7 +18,8 @@ vez (o runtime enfileira). Cada um devolve a tabela `arquivo → destino → tip
 modo `migrar`; projeto sem nada a migrar volta "limpo".
 
 **Regra de modelo.** Inventariar e copiar é trabalho mecânico: os subagents rodam num modelo
-barato e fixo, nunca no da sessão. No Claude Code, `subagent_type: vault-migrador`, que já traz
+barato e fixo, nunca no da sessão. No Claude Code, `subagent_type: macrex-skills:vault-migrador`
+(o nome que o plugin dá ao agente; copiado para `~/.claude/agents/`, é `vault-migrador`), que já traz
 `model: sonnet`; sem o agent instalado, copie `assets/vault-migrador.md` para `~/.claude/agents/`
 ou use `general-purpose` com `model: sonnet` explícito. Noutras plataformas, o modelo rápido
 equivalente. Modelo maior só se o Sonnet comprovadamente não der conta.

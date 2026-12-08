@@ -6,8 +6,8 @@
   `leva.md`) e o `branch` da leva (`leva/<slug>`), que o estado da leva guarda para a retomada.
 - `tickets` com a lista `{ id, titulo, perfil, onda }` e o `modo` da seção `## Execução` assim que
   o `to-tickets` publicar. De novo, inteira e com os novos no fim, quando a leva ganhar tickets (os que já
-  andaram guardam o portão, o tempo, a previsão, o perfil e a onda; nunca reenvie o `portao` deles); `ticket` com o `id`
-  dele ao começar cada um; `portao` com o `ticket`, os `reparos` e os `testes` quando o executor
+  andaram guardam o portão, o tempo, a previsão, o perfil e a onda; nunca reenvie o `portao` deles); `ticket` com o campo
+  `ticket`, o `id` dele, ao começar cada um; `portao` com o `ticket`, os `reparos` e os `testes` quando o executor
   os informou, e as `notas`. Nos modos workflow e sub-agents quem marca `ticket` e
   `portao` são os agentes de cada ticket (as linhas de `marcos`, em `workflow-tickets.md`, vão no
   prompt deles), porque só eles veem a hora real do começo e do fim, e o painel soma ao ticket o
@@ -28,14 +28,14 @@
   `completo`, as decisões do grill, os tickets com o que cada um entregou, o que a revisão achou
   e as pendências.
 
-**Retomada:** resposta do `inicio` que começa com `retomada na fase` traz a leva aberta do mesmo
+**Retomada:** resposta do `inicio` com `retomada na fase` traz a leva aberta do mesmo
 documento. Diga ao usuário em uma linha de onde retomou, pule as fases já passadas, comece o
 implement do primeiro ticket que não está verde, da ponta do `branch` da leva que a resposta
 devolve (as notas dos verdes semeiam `entregues`, no fim de `workflow-tickets.md`), e use no
 `code-review` os sujos gravados. Os modelos não ficam no estado da leva: com implement ou revisão
 pela frente, leia-os de novo na seção `## Execução` do documento (`leva.md`).
 
-**Conferência das skills:** resposta terminada em `sem /<skill> invocada` quer dizer que esta
+**Conferência das skills:** resposta que traz `sem /<skill> invocada` quer dizer que esta
 sessão entrou na fase sem ter invocado a skill dela. O `code-review` você invoca na hora; uma
 reservada só se invoca no turno da linha, então diga ao usuário qual faltou e peça que cole o nome
 dela de novo.

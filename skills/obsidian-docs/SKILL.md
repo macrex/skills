@@ -17,7 +17,7 @@ argument-hint: [migrar|migrar tudo]
 
 # obsidian-docs — documentação de projetos no Obsidian
 
-# Versao: 15.9
+# Versao: 15.10
 
 Todo acesso ao vault é pelo MCP `vault-docs`, que aplica as convenções. Você decide
 **o quê** documentar e escreve o conteúdo; ele cuida do **como**. **NUNCA** Read/Grep/Glob/Write/Edit
@@ -62,11 +62,12 @@ graphify, que é opcional.
   que existem: a spec que originou o bug, a evolução que o resolveu, a nota anterior — o grafo
   nasce daí.
 - `arquivos`: caminhos tocados pela leva (`git diff --name-only`). Sempre em evolução, bug e spec
-  de mudança.
+  de mudança, no projeto que usa graphify: sem o grafo, ele só devolve `grafo indisponivel`.
 - **Ticket** de um artefato (quebra de spec/plano em tarefas, inclusive por `to-tickets`):
   `tipo=plano` + `artefato=<nome da nota de origem>`, que o lista na seção `## Tickets` da nota de
   origem, fora do hub. Tickets antigos ainda listados no hub vão para a spec com
-  `python servidor_vault.py --migrar-tickets`, que só mostra, e `--aplicar`, que move e commita.
+  `python <pasta desta skill>/scripts/servidor_vault.py --vault <pasta de projetos do vault> --migrar-tickets`
+  (sem o `--vault`, vale a `OBSIDIAN_VAULT`), que só mostra, e `--aplicar`, que move e commita.
 - **Tamanho**: acima de 12.000 caracteres, prefira spec curta mais tickets, ou `dividir_nota`.
 
 ## Ciclo de vida
@@ -93,10 +94,11 @@ arquivo de código. `graphify-out/` fica no repo, no `.gitignore` e fora do inde
 
 ## Migração de docs existentes
 
-**Migração é CÓPIA, nunca recorte**: a nota nasce no vault e o original fica. PROIBIDO apagar,
-mover ou dar `git rm` em arquivo do repo, e gerar o commit `docs: migrados para o vault Obsidian`
-em qualquer projeto: remoção automática já apagou arquivos funcionais que só pareciam documentação
-(`LEIA-MODIFICADO.txt` de uma lib vendorizada, instruções de build). Achou esse commit
+**Migração para o vault é CÓPIA, nunca recorte**: o original fica intocado no repositório,
+inclusive o que só parece documentação (`LEIA.txt`, `HELP`, notas em biblioteca vendorizada);
+nunca gere o commit `docs: migrados para o vault Obsidian (obsidian-docs)`. PROIBIDO apagar,
+mover ou dar `git rm` em arquivo do repo, em qualquer projeto: remoção automática já apagou
+arquivos funcionais que só pareciam documentação. Achou esse commit
 (`git log --all --oneline --grep "migrados para o vault Obsidian"`)? Não empurrado, `git reset
 HEAD~1` (mixed: o conteúdo, inclusive a mudança útil que ele carregava, como `graphify-out/` no
 `.gitignore`, fica na working tree); já empurrado, avise o usuário e pare — reescrever histórico

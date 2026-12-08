@@ -100,7 +100,7 @@ node "<pasta desta skill>/scripts/skills-do-matt.js" --linha "<documento>"
 Fora do Claude Code a primeira linha sai com
 `<abertura>`: troque só essa palavra pela abertura do seu harness ("Segurar a sessão" na
 referência dele, que também diz o que o aviso acrescenta quando falta o pré-requisito). A linha
-("Autorização" na referência do seu harness) é a que autoriza as três reservadas, e um nome
+é a que autoriza as três reservadas (no Claude Code, "Autorização" na referência dele), e um nome
 trocado ou partido não autoriza. Ela é só a abertura e as três reservadas, mais, fora do Claude Code, a condição de
 fechamento que o `/goal` lê; o resto da leva está em `leva.md`.
 

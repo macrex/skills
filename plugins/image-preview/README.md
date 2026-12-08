@@ -49,9 +49,11 @@ Warp speaks the kitty graphics protocol, but not the Unicode placeholders Claude
 
 ## Install
 
+This copy is distributed by the `macrex` marketplace (see [`ORIGEM.md`](ORIGEM.md)):
+
 ```text
-/plugin marketplace add midudev/better-claude
-/plugin install image-preview@better-claude
+/plugin marketplace add macrex/skills
+/plugin install image-preview@macrex
 ```
 
 ## Limits
@@ -62,7 +64,7 @@ Warp speaks the kitty graphics protocol, but not the Unicode placeholders Claude
 - A click opens the image with `open -a Preview` on macOS, `explorer` on Windows, `xdg-open` elsewhere.
 - On Linux the window needs X11 (or XWayland): under Wayland alone there is none, and the terminal draws the card. Under XWayland the window may not stand by the pointer when the terminal is a Wayland window.
 - On Windows the first window compiles a small helper into the temp folder, which takes a second. The Windows window and converter have been written and checked (the scripts parse, the commands are tested) but not yet run on Windows.
-- It reads the images Claude Code stores for the session, in its temp folder (`<CLAUDE_CODE_TMPDIR or /tmp>/claude-<uid>/…/images`), and keeps its shrunk copies in an `image-preview` folder beside them. Images from a session started before you installed the mod are found too; images from another session are not.
+- It reads the images Claude Code stores for the session, in its temp folder (`<CLAUDE_CODE_TMPDIR or /tmp>/claude-<uid>/…/images`; on Windows, by this copy's fix, `%TEMP%\claude\…\images`), and keeps its shrunk copies in an `image-preview` folder beside them. Images from a session started before you installed the mod are found too; images from another session are not.
 - A session resumed with `--continue` draws its rows all at once, its prompts apart from the rest; the mod puts them back in order by turns. A turn with no `done` line (one interrupted) can put a card a few rows off.
 - It shrinks the picture with `sips` on macOS, ImageMagick (`magick` or `convert`) on Linux, and ImageMagick or PowerShell on Windows. Without them, the card says it cannot read it.
 
@@ -78,9 +80,11 @@ One hooks module ([`hooks/register.tsx`](hooks/register.tsx)), a surface module 
 
 ## Development
 
+This copy ships without `hooks/register.test.tsx`, on purpose (see [`ORIGEM.md`](ORIGEM.md)), so the suite runs from a copy of the upstream folder:
+
 ```bash
-claude plugin validate ./plugins/image-preview   # from the repository root
-claude plugin test ./plugins/image-preview       # runs hooks/register.test.tsx against the engine
+claude plugin validate ./plugins/image-preview                    # from the repository root
+claude plugin test <upstream folder>/plugins/image-preview        # runs hooks/register.test.tsx against the engine
 ```
 
 MIT © Miguel Ángel Durán (midudev)

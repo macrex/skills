@@ -117,6 +117,26 @@ def testes():
     # --- wikilink quebrado e avisado; hub parecido e avisado ---
     saida = sv.salvar_nota("pagamentos", "analise", "Com link", "Veja [[Nao existe]].", resumo="r", data="2026-02-03")
     confere("[[Nao existe]]" in saida and "Wikilinks sem nota" in saida, "wikilink quebrado e avisado")
+    # o aviso compara como o validar, pelo nome do alvo: a pasta, o apelido e a secao nao quebram o link
+    saida = sv.salvar_nota("pagamentos", "analise", "Com link bom",
+                           "Veja [[pagamentos/pagamentos|o hub]] e [[pagamentos#Specs]].",
+                           resumo="r", data="2026-02-03")
+    confere("Wikilinks sem nota" not in saida, f"link com pasta, apelido e secao nao e avisado: {saida}")
+    # .base e .canvas valem como alvo, e a varredura que os acha so roda para o alvo sem nota
+    quadro = os.path.join(sv.VAULT, "pagamentos", "Quadro.canvas")
+    open(quadro, "w").close()
+    try:
+        confere(sv.links_quebrados(["Quadro.canvas", "Quadro", "Nao existe"], sv.notas()) == ["Nao existe"],
+                ".base e .canvas valem como alvo do wikilink")
+        todas = sv.notas()
+        walk, sv.os.walk = sv.os.walk, None
+        try:
+            confere(sv.links_quebrados(["pagamentos/pagamentos"], todas) == [],
+                    "com todo alvo numa nota, o vault nao e varrido")
+        finally:
+            sv.os.walk = walk
+    finally:
+        os.remove(quadro)
     saida = sv.salvar_nota("pagamentos-repo", "spec", "S", "c", resumo="r", descricao_projeto="duplicado?")
     confere("hubs parecidos" in saida and "pagamentos" in saida, "hub parecido e avisado")
 
@@ -350,6 +370,7 @@ def testes():
         sv.atender({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     linhas = [json.loads(l) for l in saida.getvalue().splitlines()]
     confere(len(linhas) == 2 and linhas[0]["result"]["protocolVersion"] == "2025-06-18", "initialize responde e notificacao nao")
+    confere(linhas[0]["result"]["serverInfo"]["name"] == "vault-docs", "o servidor se anuncia como vault-docs, o nome que os textos usam")
     nomes = [t["name"] for t in linhas[1]["result"]["tools"]]
     confere(nomes == [f["name"] for f in sv.FERRAMENTAS] and all("fn" not in t for t in linhas[1]["result"]["tools"]),
             "tools/list expoe as ferramentas sem o campo fn")
@@ -416,6 +437,15 @@ def testes_validar():
     erros, avisos, totais = sv.validar_vault()
     confere(not any(c == "E4" and "Cobrança recorrente" in m for c, _, m in erros),
             "wikilink com caminho nao e E4")
+    # com projeto=, o E4 das notas do projeto aparece, conferido contra o vault inteiro: o link para a
+    # nota de outro projeto (a spec que testes() gravou em pagamentos-repo) segue valido
+    de_fora = os.path.splitext(os.listdir(os.path.join(sv.VAULT, "pagamentos-repo", "Specs"))[0])[0]
+    with open(os.path.join(sv.VAULT, "pagamentos", "Analises", "paraoutro.md"), "w", encoding="utf-8") as f:
+        f.write("---\nprojeto: pagamentos\ntipo: analise\nstatus: ativo\ndata: 2026-01-10\n---\n"
+                f"# Para outro\n\n[[{de_fora}]] e [[Sumida do projeto]]\n")
+    do_projeto = [m for c, _, m in sv.validar_vault(projeto="pagamentos")[0] if c == "E4"]
+    confere(any("Sumida do projeto" in m for m in do_projeto), f"validar projeto= acusa o wikilink quebrado do projeto: {do_projeto}")
+    confere(not any(de_fora in m for m in do_projeto), f"validar projeto= aceita o link para a nota de outro projeto: {do_projeto}")
     b = sv.buscar("sem frontmatter")
     confere("solta.md" in b and '"' in b.split("solta.md", 1)[1][:160], "nota fora do hub cai no trecho da busca")
     codigos = sorted({c for c, _, _ in erros})

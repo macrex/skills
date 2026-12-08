@@ -3,6 +3,7 @@
 // cliente nao precise escrever nada no CLAUDE.md dele.
 //
 // Uso: node vault-rules.js <SessionStart|SubagentStart>
+//      node vault-rules.js regra   (imprime o bloco atual, para o arquivo de regras do Codex e do Antigravity)
 //
 // O gate FALHA ABERTO. So fica calado quando da para VER que o cliente desligou o
 // vault de proposito: a config do plugin existe e o valor esta vazio. Config que
@@ -24,13 +25,17 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
+// A regra da migracao como copia tem uma frase so: a skill obsidian-docs a repete, e o teste do hook
+// confere que as duas sao iguais (o nome do commit proibido ja divergiu entre elas)
+const MIGRACAO = '**Migração para o vault é CÓPIA, nunca recorte**: o original fica intocado no repositório, inclusive o que só parece documentação (`LEIA.txt`, `HELP`, notas em biblioteca vendorizada); nunca gere o commit `docs: migrados para o vault Obsidian (obsidian-docs)`.';
+
 const REGRAS = `<vault-obsidian>
 Este projeto documenta no vault Obsidian pelo MCP \`vault-docs\` (\`mcp__vault-docs__*\` ou \`mcp__plugin_<plugin>_vault-docs__*\`). **Sem nenhuma ferramenta do servidor vault-docs na sessao, seja qual for o prefixo, ignore este bloco.**
 
-- **O vault e a memoria dos projetos, e nada dispara isto sozinho.** ANTES de codigo e git: \`contexto_projeto <pasta-do-repo>\` e \`mapa_codigo <projeto>\` se o projeto usa graphify. Projeto citado que nao e o do diretorio atual: \`contexto_projeto <projeto>\` primeiro (nome incerto: \`buscar\` ou \`visao_geral\`; MOCs tematicos em \`MOC/\`).
+- **O vault e a memoria dos projetos.** O contexto do projeto do diretorio atual ja vem injetado, no bloco \`<vault-contexto>\`; sem ele (sub-agente, harness sem o hook do plugin, ou hub que nao aponta esta pasta), ANTES de codigo e git: \`contexto_projeto <projeto>\`, com o nome do projeto, que nem sempre e o da pasta. \`mapa_codigo <projeto>\` se o projeto usa graphify. Projeto citado que nao e o do diretorio atual: \`contexto_projeto <projeto>\` primeiro (nome incerto: \`visao_geral\`).
 - **Todo artefato .md de documentacao nasce no vault**, pela skill \`obsidian-docs\`: spec, plano, design, bug, evolucao, ADR, arquitetura, analise, pesquisa, relatorio, inclusive os do superpowers (no lugar de \`docs/superpowers/specs|plans/\`). No repositorio ficam so os operacionais (\`README.md\`, \`CLAUDE.md\`, \`AGENTS.md\`, \`SKILL.md\`, configs).
-- **Ao fechar uma leva ou versao**, registre a evolucao (\`salvar_nota tipo=evolucao\`) com as secoes O que mudou, Verificacao e Pendencias, e rode \`validar projeto=<projeto>\`. \`salvar_nota\` avisa o que sai do padrao: corrija na hora.
-- **Migracao para o vault e CÓPIA, nunca recorte**: o original fica intocado no repositorio, inclusive o que so parece documentacao (\`LEIA.txt\`, \`HELP\`, notas em biblioteca vendorizada); nunca gere o commit \`docs: migrados para o vault Obsidian (obsidian-docs)\`.
+- **Ao fechar uma leva ou versao**, registre a evolucao (\`salvar_nota tipo=evolucao\`) com as secoes O que mudou, Verificacao e Pendencias, e rode \`validar projeto=<projeto>\`. \`salvar_nota\` avisa o que sai do padrao: corrija na hora, salvo o de secoes num documento migrado, que fica como veio.
+- ${MIGRACAO}
 - **Acesso ao vault so pelas ferramentas do MCP.** NUNCA Read/Grep/Glob/Write/Edit nos arquivos dele, nem git — o servidor ja commita e empurra.
 - O que o vault diz vale para a data em que foi escrito: caminho, função ou comando citado numa nota se confere no código antes de agir.
 - Duas fontes: o que foi decidido e por que, no vault; o que o codigo e agora, no grafo do graphify. Apos cada rodada do graphify, SEMPRE \`gerar_mapa <projeto>\` com a sua \`leitura\` curada; \`graphify-out/\` fica no repositorio, no \`.gitignore\` e fora do index.
@@ -120,16 +125,19 @@ function pastaDoVault() {
 // o gate e a escrita em stdout so rodam quando este arquivo E o programa; importado,
 // ele exporta o texto e nao faz mais nada. opcoesNosSettings serve tambem ao gate do
 // hook do grill (grill-canal.js), que le a opcao dele nos mesmos settings.json.
-module.exports = { REGRAS, opcoesNosSettings, blocoDeContexto, PYTHONS };
+module.exports = { REGRAS, MIGRACAO, opcoesNosSettings, blocoDeContexto, PYTHONS };
 
 if (require.main === module) {
-  if (vaultConfigurado() === false) process.exit(0);
-
   // SessionStart aceita stdout cru; SubagentStart descarta o que nao vier no envelope.
   const evento = process.argv[2];
-  process.stdout.write(
-    evento === 'SubagentStart'
-      ? JSON.stringify({ hookSpecificOutput: { hookEventName: evento, additionalContext: REGRAS } })
-      : REGRAS + blocoDeContexto(pastaDoVault(), process.env.CLAUDE_PROJECT_DIR || process.cwd())
-  );
+  // `regra` e o pedido de quem cola o bloco no arquivo de regras (Codex, Antigravity): sem o gate
+  // da opcao do plugin, que esses harnesses nao tem, e sem o contexto do projeto, que e da sessao
+  if (evento === 'regra') process.stdout.write(`${REGRAS}\n`);
+  else if (vaultConfigurado() !== false) {
+    process.stdout.write(
+      evento === 'SubagentStart'
+        ? JSON.stringify({ hookSpecificOutput: { hookEventName: evento, additionalContext: REGRAS } })
+        : REGRAS + blocoDeContexto(pastaDoVault(), process.env.CLAUDE_PROJECT_DIR || process.cwd())
+    );
+  }
 }

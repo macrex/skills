@@ -413,6 +413,11 @@ const RODADA = {
   assert.strictEqual((await pedir(api(url2, 'estado'))).json.fase, 'rodada');
   // de volta ao CLI, como o historico de grills abaixo espera
   assert.strictEqual(roda('cli', url2).status, 0);
+  // a final do grill que voltou ao terminal depois de rodadas na tela: a recusa diz o que fazer
+  r = roda('final', url2, arquivo('final-no-cli.json', {}));
+  assert.strictEqual(r.status, 1);
+  assert.match(r.stderr, /voltou ao terminal e termina nele/, r.stderr);
+  assert.match(r.stderr, /--retomar/, r.stderr);
 
   // 9. outro processo na porta, respondendo HTML
   const intruso = http.createServer((req, res) => res.end('<html>outro</html>'));
@@ -421,6 +426,8 @@ const RODADA = {
   intruso.close();
   assert.strictEqual(falsa.status, 1);
   assert.match(falsa.erro, /siga o grill no CLI/, falsa.erro);
+  // a mensagem e o que chega ao agente na hora: traz o comando de retomar, que a skill manda tentar uma vez
+  assert.match(falsa.erro, /`node "[^"]*grill-tela\.js" iniciar --projeto "teste" --retomar --id 20260101-000000`/, falsa.erro);
 
   // 1. dois iniciar na corrida, sem servidor no ar: um servidor so, na porta fixa
   await derrubar();

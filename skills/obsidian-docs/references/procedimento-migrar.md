@@ -8,7 +8,7 @@ specs, planos e análises soltos na raiz, `ADR*/`, `arquitetura*`, relatórios, 
 `*.draft.md`.
 
 **Fica no repo** (operacional): `README*`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `SKILL.md`,
-`LICENSE*`, `CHANGELOG*`, `CONTRIBUTING*`, `CODE_OF_CONDUCT*`, templates de `.github/`, configs,
+`LICENSE*`, `CHANGELOG*`, `CONTRIBUTING*`, `CODE_OF_CONDUCT*`, a pasta `.github/` inteira, configs,
 qualquer `.md` que ferramenta leia em path fixo. Na dúvida, pergunte.
 
 ## 2. Plano de migração (gate)
@@ -35,7 +35,8 @@ Uma `salvar_nota` por arquivo confirmado, todas com `lote=true`:
    (`git log --follow --format=%ad --date=short -- <arquivo> | tail -1`); sem git, omita.
 2. `titulo` = título do documento, no padrão da skill; `tipo` da tabela.
 3. `corpo` = conteúdo original preservado, com `[[wikilinks]]` entre notas da mesma migração
-   (bug → spec que originou, evolução → bug que resolveu).
+   (bug → spec que originou, evolução → bug que resolveu). O aviso `Padrao:` de seções que o
+   `salvar_nota` devolver fica sem correção: corrigi-lo aqui seria reescrever o documento migrado.
 4. `resumo` = 1 linha para o hub.
 5. Ao fim da lista, `sincronizar mensagem="<projeto>: migração de N notas"`, o único commit da
    migração.
@@ -46,7 +47,8 @@ Uma `salvar_nota` por arquivo confirmado, todas com `lote=true`:
 
 - `graphify-out/` no `.gitignore` e fora do index (`git ls-files graphify-out` vazio).
 - Lixo antigo de graphify para Obsidian (nota por arquivo de código, dump `.md` de AST) no repo
-  ou no vault: listar e propor exclusão.
+  ou no vault: liste para o usuário apagar; no vault, pelo Obsidian, porque não há ferramenta de
+  apagar nota.
 - O mapa curado do código é o fluxo "Mapa do Codigo" da skill, sob demanda, fora da migração.
 
 ## 6. Relatório final

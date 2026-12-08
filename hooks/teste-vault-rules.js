@@ -8,7 +8,12 @@
 //   4. pasta sem hub no vault injeta so o REGRAS;
 //   5. sem python no PATH, so o REGRAS;
 //   6. python que falha, ou que passa do prazo, injeta so o REGRAS dentro do timeout do
-//      hooks.json (so fora do Windows, onde um script serve de python falso).
+//      hooks.json (so fora do Windows, onde um script serve de python falso);
+//   7. o REGRAS pede o nome do projeto ao contexto_projeto, diz que o contexto do diretorio atual ja
+//      vem injetado, salvo no harness sem o hook, isenta do conserto o aviso de secoes do documento
+//      migrado e nao cita o que o servidor nao tem;
+//   8. a regra da migracao como copia e uma frase so (MIGRACAO), no REGRAS e na skill obsidian-docs;
+//   9. `regra` imprime so o REGRAS, para o arquivo de regras do Codex e do Antigravity.
 //
 //   node hooks/teste-vault-rules.js
 
@@ -35,9 +40,31 @@ delete base.CLAUDE_PLUGIN_OPTION_VAULT;
 const rodar = (evento, pasta) =>
   spawnSync(process.execPath, [hook, evento], { encoding: 'utf8', env: { ...base, CLAUDE_PROJECT_DIR: pasta } });
 
-const { REGRAS } = require('./vault-rules.js');
+const { REGRAS, MIGRACAO } = require('./vault-rules.js');
 assert.match(REGRAS, /O que o vault diz vale para a data em que foi escrito/);
 console.log('ok: o REGRAS traz a linha da memoria datada');
+
+assert.match(REGRAS, /`contexto_projeto <projeto>`, com o nome do projeto/);
+assert.match(REGRAS, /ja vem injetado, no bloco `<vault-contexto>`/);
+// o REGRAS colado pelo `regra` no Codex e no Antigravity nao tem o hook que injeta o contexto
+assert.match(REGRAS, /sem ele \(sub-agente, harness sem o hook do plugin, ou hub que nao aponta esta pasta\)/);
+// o aviso de secoes do documento migrado nao se corrige: o migrador recebe este bloco
+assert.match(REGRAS, /corrija na hora, salvo o de secoes num documento migrado/);
+for (const fora of ['pasta-do-repo', 'nada dispara isto sozinho', 'MOC', '`buscar` ou `visao_geral`']) {
+  assert.ok(!REGRAS.includes(fora), `o REGRAS nao traz "${fora}"`);
+}
+console.log('ok: o REGRAS pede o nome do projeto, diz que o contexto ja vem injetado e so cita o que o servidor tem');
+
+const skill = fs.readFileSync(path.join(__dirname, '..', 'skills', 'obsidian-docs', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+assert.ok(MIGRACAO && REGRAS.includes(MIGRACAO), 'o REGRAS traz a regra da migracao');
+assert.ok(skill.includes(MIGRACAO), 'a skill obsidian-docs traz a regra da migracao com a mesma frase do REGRAS');
+console.log('ok: a regra da migracao como copia e a mesma frase no REGRAS e na skill');
+
+// `regra` imprime o bloco para o arquivo de regras do Codex e do Antigravity, mesmo sem a opcao do plugin
+let regra = spawnSync(process.execPath, [hook, 'regra'], { encoding: 'utf8', env: { ...base, CLAUDE_PLUGIN_OPTION_VAULT: '' } });
+assert.strictEqual(regra.status, 0, regra.stderr);
+assert.strictEqual(regra.stdout, `${REGRAS}\n`);
+console.log('ok: regra imprime so o REGRAS');
 
 let r = rodar('SessionStart', repo);
 assert.strictEqual(r.status, 0, r.stderr);

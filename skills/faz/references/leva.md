@@ -135,7 +135,7 @@ paga com elas:
   rodam juntas.
 
 **O que cada modo cumpre igual.** O preâmbulo — o `PREAMBULO` de `workflow-tickets.md`, ao lado
-deste arquivo: TDD nos seams acordados, verificação frequente, o portão do ticket no fim (a suíte
+deste arquivo: TDD nos seams acordados, o portão do ticket no fim (a suíte
 e os verificadores de minutos, e do pesado — o e2e no navegador, as baterias — só a parte que cobre
 o que ele mudou: o pesado inteiro roda na conciliação, com a máquina livre, porque rodado por
 tickets paralelos ao mesmo tempo ele disputa a máquina e falha à toa), uma repetição só, sozinha,
@@ -145,12 +145,12 @@ devolver verde, e nenhum ticket sobe a versão do projeto, que sobe uma vez, no 
 portão booleano e as notas que passam de um ticket ao seguinte são os mesmos nos três; muda quem
 os executa:
 
-- **workflow** (só no Claude Code): o esqueleto de `workflow-tickets.md`, sem
-  mudanças.
+- **workflow** (só no Claude Code): o esqueleto de `workflow-tickets.md`.
 - **sub-agents**: a onda inteira dispara junta, um sub-agente por ticket ("Sub-agente" na
   referência do seu harness), no modelo do implement, cada um na sua worktree. O prompt de cada
-  um é o preâmbulo mais as notas dos tickets já conciliados e, onde há painel, as linhas dos
-  marcos do próprio ticket (`marcos` de `workflow-tickets.md`), e o portão é você lendo o que ele
+  um é o preâmbulo, a worktree e o branch do ticket (as linhas de `naWorktree` e `commitar`, em
+  `workflow-tickets.md`), as notas dos tickets já conciliados e, onde há painel, as linhas dos
+  marcos do próprio ticket (`marcos`, no mesmo arquivo), e o portão é você lendo o que ele
   devolve. O ticket cujos bloqueadores já pousaram todos no branch da leva parte da ponta atual
   dele sem esperar a onda anterior fechar — salvo quando a inteira tem parte pesada (o que o
   portão do ticket deixa de fora, como o e2e e as baterias, que rodam com a máquina livre): aí ele
@@ -215,7 +215,8 @@ Só com a qualidade verde, nesta ordem, na working tree principal:
    parado que sobrou passa antes pelo que o `conciliar()` faz com os parados, e o
    `parado/<slug>-<n>` fica: é do usuário;
 6. onde há painel, o marco `fechamento`, depois do commit;
-7. a nota de evolução no tracker, que abre com as **portas de mão única** da leva — o que é
+7. a nota de evolução no tracker, que abre com uma frase do que a leva entregou e traz em seguida
+   as **portas de mão única** dela — o que é
    difícil de desfazer depois de entrar (migração de dado, chamada a serviço externo, mudança de
    segurança ou de permissão), cada uma com o ticket dela, ou a frase de que não há nenhuma —,
    porque é a parte que pede a leitura do usuário; e com a seção `## Tempos`: a tabela do

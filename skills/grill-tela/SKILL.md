@@ -5,7 +5,7 @@ description: Canal tela do grilling do Matt Pocock — o mesmo grill, respondido
 
 # grill-tela — o grill do Matt numa tela HTML local
 
-# Versao: 2.16
+# Versao: 2.17
 
 Esta skill só troca o canal do `grilling`, cujas regras continuam valendo: em vez de perguntar no
 terminal, você publica cada rodada numa página local e espera o usuário responder lá. O
@@ -15,8 +15,9 @@ skill.
 O canal do grill tem quatro modos: `cli` (o padrão), `perguntar`, `tela` e `painel`, que é a tela
 respondida na aba Grill do painel Faz do herdr-app e só existe no Claude Code: nos outros harnesses,
 `painel` vale `tela`. No Claude Code é a opção
-**Canal do grill** do plugin (`/config`); no Pi, `GRILL_CANAL`; no Codex e no Antigravity, o bloco
-`<grill-canal>` no `AGENTS.md`. Em `cli`, esta skill só entra quando o usuário a pede.
+**Canal do grill** do plugin (`/config`); no Pi, `GRILL_CANAL`; no Codex, o bloco `<grill-canal>`
+no `AGENTS.md`; no Antigravity, o mesmo bloco em `~/.gemini/GEMINI.md`. Em `cli`, esta skill só
+entra quando o usuário a pede.
 
 O programa é `scripts/grill-tela.js`, relativo à pasta deste SKILL.md. Abaixo, `G` é
 `node "<pasta>/scripts/grill-tela.js"`.
@@ -25,12 +26,14 @@ O programa é `scripts/grill-tela.js`, relativo à pasta deste SKILL.md. Abaixo,
 
 Leia só o seu. **Esperar** é como rodar o passo 4 do ciclo.
 
-- **Claude Code** — pasta: a "Base directory for this skill". Nos modos `tela` e `painel`, a skill entra só
-  na fronteira vazia, para o passo 6 na URL do grill que o plugin devolveu, que no `painel` o plugin
-  também leva ao painel Faz. Pedida pelo usuário, escolhida no `perguntar` ou mandada pelo
-  plugin (o grill de fora da `/faz`, cujo `AskUserQuestion` ele não leva à página), ela faz o
+- **Claude Code** — pasta: a "Base directory for this skill". No grill da `/faz` com o canal em
+  `tela` ou `painel`, o plugin publica as rodadas do `AskUserQuestion` e diz isso no resultado do
+  `grilling` ou do marco `grill`: a skill entra só na fronteira vazia, para o passo 6 na URL do grill que o plugin
+  devolveu, que no `painel` o plugin também leva ao painel Faz. Em qualquer outro caso (pedida pelo
+  usuário, escolhida no `perguntar`, ou o grill de fora da `/faz` nesses dois canais), ela faz o
   ciclo inteiro. Esperar: `G aguardar <url>` com `run_in_background: true`, e **encerre o turno**; o
-  Claude Code reacorda você quando ele terminar. Em sessão sem supervisão, passe `timeout` de até 2 h.
+  Claude Code reacorda você quando ele terminar. Em sessão sem supervisão, passe o `timeout` da
+  ferramenta `Bash` de até 2 h: o `--ate`, que também vai até 2 h, é do laço dos outros harnesses.
 - **Pi** — pasta: o `location` da skill. Esperar: o laço, com o `timeout` do `bash` acima de 150 s.
 - **Codex** — pasta: `~/.codex/skills/grill-tela` ou, no clone do README,
   `~/.codex/skills/macrex/skills/grill-tela`. Com o sandbox ligado, todo comando `G` roda fora
@@ -51,7 +54,7 @@ no terminal: "Voltar ao CLI", abaixo.
 
 1. **Uma vez:** `G iniciar --projeto <nome do projeto> --pedido "<o pedido do usuário, em poucas
    palavras>"`. Ele garante o servidor da máquina (um só, que atende todos os grills e fica no ar
-   até o reboot), cria o grill com o pedido como nome no histórico, abre o navegador e imprime a
+   até o reboot, ou até o `iniciar` de outra versão da skill o trocar, sem grill ativo), cria o grill com o pedido como nome no histórico, abre o navegador e imprime a
    URL do grill, que todo comando seguinte recebe e que segue abrindo o grill depois do sim.
    Escreva-a ao usuário: o navegador pode não abrir (SSH, contêiner, sandbox).
 2. **Cada rodada:** escreva o JSON da rodada (num arquivo temporário, ou por stdin com `-`) e rode
@@ -86,7 +89,8 @@ no terminal: "Voltar ao CLI", abaixo.
 Cada sessão fica em disco, e `G sessoes [--projeto <nome>]` as lista. Um comando disse que o
 servidor não respondeu, ou você voltou de uma compactação: tente **uma vez**
 `G iniciar --projeto <nome> --retomar --id <id>`, com o `<id>` o carimbo `AAAAMMDD-HHMMSS` da URL
-(sem `--id`, a última sessão do projeto, que pode ser o grill de outra janela). Ele sobe o servidor
+(sem `--id`, a última sessão do projeto que não nasceu no terminal, que pode ser o grill de outra
+janela). Ele sobe o servidor
 se preciso, traz de volta o histórico, a rodada em aberto e a final, e imprime a URL (a mesma,
 salvo se a porta fixa 47110 estava ocupada e o servidor subiu noutra), que substitui a antiga em
 todo comando seguinte. Repita o comando que falhou ou, com a rodada já na tela, espere (passo 4):
@@ -99,16 +103,8 @@ a resposta que você não recebeu volta no `aguardar`.
 cada um, e o Copiar do prompt da leva no grill que virou leva. Passe-a ao usuário que pedir o histórico. `G abrir <url>` reabre um grill ou o
 histórico, subindo o servidor se ele caiu.
 
-O grill feito no terminal entra no histórico por `G registrar`, que grava direto no disco, sem
-servidor, só em sessão no terminal (a fase `cli`) ou na que nenhum servidor no ar segura, que ele
-leva ao terminal, e imprime a URL do grill:
-`G registrar --projeto <nome> [--pedido <texto>] <arquivo.json | ->` cria a sessão,
-`G registrar <url> <arquivo.json | ->` anexa a ela. O corpo é `{"tipo":"terminal","questoes":[…],"respostas":[…]}`
-(as questões no contrato da rodada; as respostas `{id, marca, escolha, comentario}`, a marca em
-`aceito`, `outra`, `delegado`, `esclarecer` ou `adiado`) ou `{"tipo":"sim","documento":"…"}`.
-`{"tipo":"linha","linha":"…"}`, só com a `<url>`, grava a linha da leva que o grill virou em
-qualquer fase, para o Copiar do histórico. No Claude Code o plugin o roda sozinho a cada rodada do
-grill da `/faz` no terminal e na linha da leva; você não o roda.
+No Claude Code, o plugin registra sozinho no histórico o grill da `/faz` feito no terminal, a cada
+rodada, e o Prompt da leva.
 
 ## Voltar ao CLI
 
@@ -119,7 +115,8 @@ grill da `/faz` no terminal e na linha da leva; você não o roda.
   `G cli <url>`, trate a mensagem dele e siga o grill no terminal.
 - O usuário pediu para o grill que foi ao terminal voltar à tela: rode
   `G iniciar --projeto <nome> --retomar --id <id>` (Retomar), passe a URL a ele e publique a rodada
-  seguinte nela; no Claude Code com o canal tela, o plugin leva o `AskUserQuestion` seguinte à página.
+  seguinte nela; no Claude Code com o canal `tela` ou `painel`, o plugin leva o `AskUserQuestion`
+  seguinte à página.
 
 ## Contratos
 

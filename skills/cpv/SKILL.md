@@ -1,6 +1,6 @@
 ---
 name: cpv
-description: Fecha a leva — commit no estilo de cada repositório que ela mexeu, push e a nota no vault Obsidian. Só quando o usuário digita /cpv ou pede expressamente para fechar a leva.
+description: Fecha a leva — commit no estilo de cada repositório que ela mexeu, push e a nota no vault Obsidian. Só quando o usuário digita /cpv.
 argument-hint: [sem-vault]
 disable-model-invocation: true
 allowed-tools: Bash(git:*) Bash(node:*) Read Write Edit Glob Grep Skill mcp__vault-docs mcp__plugin_macrex-skills_vault-docs
@@ -8,7 +8,7 @@ allowed-tools: Bash(git:*) Bash(node:*) Read Write Edit Glob Grep Skill mcp__vau
 
 # /cpv — fecha a leva
 
-# Versao: 1.8
+# Versao: 1.9
 
 **Só vale digitado pelo usuário**: invocar `/cpv` é o pedido expresso de commit e push desta
 leva, e só dela; nenhum agente, skill ou workflow o dispara.
@@ -31,7 +31,9 @@ branch `HEAD`, `.git/MERGE_HEAD`, `.git/rebase-merge` ou `.git/rebase-apply` exi
 
 A leva é o que a sessão mexeu, não o `cwd`: **processe todos os de `REPOSITORIOS DA LEVA`**, um
 por vez, na ordem; fechar só o do `cwd` deixaria sem commit e sem nota o que ela mudou noutro
-repositório. Lista vazia → **pare** e diga isso; é o único caso que para o comando inteiro.
+repositório. Lista vazia e sem `CITADOS EM COMANDO` → **pare** e diga isso; é o único caso que para
+o comando inteiro. Lista vazia com citados → faça a pergunta deles, abaixo, e pare só se nenhum
+entrar.
 
 **`NAO INCLUIDOS` só se lê**, mesmo que a mudança pareça relacionada, até o usuário mandar por
 escrito, nesta conversa.
@@ -53,8 +55,10 @@ próximo. Nunca `pull --rebase` para resolver, nunca `--no-verify`, nunca inicia
 Todo comando de git leva `-C <raiz do repo>`: o `cwd` pode não estar dentro dele.
 
 **Repo limpo** (`0 pendente(s)`): a leva pode ter sido commitada antes e ainda faltar a nota.
-Pule os passos 1 a 3, sem commit vazio; `ahead` maior que zero → push (o pedido expresso cobre
-empurrar a leva); depois o passo 5.
+Pule os passos 1 a 3, sem commit vazio. Antes do push, guarde para o `arquivos` do passo 5 os
+arquivos dos commits que nenhum remoto tem, com ou sem upstream:
+`git -C <raiz> log --name-only --format= HEAD --not --remotes`. `ahead` maior que zero → push (o
+pedido expresso cobre empurrar a leva); depois o passo 5.
 
 ### 1. Segredos
 
@@ -69,10 +73,8 @@ node "<pasta desta skill>/scripts/segredos.js" <raiz>
 - `SEGREDO` → **pule o repositório** e mostre as linhas `arquivo:linha  motivo`. O trecho sai
   mascarado de propósito; falso positivo é o usuário quem decide.
 - `NAO VERIFICADO` → pule o repositório e diga por quê.
-- `Cannot find module` → varra à mão os pendentes, pelo nome (`.env`, `*.pem`, `id_rsa`,
-  `credentials.json`) e pelo conteúdo (chave privada, chave AWS, tokens GitHub/Slack/Anthropic,
-  URL com senha, `password`/`senha`/`api_key`/`token` com valor literal), e diga no relatório que
-  o script não rodou.
+- `Cannot find module` → a instalação da skill está sem `scripts/`: pule o repositório como
+  `NAO VERIFICADO` e diga isso no relatório.
 
 ### 2. Estagiar
 
@@ -80,13 +82,16 @@ Confira os pendentes daquele repo no Contexto: arquivo que não é da leva (suje
 assunto) → mostre ao usuário e pergunte antes de estagiar (no Claude Code, pelo `AskUserQuestion`:
 a resposta em texto abre outro turno, que a opção `so_com_pedido` do plugin barra no commit).
 Depois, `git -C <raiz> add -A`: leva o index já preparado e os arquivos novos, que `commit -a`
-deixaria de fora.
+deixaria de fora. O arquivo que o usuário recusou sai do index em seguida, com
+`git -C <raiz> reset -q -- <arquivo>`.
 
 ### 3. A mensagem
 
 Leia `git -C <raiz> log --format='%s' -20` e escreva no estilo daquele repositório (idioma,
-prefixo convencional ou a falta dele, tamanho, tom). `SEM NENHUM COMMIT` não tem log e não pula o
-repositório: o primeiro commit segue só as regras abaixo, no idioma da conversa.
+prefixo convencional ou a falta dele, tamanho, tom, modo verbal): na forma ele vence as regras
+abaixo, que valem onde o log não decide; zero trailers e a autoria valem sempre.
+`SEM NENHUM COMMIT` não tem log e não pula o repositório: o primeiro commit segue só as regras
+abaixo, no idioma da conversa.
 
 - Assunto no imperativo, uma linha, sem ponto final.
 - Corpo só quando explica o que o diff não mostra (o porquê, a armadilha evitada, o que foi
@@ -107,8 +112,9 @@ Hook de pre-commit falhou → **pule o repositório** e mostre a saída. Push re
 ### 5. O vault
 
 Pule com `sem-vault`. Senão, invoque a skill **`obsidian-docs`** e registre a leva como evolução
-pelas regras dela (hub, nota, gravação); em dúvida sobre o hub, pergunte. Passe `arquivos` com
-os pendentes daquele repo no Contexto. Dois repositórios são duas notas, cada uma no seu hub, uma
+pelas regras dela (hub, nota, gravação); em dúvida sobre o hub, pergunte (no Claude Code, pelo
+`AskUserQuestion`). Passe `arquivos` com os pendentes daquele repo no Contexto; no repo limpo, com
+os que você guardou antes do push. Dois repositórios são duas notas, cada uma no seu hub, uma
 linkando a outra quando a mudança de um explica a do outro. A nota desta leva já existe (escrita
 antes do `/cpv`)? Não crie outra: confira no `contexto_projeto` que ela está no hub e diga no
 relatório que já existia, com o caminho.
