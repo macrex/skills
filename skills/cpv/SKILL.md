@@ -8,7 +8,7 @@ allowed-tools: Bash(git:*) Bash(node:*) Read Write Edit Glob Grep Skill mcp__vau
 
 # /cpv — fecha a leva
 
-# Versao: 1.7
+# Versao: 1.8
 
 **Só vale digitado pelo usuário**: invocar `/cpv` é o pedido expresso de commit e push desta
 leva, e só dela; nenhum agente, skill ou workflow o dispara.
@@ -33,9 +33,8 @@ A leva é o que a sessão mexeu, não o `cwd`: **processe todos os de `REPOSITOR
 por vez, na ordem; fechar só o do `cwd` deixaria sem commit e sem nota o que ela mudou noutro
 repositório. Lista vazia → **pare** e diga isso; é o único caso que para o comando inteiro.
 
-**`NAO INCLUIDOS` só se lê**: são repositórios sujos que a sessão não tocou. Ficam sem `add`,
-commit ou push, mesmo que a mudança pareça relacionada, até o usuário mandar por escrito, nesta
-conversa.
+**`NAO INCLUIDOS` só se lê**, mesmo que a mudança pareça relacionada, até o usuário mandar por
+escrito, nesta conversa.
 
 **`CITADOS EM COMANDO` pede pergunta**: são repositórios sujos que um comando da sessão citou (um
 script de patch, um gerador, um `git -C`) sem Edit nem Write, e o comando pode só ter lido. Mostre os
@@ -45,7 +44,7 @@ incluir seguem os passos como os da leva.
 ## Quando pular um repositório
 
 A linha do repo no Contexto traz `HEAD DESTACADO`, `MERGE OU REBASE EM ANDAMENTO` ou
-`SUBMODULO SUJO`, ou o passo 1 acha segredo → **pule aquele repositório**: reporte e siga para o
+`SUBMODULO SUJO` → **pule aquele repositório**: reporte e siga para o
 próximo. Nunca `pull --rebase` para resolver, nunca `--no-verify`, nunca inicializar repositório.
 `(sem remoto)` não pula: o commit fica local, sem push, e o relatório diz isso.
 
@@ -55,7 +54,7 @@ Todo comando de git leva `-C <raiz do repo>`: o `cwd` pode não estar dentro del
 
 **Repo limpo** (`0 pendente(s)`): a leva pode ter sido commitada antes e ainda faltar a nota.
 Pule os passos 1 a 3, sem commit vazio; `ahead` maior que zero → push (o pedido expresso cobre
-empurrar a leva); depois o passo 5, e o relatório diz que o commit já existia, com o hash.
+empurrar a leva); depois o passo 5.
 
 ### 1. Segredos
 
@@ -69,8 +68,7 @@ node "<pasta desta skill>/scripts/segredos.js" <raiz>
 
 - `SEGREDO` → **pule o repositório** e mostre as linhas `arquivo:linha  motivo`. O trecho sai
   mascarado de propósito; falso positivo é o usuário quem decide.
-- `NAO VERIFICADO` → o git não respondeu e nenhum arquivo foi lido. Pule o repositório e diga
-  por quê.
+- `NAO VERIFICADO` → pule o repositório e diga por quê.
 - `Cannot find module` → varra à mão os pendentes, pelo nome (`.env`, `*.pem`, `id_rsa`,
   `credentials.json`) e pelo conteúdo (chave privada, chave AWS, tokens GitHub/Slack/Anthropic,
   URL com senha, `password`/`senha`/`api_key`/`token` com valor literal), e diga no relatório que
@@ -109,12 +107,11 @@ Hook de pre-commit falhou → **pule o repositório** e mostre a saída. Push re
 ### 5. O vault
 
 Pule com `sem-vault`. Senão, invoque a skill **`obsidian-docs`** e registre a leva como evolução
-pelas regras dela (hub, nota, gravação); em dúvida sobre o hub, pergunte. O git do vault é do
-servidor do MCP, nunca seu. Passe `arquivos` com os pendentes daquele repo no Contexto. Uma nota
-por leva e por projeto: dois repositórios são duas notas, cada uma no seu hub, uma linkando a
-outra quando a mudança de um explica a do outro. A nota desta leva já existe (escrita antes do
-`/cpv`)? Não crie outra: confira no `contexto_projeto` que ela está no hub e diga no relatório que
-já existia, com o caminho. Feche com `validar projeto=<projeto>`.
+pelas regras dela (hub, nota, gravação); em dúvida sobre o hub, pergunte. Passe `arquivos` com
+os pendentes daquele repo no Contexto. Dois repositórios são duas notas, cada uma no seu hub, uma
+linkando a outra quando a mudança de um explica a do outro. A nota desta leva já existe (escrita
+antes do `/cpv`)? Não crie outra: confira no `contexto_projeto` que ela está no hub e diga no
+relatório que já existia, com o caminho.
 
 ### 6. Relatório
 

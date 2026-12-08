@@ -9,7 +9,8 @@
 //      ignora;
 //   4. o transcript do Pi (PI_SESSION_FILE, toolCall edit/write, caminho relativo
 //      ao cwd do cabecalho) e o do Codex (rollout mais recente com este cwd, patch
-//      `*** Update File:` escapado duas vezes) marcam os mesmos repos.
+//      `*** Update File:` escapado duas vezes) marcam os mesmos repos;
+//   6. toda marca que o SKILL.md cita sai de um dos dois scripts.
 //
 //   node scripts/teste-repos-da-leva.js
 
@@ -155,4 +156,11 @@ fs.writeFileSync(path.join(preso, '.git', 'MERGE_HEAD'), execFileSync('git', ['-
 fs.writeFileSync(path.join(projetos, 'paradas.jsonl'), [uso('Edit', path.join(solto, 'a.txt')), uso('Edit', path.join(preso, 'a.txt'))].join('\n') + '\n');
 assert.deepStrictEqual(roda(['--sessao', 'paradas'], {}).repos.map((r) => r.bloqueios), [['MERGE OU REBASE EM ANDAMENTO'], ['HEAD DESTACADO']]);
 
-console.log('ok: Read nao marca o repo, Edit marca; repo sem commit aparece marcado; .obsidian marca o vault; repo so citado em comando pede pergunta; Pi e Codex marcam pelo transcript deles');
+// 6) toda marca que o SKILL.md cita em crase (maiusculas, ou `(sem remoto)`) sai do descobridor ou do
+//    varredor: renomear a marca num script sem o texto deixaria o comando procurando a velha
+const fontes = ['repos-da-leva.js', 'segredos.js'].map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
+const marcas = [...fs.readFileSync(path.join(__dirname, '..', 'SKILL.md'), 'utf8').matchAll(/`([A-Z][A-Z ]*[A-Z]|\(sem remoto\))`/g)].map((m) => m[1]);
+assert.ok(marcas.length >= 10, `o SKILL.md cita as marcas da saida; veio: ${JSON.stringify(marcas)}`);
+for (const m of marcas) assert.ok(fontes.includes(m), `o SKILL.md cita \`${m}\`, que nenhum script imprime`);
+
+console.log('ok: Read nao marca o repo, Edit marca; repo sem commit aparece marcado; .obsidian marca o vault; repo so citado em comando pede pergunta; Pi e Codex marcam pelo transcript deles; as marcas do SKILL.md saem dos scripts');

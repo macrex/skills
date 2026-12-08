@@ -9,7 +9,7 @@ Confira pelo localizador: a sua lista de skills esconde as reservadas
 node "<pasta desta skill>/scripts/skills-do-matt.js"
 ```
 
-Saiu 1: faltam as marcadas `FALTA`. Nomeie-as, dê o comando de instalação do seu harness
+Saiu 1: nomeie as que faltam, dê o comando de instalação do seu harness
 ("Skills do Matt" na referência do seu harness) e **pare aqui**.
 
 ## Confira o repositório
@@ -27,14 +27,13 @@ linha — nunca seus.
 
 Invoque `grilling` e `domain-modeling` **na mesma leva de chamadas, antes da primeira pergunta**,
 e no Claude Code registre nela também o marco `grill` no painel da leva: ferramenta
-`mcp__macrex-skills__faz_marco` (listada só pelo nome, carregue-a antes pelo `ToolSearch`), com o
-`pedido` em poucas palavras (até 60 caracteres). As duas skills são o `/grill-with-docs`
+`mcp__macrex-skills__faz_marco`, com o `pedido`. As duas skills são o `/grill-with-docs`
 (reservado ao usuário) montado com as duas peças, e o resultado tem de ser indistinguível dele.
 Elas conduzem, não perguntas suas: o `grilling`, as rodadas; o `domain-modeling`, o vocabulário
 dentro delas. As perguntas do `AskUserQuestion` entram no painel pelo `header`, que nomeia o tema
 (nunca `Q1`). No mesmo painel, depois: `entendimento` com o `documento`, quando ele estiver
-gravado, e o resumo do grill que a aba Grill mostra: `resumo`, o pedido e as decisões em até 600
-caracteres, e `completo`, as decisões com o porquê, o que ficou fora e a execução, em até 6000. A
+gravado, e o resumo do grill que a aba Grill mostra: `resumo`, o pedido e as decisões, e
+`completo`, as decisões com o porquê, o que ficou fora e a execução. A
 linha da leva o painel pega sozinho do localizador.
 
 O canal do grill é o configurado (no Claude Code, a opção **Canal do grill** do plugin), salvo
@@ -45,8 +44,7 @@ configurado. O terminal no lugar da tela, no Claude Code, é o marco `grill` com
 chamado **sozinho e antes** do `grilling` e do `domain-modeling`: o plugin não sobe a página e o
 `AskUserQuestion` pergunta no terminal. A tela no lugar do terminal é a skill `grill-tela`
 conduzindo o ciclo inteiro. O painel, no Claude Code, é o marco `grill` com `canal: "painel"`,
-também **sozinho e antes** das duas skills: daí em diante, o resultado de cada `AskUserQuestion`
-diz onde a rodada está e o que fazer. Com a opção já em `painel`, o "na tela" não tem marco: a
+também **sozinho e antes** das duas skills. Com a opção já em `painel`, o "na tela" não tem marco: a
 instrução do canal diz o que fazer. Nos outros harnesses, "no painel" vale "na tela".
 
 ## A rodada da execução
@@ -99,14 +97,12 @@ linhas.
 node "<pasta desta skill>/scripts/skills-do-matt.js" --linha "<documento>"
 ```
 
-`<documento>` é como a nota é endereçável. Fora do Claude Code a primeira linha sai com
+Fora do Claude Code a primeira linha sai com
 `<abertura>`: troque só essa palavra pela abertura do seu harness ("Segurar a sessão" na
 referência dele, que também diz o que o aviso acrescenta quando falta o pré-requisito). A linha
-nomeia as skills como o localizador as acha, cada nome abrindo uma linha ("Autorização" na
-referência do seu harness): é ela que autoriza as três reservadas, e um nome trocado ou partido
-não autoriza. Ela é só a abertura e as três reservadas, mais, fora do Claude Code, a condição de
-fechamento que o `/goal` lê; o resto da leva está em `leva.md`. O pedido original não vai na
-linha: já está no documento.
+("Autorização" na referência do seu harness) é a que autoriza as três reservadas, e um nome
+trocado ou partido não autoriza. Ela é só a abertura e as três reservadas, mais, fora do Claude Code, a condição de
+fechamento que o `/goal` lê; o resto da leva está em `leva.md`.
 
 > Cole numa **sessão nova** (`/clear` ou outra janela), neste mesmo workspace. O entendimento
 > está todo no documento, e a leva é longa: começar com o contexto limpo é o que dá desempenho a

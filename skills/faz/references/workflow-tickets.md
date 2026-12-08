@@ -1,22 +1,14 @@
 # Esqueleto do Workflow de implementação
 
-Vale quando o implement do `/faz` roda em **workflow** (só no Claude Code, escolhido no fim do interrogatório e gravado na seção `## Execução` do documento: `leva.md`); o `PREAMBULO`
+Vale quando o implement do `/faz` roda em **workflow** (só no Claude Code); o `PREAMBULO`
 abaixo é o dos três modos, e o prompt `conciliar()` é a conciliação dos três. O `/faz` já invocou
 a `implement-spec`; os agentes por ticket não a invocam de novo — o preâmbulo carrega o que ela
 pede, e o portão é quem cobra.
 
 Cinco coisas você preenche antes de rodar, e todas saem do projeto, não daqui: onde os tickets
-estão (o tracker que o `/faz` já escolheu), o `bloqueadoPor` de cada um (a coluna dos bloqueios
-da tabela do `to-tickets`), **os comandos de verificação do projeto**, em três listas: a inteira (a suíte, e o que mais o
-repositório oferece — tipos, lint, build, e2e, simulações), o portão do ticket (a inteira sem o que
-leva minutos e ocupa a máquina, como o e2e no navegador e as baterias, que os tickets paralelos rodariam
-juntos e que só a conciliação roda) e a rápida (os de segundos, que a conciliação roda depois de cada
-merge: nunca a suíte que leva minutos), a `RAIZ` com o `BRANCH` da leva e a pasta `LEVA_WT`
-da worktree dele (no scratchpad da sessão; a conciliação a cria se não existe), e uma dica por
-ticket que economize exploração ao agente. O `BRANCH` é `leva/<slug>`, que a sessão cria do
-`HEAD` no começo do implement (`git -C <raiz> branch leva/<slug>`) e reaproveita na retomada.
-`WORKTREES` é `false` quando o projeto não tem git ou não tem commit (a worktree nasce de um), e
-então não há branch da leva. Ao adaptá-lo, o portão segue decidindo só por `testsPass` e
+estão (o tracker que o `/faz` já escolheu), o `bloqueadoPor` de cada um, **os comandos de verificação do projeto** em três listas (a inteira, o
+portão do ticket e a rápida), a `RAIZ` com o `BRANCH` da leva e a pasta `LEVA_WT` da worktree
+dele, e uma dica por ticket que economize exploração ao agente. Ao adaptá-lo, o portão segue decidindo só por `testsPass` e
 `checksPass` (comparar prosa já parou uma cadeia verde), e as `notes` de cada ticket seguem
 alimentando os seguintes.
 
@@ -63,6 +55,7 @@ const GIT = WORKTREES
 const PREAMBULO = [
   'Voce implementa UM ticket. Leia-o no tracker, e leia a spec que ele referencia, antes de tocar no codigo.',
   `${GIT} Cirurgico: toda linha alterada rastreia ate o ticket.`,
+  'Nao suba a versao do projeto: ela sobe uma vez, no fechamento da leva.',
   'Teste antes, nos seams que a spec acordou. Servico externo e dublado, nunca chamado de verdade.',
   `Portao obrigatorio antes de responder: ${(WORKTREES ? VERIFICACAO_TICKET : VERIFICACAO).join(' && ')}. So responda depois de ver a saida verde.`,
   WORKTREES ? `Do que leva minutos (${VERIFICACAO.filter((c) => !VERIFICACAO_TICKET.includes(c)).join(', ') || 'nada'}), rode so a parte que cobre o que voce mudou (a parte do e2e da tela que tocou), nunca o conjunto: ele roda na conciliacao, com a maquina livre.` : '',
@@ -133,7 +126,8 @@ const marcos = (t, reparos) => [
 ].join('\n')
 
 function prompt(t, onde) {
-  const historico = entregues.map((a) => `Ticket ${a.ticket} — ${a.notes}\nArquivos: ${a.files.join(', ')}`).join('\n\n')
+  // o entregue semeado na retomada so traz o n e as notes
+  const historico = entregues.map((a) => `Ticket ${a.ticket || a.n} — ${a.notes}${a.files ? `\nArquivos: ${a.files.join(', ')}` : ''}`).join('\n\n')
   return `${PREAMBULO}\n${onde}\n${marcos(t, 0)}\n\nSEU TICKET: "${t.ticket}".\nDICA: ${t.dica}\n\nJA ENTREGUE PELOS ANTERIORES:\n${historico || '(nenhum)'}`
 }
 
@@ -253,9 +247,7 @@ for (let onda = 1; ; onda++) {
 O modelo do implement da seção `## Execução` do documento entra em `model` de cada
 `agent()`, o da conciliação inclusive; o da sessão é `model` omitido.
 
-O retorno traz sempre `entregues`, `parados` e `pendentes`, estes dois com o motivo de cada um:
-bloqueio inexistente, ciclo em `bloqueadoPor`, ou o workflow que parou antes; e o `branch` da leva
-com a `ponta` dele, que a sessão leva ao squash. Ao fim de todo workflow, confira
+Ao fim de todo workflow, confira
 `git worktree list` e os branches `leva/<slug>-*`: ninguém mais cuida da worktree e do branch do
 agente que morreu sem resultado, que você guarda como o `conciliar()` guarda os parados, nem dos
 que o `worktree remove --force` não tirou no Windows, que você remove. Workflow interrompido com

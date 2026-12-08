@@ -5,10 +5,15 @@
 //   1. o bloco js compila como corpo de funcao assincrona, como a ferramenta Workflow o roda;
 //   2. tudo verde: uma conciliacao por onda, que pousa sem a rapida o branch que ja traz a ponta,
 //      resolve o conflito que sobra e guarda os parados; a excecao do pouso so na onda de um ticket;
+//      as notes e os arquivos dos entregues chegam ao prompt do ticket da onda seguinte, e o
+//      preambulo leva a ele a regra da versao;
 //   3. o ticket que a conciliacao recusa para, com os que dependem dele;
 //   4. o ticket vermelho no portao chega a conciliacao como parado, com a worktree dele; o dependente
-//      para, e o independente segue na onda seguinte;
-//   5. o vermelho de antes da onda para o workflow sem entregues.
+//      para, e o independente segue na onda seguinte; o vermelho passa por dois reparos, nem mais;
+//   5. o vermelho de antes da onda para o workflow sem entregues;
+//   6. sem worktrees, os tickets rodam em cadeia, sem conciliacao, e o primeiro vermelho para o workflow;
+//   7. o bloqueio inexistente e o ciclo em bloqueadoPor vao em pendentes, com o motivo;
+//   8. a retomada semeia os entregues so com o n e as notas, e o workflow comeca do que falta.
 //
 //   node skills/faz/scripts/teste-esqueleto.js [caminho do workflow-tickets.md]
 
@@ -21,9 +26,11 @@ const md = fs.readFileSync(arquivo, 'utf8').replace(/\r\n/g, '\n');
 const bloco = /```js\n([\s\S]*?)\n```/.exec(md)[1];
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 // o meta sai do export, e os tickets do cenario entram no lugar do exemplo
-const corpo = (tickets) => bloco
+const corpo = (tickets, worktrees = true, semente = []) => bloco
   .replace('export const meta', 'const meta')
-  .replace(/const TICKETS = \[[\s\S]*?\n\]/, `const TICKETS = ${JSON.stringify(tickets)}`);
+  .replace(/const TICKETS = \[[\s\S]*?\n\]/, `const TICKETS = ${JSON.stringify(tickets)}`)
+  .replace('const WORKTREES = true', `const WORKTREES = ${worktrees}`)
+  .replace('const entregues = []', `const entregues = ${JSON.stringify(semente)}`);
 
 const T = (n, bloqueadoPor = []) => ({ n, ticket: `T${n}`, dica: '', bloqueadoPor });
 const verde = (n) => ({ ticket: `T${n}`, done: true, testsPass: true, checksPass: true, tests: '3/3', files: [`f${n}`], notes: `notas ${n}`, blockers: '', worktree: `/wt/${n}` });
@@ -31,11 +38,15 @@ const ns = (xs) => xs.map((x) => x.n).join();
 
 // roda o esqueleto com os tickets do cenario: o agente de cada ticket devolve verde, menos os
 // vermelhos; a conciliacao devolve o que o cenario decide sobre a lista que recebeu
-async function rodar(tickets, { conciliacao, vermelhos = [] }) {
+async function rodar(tickets, { conciliacao, vermelhos = [], worktrees = true, semente = [] }) {
   const chamadas = [];
+  const rotulos = [];
+  const prompts = {};
   let k = 0;
   const agent = async (prompt, opts) => {
+    rotulos.push(opts.label);
     const [tipo, n] = opts.label.split(' ');
+    if (tipo === 'ticket') prompts[n] = prompt;
     if (tipo === 'ticket' || tipo === 'reparo') return vermelhos.includes(n) ? { ...verde(n), testsPass: false, blockers: `falha em ${n}` } : verde(n);
     assert.strictEqual(tipo, 'conciliacao', `label inesperado: ${opts.label}`);
     const lista = [...prompt.matchAll(/^- ticket (\S+):/gm)].map((m) => m[1]);
@@ -43,8 +54,8 @@ async function rodar(tickets, { conciliacao, vermelhos = [] }) {
     return { conciliados: [], recusados: [], testsPass: true, checksPass: true, tests: 'ok', ponta: `p${++k}`, notes: '', ...conciliacao(lista) };
   };
   const parallel = async (fns) => Promise.all(fns.map((f) => f()));
-  const ret = await new AsyncFunction('agent', 'parallel', 'phase', 'log', corpo(tickets))(agent, parallel, () => {}, () => {});
-  return { ret, chamadas };
+  const ret = await new AsyncFunction('agent', 'parallel', 'phase', 'log', corpo(tickets, worktrees, semente))(agent, parallel, () => {}, () => {});
+  return { ret, chamadas, rotulos, prompts };
 }
 
 (async () => {
@@ -52,8 +63,10 @@ async function rodar(tickets, { conciliacao, vermelhos = [] }) {
   console.log('ok 1: o bloco compila');
 
   {
-    const { ret, chamadas } = await rodar([T('01'), T('02'), T('03', ['01'])], { conciliacao: (lista) => ({ conciliados: lista }) });
+    const { ret, chamadas, prompts } = await rodar([T('01'), T('02'), T('03', ['01'])], { conciliacao: (lista) => ({ conciliados: lista }) });
     assert.strictEqual(ns(ret.entregues), '01,02,03');
+    assert.ok(prompts['03'].includes('notas 01') && prompts['03'].includes('Arquivos: f01'), 'as notes e os arquivos dos entregues chegam ao ticket da onda seguinte');
+    assert.ok(prompts['03'].includes('versao do projeto'), 'o preambulo leva a regra da versao ao agente do ticket');
     assert.strictEqual(ret.parados.length, 0);
     assert.strictEqual(chamadas.length, 2, 'uma conciliacao por onda');
     for (const { prompt } of chamadas) {
@@ -76,8 +89,10 @@ async function rodar(tickets, { conciliacao, vermelhos = [] }) {
   }
 
   {
-    const { ret, chamadas } = await rodar([T('01'), T('02'), T('03', ['02']), T('04', ['01'])], { vermelhos: ['02'], conciliacao: (lista) => ({ conciliados: lista }) });
+    const { ret, chamadas, rotulos } = await rodar([T('01'), T('02'), T('03', ['02']), T('04', ['01'])], { vermelhos: ['02'], conciliacao: (lista) => ({ conciliados: lista }) });
     assert.strictEqual(ns(ret.entregues), '01,04');
+    assert.deepStrictEqual(rotulos.filter((l) => / 02/.test(l)), ['ticket 02', 'reparo 02 (1)', 'reparo 02 (2)'], 'dois reparos, nem mais');
+    assert.deepStrictEqual(rotulos.filter((l) => / 01/.test(l)), ['ticket 01'], 'o verde nao passa por reparo');
     assert.strictEqual(ns(ret.parados), '02,03');
     assert.deepStrictEqual(chamadas[0].lista, ['01']);
     assert.strictEqual(chamadas[0].parados, 'ticket 02 (leva/<slug>-02, em /wt/02).');
@@ -91,7 +106,38 @@ async function rodar(tickets, { conciliacao, vermelhos = [] }) {
     assert.strictEqual(ret.entregues.length, 0);
     console.log('ok 5: o vermelho de antes da onda para o workflow');
   }
-  console.log('esqueleto: 5 checagens ok');
+
+  {
+    const { ret, chamadas } = await rodar([T('01'), T('02'), T('03')], { worktrees: false, vermelhos: ['02'], conciliacao: (lista) => ({ conciliados: lista }) });
+    assert.strictEqual(ns(ret.entregues), '01');
+    assert.strictEqual(ns(ret.parados), '02');
+    assert.deepStrictEqual(ret.pendentes, [{ n: '03', motivo: 'o workflow parou no ticket 02' }]);
+    assert.strictEqual(ret.parou && ret.parou.ticket, '02');
+    assert.strictEqual(ret.branch, '', 'sem worktrees nao ha branch da leva');
+    assert.strictEqual(chamadas.length, 0, 'sem worktrees nao ha conciliacao');
+    console.log('ok 6: sem worktrees, o primeiro vermelho para a cadeia');
+  }
+
+  {
+    const { ret } = await rodar([T('01'), T('02', ['99']), T('03', ['04']), T('04', ['03'])], { conciliacao: (lista) => ({ conciliados: lista }) });
+    assert.strictEqual(ns(ret.entregues), '01');
+    assert.strictEqual(ret.parou, null);
+    assert.deepStrictEqual(ret.pendentes, [
+      { n: '02', motivo: 'bloqueio inexistente: 99' },
+      { n: '03', motivo: 'espera 04, que nunca fecha: ciclo em bloqueadoPor' },
+      { n: '04', motivo: 'espera 03, que nunca fecha: ciclo em bloqueadoPor' },
+    ]);
+    console.log('ok 7: bloqueio inexistente e ciclo vao em pendentes');
+  }
+
+  {
+    const { ret, rotulos, prompts } = await rodar([T('01'), T('02', ['01'])], { semente: [{ n: '01', notes: 'notas do 01' }], conciliacao: (lista) => ({ conciliados: lista }) });
+    assert.strictEqual(ns(ret.entregues), '01,02');
+    assert.ok(!rotulos.includes('ticket 01'), 'o ticket semeado nao roda de novo');
+    assert.ok(prompts['02'].includes('Ticket 01 — notas do 01') && !prompts['02'].includes('undefined'), 'as notas do semeado chegam ao seguinte, sem arquivos');
+    console.log('ok 8: a retomada semeada comeca do que falta');
+  }
+  console.log('esqueleto: 8 checagens ok');
 })().catch((e) => {
   console.error(`FALHA: ${e.message}`);
   process.exit(1);

@@ -7,7 +7,8 @@
 //      um segundo iniciar reaproveita o servidor vivo e cria outro grill, com rodada e resposta
 //      proprias; dois iniciar na corrida, sem servidor, deixam um so na porta fixa;
 //   2. rodada e final recusam o JSON malformado com codigo 1 e aceitam o valido; o desenho (previa)
-//      da opcao e texto, vai ao estado e a pagina o mostra num bloco monoespacado;
+//      da opcao e texto, vai ao estado e a pagina o mostra num bloco monoespacado; os exemplos
+//      JSON do SKILL.md passam;
 //   3. aguardar devolve as respostas da pagina (tabela e JSON), o ajuste e o sim;
 //   4. respostas com questao sem marca sao recusadas;
 //   5. preferencias gravam na pasta e voltam na leitura;
@@ -199,6 +200,16 @@ const RODADA = {
   assert.strictEqual(estado.fase, 'rodada');
   assert.strictEqual(estado.rodada.questoes.length, 2);
   assert.strictEqual(estado.rodada.questoes[0].opcoes[1].previa, '+---+\n| A |\n+---+');
+  // os exemplos do "Contratos" do SKILL.md, a rodada e a final, passam no programa; num grill a parte,
+  // fechado com o sim para nao seguir ativo
+  const exemplos = [...fs.readFileSync(path.join(__dirname, '..', 'SKILL.md'), 'utf8').matchAll(/```json\r?\n([\s\S]*?)```/g)].map((m) => JSON.parse(m[1]));
+  assert.strictEqual(exemplos.length, 2, 'o SKILL.md traz o exemplo da rodada e o da final');
+  const urlExemplo = roda('iniciar', '--sem-navegador', '--projeto', 'exemplo').stdout.trim().split('\n').pop();
+  for (const [i, sub] of ['rodada', 'final'].entries()) {
+    const e = roda(sub, urlExemplo, arquivo(`exemplo-${sub}.json`, exemplos[i]));
+    assert.strictEqual(e.status, 0, `o exemplo da ${sub} do SKILL.md: ${e.stderr}`);
+  }
+  assert.strictEqual((await pedir(api(urlExemplo, 'respostas'), 'POST', { tipo: 'sim', adrs: [] })).status, 200);
   // o desenho da pagina, rodado fora do navegador: escapado, sem o markdown curto, com espacos e
   // quebras; no Panorama, o de cada opcao que tem, lado a lado; no Uma por vez, dentro da opcao
   const desenho = vm.runInNewContext([/const esc = .*\r?\n/, /function md\(s\)\{[\s\S]*?\r?\n\}\r?\n/, /const previa = .*\r?\n/, /const previas = [\s\S]*?: '';\r?\n/]

@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # /faz — do pedido à leva verificada
 
-# Versao: 3.40
+# Versao: 3.41
 
 Esta skill **simplifica um fluxo que já existe**, o SDD/TDD do Matt Pocock: as skills dele fazem
 o trabalho, esta só encadeia, e o usuário decide tudo no interrogatório: depois dele, a leva

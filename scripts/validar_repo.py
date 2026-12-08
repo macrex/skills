@@ -31,7 +31,7 @@ MAX_DESCRICAO = 1024
 SO_DO_REPO = (".github/", "plugins/", "scripts/", "assets/", "README.md", "GLOSSARY.md", "CODING_STANDARDS.md", ".claude/", "LICENSE", ".gitignore", "tsconfig.json")
 # As linhas que toda referencia de harness da /faz tem: e o que o /faz le de cada harness.
 LINHAS_HARNESS = ("Skills do Matt", "Invocar uma skill", "Perguntar", "Sub-agente",
-                  "Segurar a sessão")
+                  "Modo do implement", "Segurar a sessão")
 falhas = []
 
 
@@ -87,11 +87,18 @@ def checar_skill(pasta):
     for campo in fm:
         if campo not in CAMPOS_SKILL:
             falha(f"{rel}: campo desconhecido no frontmatter: {campo}")
-    # referencias a arquivos da propria skill precisam existir
-    corpo = ler(rel)
-    for ref in set(re.findall(r"`((?:references|scripts|assets)/[\w./ -]+?)`", corpo)):
-        if not os.path.exists(os.path.join(RAIZ, "skills", pasta, ref)):
-            falha(f"{rel}: cita {ref}, que nao existe")
+    # referencias a arquivos da propria skill precisam existir, no SKILL.md e nas references/, tambem na
+    # forma "<pasta desta skill>/scripts/x.js" dos comandos; `da skill `outra`` cita a pasta de outra skill
+    refs = os.path.join(RAIZ, "skills", pasta, "references")
+    textos = [rel] + [os.path.relpath(os.path.join(d, a), RAIZ).replace(os.sep, "/") for d, _, arqs in os.walk(refs) for a in arqs if a.endswith(".md")]
+    for md in textos:
+        for ref, outra in set(re.findall(r"(?:`|<pasta desta skill>/)((?:references|scripts|assets)/[\w./-]+)`?(?: da skill `([\w-]+)`)?", ler(md))):
+            if not os.path.exists(os.path.join(RAIZ, "skills", outra or pasta, ref)):
+                falha(f"{md}: cita {ref}, que nao existe em skills/{outra or pasta}")
+    # a pasta da skill em cada harness leva o nome dela
+    for citada in re.findall(r"~/\.(?:codex/skills(?:/macrex/skills)?|gemini/config/skills)/([\w-]+)", ler(rel)):
+        if citada != pasta:
+            falha(f"{rel}: cita a pasta de skill '{citada}', e a skill e '{pasta}'")
     # o Codex ignora disable-model-invocation: skill escondida leva o agents/openai.yaml
     if fm.get("disable-model-invocation") == "true":
         yaml = os.path.join(RAIZ, "skills", pasta, "agents", "openai.yaml")
@@ -160,6 +167,41 @@ def checar_versoes(plugin):
             falha(f"{rel}: o plugin mudou desde {base[:12]} e segue na {antes}; suba para {M}.{m}.{p + 1} ou {M}.{m + 1}.0")
     elif agora not in (f"{M}.{m}.{p + 1}", f"{M}.{m + 1}.0", f"{M + 1}.0.0"):
         falha(f"{rel}: de {antes} para {agora}; a leva sobe a patch ({M}.{m}.{p + 1}) ou a minor ({M}.{m + 1}.0), e a major ({M + 1}.0.0) so com autorizacao do usuario")
+
+
+def checar_camadas():
+    """As camadas do painel: dominio/ so importa de si e dos tipos, desenho/ de si e do dominio/, e fora
+    de features/ ninguem declara atom; atom e funcao que recebe o `$` nao atravessam import (o tsc
+    passa, e so o `claude plugin test .` acusa, um minuto depois)."""
+    podem = {"dominio": ("./", "../../../types/"), "desenho": ("./", "../dominio/")}
+    for pasta, _, arquivos in os.walk(os.path.join(RAIZ, "hooks")):
+        camada = os.path.basename(pasta)
+        for nome in arquivos:
+            if not nome.endswith(".ts") or nome.endswith((".test.ts", ".d.ts")):
+                continue
+            rel = os.path.relpath(os.path.join(pasta, nome), RAIZ).replace(os.sep, "/")
+            codigo = re.sub(r"//.*", "", ler(rel))
+            if re.search(r"export\s[^\n]*=\s*atom\(", codigo):
+                falha(f"{rel}: exporta um atom; cada arquivo declara os atoms que le")
+            if re.search(r"export\s+(async\s+)?(function\s+\w+|const\s+\w+\s*=\s*(async\s*)?)\(\s*\$", codigo):
+                falha(f"{rel}: exporta funcao que recebe o $; o $ nao atravessa import")
+            if camada not in podem:
+                continue
+            if re.search(r"\batom\(", codigo):
+                falha(f"{rel}: declara atom; {camada}/ e puro")
+            for m in re.finditer(r"\bimport\s+(type\b)?[^']*?from\s+'([^']+)'", codigo):
+                de = m.group(2)
+                if not (de.startswith(podem[camada]) or (de == "claude-code" and m.group(1))):
+                    falha(f"{rel}: importa de {de}; {camada}/ so importa de {' e '.join(podem[camada])} (e tipos do claude-code)")
+
+
+def mostrar_visao():
+    """O mod do herdr-app (outro repositorio) desenha a mesma visao pelos exemplos gravados: a CI daqui
+    nao ve quando eles ficam para tras. So informa."""
+    mudados = (git("diff", "--name-only", "HEAD", "--", "hooks/painel/dominio/visao.ts", "hooks/visao.exemplos.ts") or "").split()
+    if mudados:
+        print(f"visao: {', '.join(mudados)} mudou; se o contrato da visao mudou, regrave os exemplos do mod: "
+              "node scripts/exemplos-da-visao.ts <painel-faz-herdr>/mods/painel-macrex/exemplos")
 
 
 def mostrar_palavras():
@@ -252,7 +294,9 @@ def main():
     if tsconfig and not (tsconfig.get("compilerOptions") or {}).get("noEmit"):
         falha("tsconfig.json: falta compilerOptions.noEmit; sem o tsconfig gerado (worktree, clone novo), o tsc do portao grava .js ao lado dos .ts")
     checar_harnesses()
+    checar_camadas()
     checar_versoes(plugin)
+    mostrar_visao()
     mostrar_palavras()
     if plugin:
         mostrar_instalado(plugin)

@@ -619,7 +619,7 @@ describe('painel da leva, de ponta a ponta', () => {
     const diferentes = nomes.filter(n => recebidos[n] !== GOLDEN[n])
     const sobram = Object.keys(GOLDEN).filter(n => !(n in recebidos))
     if (diferentes.length > 0 || sobram.length > 0) for (const nome of nomes) console.log(`@@GOLDEN@@${JSON.stringify({ nome, texto: recebidos[nome] })}`)
-    for (const nome of diferentes) expect(recebidos[nome], `quadro ${nome}`).toBe(GOLDEN[nome])
+    for (const nome of diferentes) expect(recebidos[nome], `quadro ${nome} (desenho mudou de propósito? node scripts/regrava-golden.mjs --gravar)`).toBe(GOLDEN[nome])
     expect(sobram, 'quadros do golden que a jornada não desenhou').toEqual([])
   })
 })

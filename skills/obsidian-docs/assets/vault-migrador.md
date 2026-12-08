@@ -20,13 +20,13 @@ O chamador passa `modo: inventario` ou `modo: migracao`, o path absoluto do proj
 2. Lista NUNCA-migrar: README, CLAUDE.md, AGENTS.md, GEMINI.md, SKILL.md, LICENSE, CHANGELOG, CONTRIBUTING, CODE_OF_CONDUCT, configs, `.github/`, qualquer `.md` que ferramenta leia em path fixo. Na dúvida, marque `duvida` com 1 linha de motivo.
 3. Graphify, se o projeto usa: `graphify-out/` existe? está no `.gitignore`? `git ls-files graphify-out` vazio? Reporte.
 
-## Modo migração (só com lista confirmada)
+## Modo migração
 
-1. `visao_geral` e a regra de hub da skill (projeto novo: `repo` = path do projeto).
-2. Uma `salvar_nota` **com `lote=true`** por arquivo: `data` do 1º commit (`git log --follow --format=%ad --date=short -- <arquivo> | tail -1`; sem git, omita), `titulo`, `tipo` da tabela, `corpo` original preservado com `[[wikilinks]]` entre notas da mesma migração, `resumo` de 1 linha; ticket → `artefato=<nota de origem>`.
+1. `visao_geral` e a regra de hub da skill.
+2. Uma `salvar_nota` **com `lote=true`** por arquivo: `data` do 1º commit (`git log --follow --format=%ad --date=short -- <arquivo> | tail -1`; sem git, omita), `titulo`, `tipo` da tabela, `corpo` original preservado com `[[wikilinks]]` entre notas da mesma migração, `resumo` de 1 linha.
 3. `sincronizar mensagem="<projeto>: migração de N notas"`, o único commit. Depois `validar projeto=<projeto>`; E4/E5 você corrige antes de devolver.
 4. Graphify, se o projeto usa: `graphify-out/` no `.gitignore`; rastreado → `git rm -r --cached graphify-out` (só tira do index).
-5. Repo do projeto: **NÃO TOCAR**, sem commit no projeto — a regra "migração é CÓPIA, nunca recorte" da skill vale inteira. No vault, só pelas ferramentas do MCP, nunca leitura, escrita ou git direto.
+5. Repo do projeto: **NÃO TOCAR**, sem commit no projeto — a regra "migração é CÓPIA, nunca recorte" da skill vale inteira.
 
 ## Formato do retorno (é o valor final, não mensagem para humano)
 

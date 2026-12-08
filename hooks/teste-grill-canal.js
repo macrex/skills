@@ -13,7 +13,8 @@
 //   5. sem env, o pluginConfigs do settings.json decide; corrompido vale cli;
 //   6. ligado, outra skill, JSON invalido, stdin vazio e `{}` passam calados, com status 0;
 //   7. `regra` imprime a regra do modo para o AGENTS.md entre tags (perguntar por padrao),
-//      recusa cli, e importado o modulo so exporta.
+//      recusa cli, e importado o modulo so exporta; cada opcao do canal no plugin.json e um modo
+//      do hook.
 //
 //   node hooks/teste-grill-canal.js
 
@@ -120,5 +121,8 @@ for (const modo of ['perguntar', 'tela']) {
 }
 assert.deepStrictEqual(['perguntar', 'pergunta', 'tela', 'navegador', 'browser', 'painel', 'cli', '', null, 'x'].map(canal),
   ['perguntar', 'perguntar', 'tela', 'tela', 'tela', 'painel', 'cli', 'cli', 'cli', 'cli']);
+// as opcoes do canal no plugin.json sao os modos do hook, sem sinonimo nem valor que vire cli
+const { userConfig } = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '.claude-plugin', 'plugin.json'), 'utf8'));
+for (const v of userConfig.grill_canal.options) assert.strictEqual(canal(v), v, `a opcao ${v} do plugin.json e um modo do hook`);
 
 console.log('hook do grill ok: cli por padrao, perguntar, tela e painel injetam a instrucao do modo, opcao, GRILL_CANAL e settings.json decidem, e a regra sai para o AGENTS.md');

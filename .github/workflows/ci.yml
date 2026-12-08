@@ -28,53 +28,21 @@ jobs:
         with:
           python-version: "3.x"
 
-      - name: Manifestos, frontmatter das skills, contrato por harness e versoes
-        env:
-          VERSAO_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: python scripts/validar_repo.py
-
-      - name: Hook do vault (SessionStart e SubagentStart)
+      - name: Hook do vault pela linha de comando (SessionStart e SubagentStart)
         run: |
           node hooks/vault-rules.js SessionStart | grep -q '<vault-obsidian>'
           node hooks/vault-rules.js SubagentStart | python -c "import json,sys; d=json.load(sys.stdin); assert d['hookSpecificOutput']['additionalContext']"
           test -z "$(OBSIDIAN_VAULT=/qualquer CLAUDE_PLUGIN_OPTION_VAULT= node hooks/vault-rules.js SessionStart)"
           saida=$(CLAUDE_PLUGIN_OPTION_VAULT= node -e 'const {REGRAS}=require("./hooks/vault-rules.js"); if(!REGRAS.startsWith("<vault-obsidian>")||!REGRAS.endsWith("</vault-obsidian>")) { console.error("REGRAS ausente ou truncado"); process.exit(1); } console.error("import ok");' 2>&1)
           test "$saida" = "import ok"
-          node hooks/teste-vault-rules.js
 
-      - name: Hook do grill (PreToolUse da Skill, regra do AGENTS.md e extensao do Pi)
-        run: |
-          node hooks/teste-grill-canal.js
-          node hooks/teste-tokens-do-transcript.js
-          node --experimental-strip-types extensions/teste-grill-canal.mjs
-
-      - name: Painel da leva (mod do Claude Code)
+      # a lista das conferencias mora no scripts/verificar.mjs, o mesmo comando que se roda antes de entregar
+      - name: Conferencias do repositorio (scripts/verificar.mjs)
+        env:
+          VERSAO_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           npm install -g @anthropic-ai/claude-code
-          claude plugin validate .claude-plugin/plugin.json
-          claude plugin test .
-
-      - name: Servidor do vault
-        run: |
-          python -m py_compile skills/obsidian-docs/scripts/servidor_vault.py skills/obsidian-docs/scripts/validar_vault.py
-          python skills/obsidian-docs/scripts/teste_servidor_vault.py
-
-      - name: Extensao do Pi (vault-docs)
-        run: node --experimental-strip-types extensions/teste-vault-docs.mjs
-
-      - name: Descobridor e varredor do /cpv
-        run: |
-          node skills/cpv/scripts/teste-repos-da-leva.js
-          node skills/cpv/scripts/teste-segredos.js
-
-      - name: Localizador das skills do Matt (/faz)
-        run: node skills/faz/scripts/teste-skills-do-matt.js
-
-      - name: Esqueleto do workflow da leva (/faz)
-        run: node skills/faz/scripts/teste-esqueleto.js
-
-      - name: Servidor da grill-tela
-        run: node skills/grill-tela/scripts/teste-grill-tela.js
+          node scripts/verificar.mjs
 
   # A versao do plugin.json na main vira a release v<versao> do GitHub, so com os testes verdes;
   # a release que ja existe fica como esta.

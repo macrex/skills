@@ -19,20 +19,18 @@
   contexto.
 - **Modo do implement:** workflow, pela ferramenta `Workflow`, com o esqueleto em
   `references/workflow-tickets.md`; sub-agents, pelo `Agent`, a onda inteira junta, um ticket por
-  worktree, e um sub-agente concilia; ou inline. O usuário escolhe na rodada da execução, no fim do interrogatório, com a sua
-  recomendação pela seção "O modo" de `leva.md`, e a leva o lê no documento.
+  worktree, e um sub-agente concilia; ou inline.
 - **Segurar a sessão:** não há laço; a notificação de cada trabalho em background (workflow,
-  sub-agente) retoma a sessão sozinha. Abertura: `rode /<faz> leva <documento>`, com `<faz>` o
-  nome da linha `faz` do localizador: a skill reservada só é liberada quando o nome chamado bate
+  sub-agente) retoma a sessão sozinha. A skill reservada só é liberada quando o nome chamado bate
   com o token digitado, e com `/faz` o modelo chama `macrex-skills:faz` e leva recusa.
 - **Autorização das três reservadas:** só quando a linha as nomeia como **token isolado** —
   `/mattpocock-skills:to-spec` com espaço ou quebra de linha dos dois lados; pontuação colada e
   nome partido cegam a busca. A cópia do terminal leva junto a quebra da linha longa, por isso
   cada nome abre uma linha do bloco (o Executar da aba Grill do painel leva o texto exato). Só em
   **texto**: a mensagem que começa com `/` vira comando, e nome nos argumentos de comando não
-  autoriza; por isso a abertura começa com `rode`. E só **no turno que a linha abriu**: toda
+  autoriza. E só **no turno que a linha abriu**: toda
   mensagem de usuário que não é meta nem resultado de ferramenta abre turno novo — a resposta em
   texto, a notificação de um trabalho em background, a mensagem de um sub-agente.
 - **Painel da leva:** ferramenta `mcp__macrex-skills__faz_marco`, carregada pelo `ToolSearch`
   quando vem listada só pelo nome; ausente de todo, siga sem o marco;
-  recusado, corrija o campo que a recusa aponta e chame de novo. Na sessão da leva, os marcos estão em `references/painel.md`.
+  recusado, corrija o campo que a recusa aponta e chame de novo.

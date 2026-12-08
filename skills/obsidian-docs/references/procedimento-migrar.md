@@ -25,9 +25,7 @@ excluir itens:
 
 ## 3. Projeto no vault
 
-`visao_geral` e a regra de hub da skill: hub existente ganha; projeto novo leva
-`descricao_projeto` e `repo` na primeira `salvar_nota`. Tickets de um mesmo artefato levam
-`artefato=<nota de origem>`.
+`visao_geral` e a regra de hub da skill.
 
 ## 4. Copiar
 

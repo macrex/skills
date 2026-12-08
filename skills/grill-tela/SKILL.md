@@ -5,7 +5,7 @@ description: Canal tela do grilling do Matt Pocock — o mesmo grill, respondido
 
 # grill-tela — o grill do Matt numa tela HTML local
 
-# Versao: 2.15
+# Versao: 2.16
 
 Esta skill só troca o canal do `grilling`, cujas regras continuam valendo: em vez de perguntar no
 terminal, você publica cada rodada numa página local e espera o usuário responder lá. O
@@ -25,13 +25,9 @@ O programa é `scripts/grill-tela.js`, relativo à pasta deste SKILL.md. Abaixo,
 
 Leia só o seu. **Esperar** é como rodar o passo 4 do ciclo.
 
-- **Claude Code** — pasta: a "Base directory for this skill". Nos modos `tela` e `painel`, as rodadas não
-  passam por esta skill: faça cada uma pelo `AskUserQuestion`, e o plugin sobe a página (no `painel`,
-  leva a rodada ao painel Faz no lugar de abrir o navegador), publica a
-  rodada e devolve a chamada sem respostas, com a URL do grill: siga o que o resultado dela diz, e a
-  resposta chega na mensagem seguinte. A skill entra só
-  na fronteira vazia, para o passo 6 nessa URL, que no `painel` o plugin também leva ao painel Faz; nenhum resultado trouxe a URL? O usuário voltou ao
-  CLI, e o grill termina nele. Pedida pelo usuário, escolhida no `perguntar` ou mandada pelo
+- **Claude Code** — pasta: a "Base directory for this skill". Nos modos `tela` e `painel`, a skill entra só
+  na fronteira vazia, para o passo 6 na URL do grill que o plugin devolveu, que no `painel` o plugin
+  também leva ao painel Faz. Pedida pelo usuário, escolhida no `perguntar` ou mandada pelo
   plugin (o grill de fora da `/faz`, cujo `AskUserQuestion` ele não leva à página), ela faz o
   ciclo inteiro. Esperar: `G aguardar <url>` com `run_in_background: true`, e **encerre o turno**; o
   Claude Code reacorda você quando ele terminar. Em sessão sem supervisão, passe `timeout` de até 2 h.
@@ -94,10 +90,7 @@ servidor não respondeu, ou você voltou de uma compactação: tente **uma vez**
 se preciso, traz de volta o histórico, a rodada em aberto e a final, e imprime a URL (a mesma,
 salvo se a porta fixa 47110 estava ocupada e o servidor subiu noutra), que substitui a antiga em
 todo comando seguinte. Repita o comando que falhou ou, com a rodada já na tela, espere (passo 4):
-a resposta que você não recebeu volta no `aguardar`. A sessão já terminou
-com o sim? O `--retomar` não sobe servidor e imprime o JSON do sim na última linha: siga o passo 6
-com ele. A sessão voltou ao CLI? O `--retomar` a devolve à tela, na mesma URL, esperando a rodada
-seguinte. Saiu com código 1 (não há o que retomar)? Voltar ao CLI.
+a resposta que você não recebeu volta no `aguardar`.
 
 ## Histórico
 
@@ -161,7 +154,3 @@ A proveniência, que a tela mostra, sai das respostas:
 - `duravel`: `true` só quando valem os três critérios de ADR: difícil de reverter, surpreendente
   para quem não viu o contexto e fruto de um trade-off real. A caixa "Registrar como ADR" já abre
   marcada nessas linhas, e o usuário marca ou desmarca as outras.
-
-Na resposta da rodada, `marca` é `aceito` (a recomendada), `outra` (outra opção ou resposta
-própria, em `escolha`), ou uma das que vêm com `escolha: null`: `delegado`, `esclarecer` ou
-`adiado`.

@@ -586,7 +586,20 @@ def testes_git():
     confere(saida.startswith("vitrine/Tempos/time.md gravado (commit local"), f"tempos da worktree commita no vault: {saida}")
 
 
+def testes_skill():
+    """O SKILL.md ensina o padrao antes da gravacao, e o aviso so chega depois: os dois nao derivam."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "SKILL.md"),
+              encoding="utf-8") as f:
+        texto = " ".join(f.read().split())
+    for tipo, secoes in sv.SECOES_PADRAO.items():
+        faltam = [s for s in secoes if f"`## {s}`" not in texto]
+        confere(not faltam, f"SKILL.md lista as secoes do padrao de {tipo}: faltam {faltam}")
+    for campo, teto in (("titulo", sv.TETO_TITULO), ("resumo", sv.TETO_RESUMO)):
+        confere(f"até {teto} caracteres" in texto, f"SKILL.md diz o teto de {campo} ({teto})")
+
+
 def main():
+    testes_skill()
     base = tempfile.mkdtemp(prefix="vault-teste-")
     try:
         sv.VAULT = os.path.join(base, "projetos")

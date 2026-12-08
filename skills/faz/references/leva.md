@@ -13,8 +13,7 @@ relatório dizer que ela rodou. Antes do primeiro passo, nesta ordem:
 2. onde a autorização das reservadas vale só no turno da linha ("Autorização" na
    referência do seu harness), as três em sequência — depois você as cumpre na ordem dos passos,
    com as instruções já carregadas, sem invocá-las de novo;
-3. `git status --porcelain`: o que já estiver sujo não é da leva; a revisão o exclui, e ele fica
-   fora do commit squash;
+3. `git status --porcelain`: o que já estiver sujo não é da leva;
 4. onde o harness tem painel da leva, os marcos de `references/painel.md`, a começar pelo
    `inicio`.
 
@@ -28,9 +27,7 @@ lugar, in-place, e os tickets e o fechamento ficam ao lado dela. Esta seção é
 tracker que `to-spec`, `to-tickets` e `code-review` esperam ter recebido:
 `docs/agents/issue-tracker.md` ausente não pede o `/setup-matt-pocock-skills`.
 
-- Documento no vault Obsidian (MCP `vault-docs` na sessão) → pela `/obsidian-docs`: a spec com
-  `atualizar_nota`; os tickets, um por nota, com `salvar_nota tipo=plano artefato=<nota da spec>`;
-  o fechamento com `salvar_nota tipo=evolucao`.
+- Documento no vault Obsidian (MCP `vault-docs` na sessão) → pela `/obsidian-docs`.
 - Documento em arquivo → o tracker que `/setup-matt-pocock-skills` configurou ou, sem ele, os
   arquivos locais que `to-spec` e `to-tickets` já escrevem por padrão (`.scratch/<feature>/`), ao
   lado do documento.
@@ -40,13 +37,13 @@ tracker que `to-spec`, `to-tickets` e `code-review` esperam ter recebido:
 | Passo | Faz | Produz |
 |---|---|---|
 | to-spec | `to-spec <documento>`, expandindo o documento in-place; os seams vão na spec, mostrados, não perguntados | a spec com histórias, decisões de implementação e de teste, seams |
-| to-tickets | `to-tickets <spec>`; a tabela é mostrada, não perguntada. Instrua o corte: `bloqueadoPor` quando um ticket usa código que outro cria ou reescreve o mesmo trecho que ele; arquivo em comum, em trechos diferentes, não bloqueia. No modo paralelo, as ondas o mais largas que esse acoplamento deixa ("O modo", abaixo) | um ticket por fatia vertical, em ondas separadas só pelo acoplamento real |
+| to-tickets | `to-tickets <spec>`; a tabela é mostrada, não perguntada. Instrua o corte pelo `bloqueadoPor` e pelas ondas de "O modo", abaixo | um ticket por fatia vertical, em ondas separadas só pelo acoplamento real |
 | implement | `implement-spec`, cumprida **no modo da seção `## Execução` do documento** ("A execução", logo abaixo): cada ticket na sua worktree, com commit no branch dele, e a conciliação de cada onda no branch da leva, que é o branch de integração dela. O `code-review`, as correções e o fechamento dela são os passos seguintes desta tabela, e o PR fica de fora: o commit vai só nesses branches, nunca na working tree principal | o branch da leva conciliado, suíte verde por ticket |
 | squash | sem skill: `git merge --squash leva/<slug>` na working tree principal ("Worktrees, conciliação e squash", abaixo) | tudo da leva staged, sem commit |
 | code-review | `code-review`. Com o squash staged e sem commit, o que ela ancora em `<fixo>...HEAD` é vazio por desenho: o diff é `git diff HEAD` mais os arquivos de `git ls-files --others --exclude-standard`, lidos inteiros, menos o que já estava sujo antes da leva; a lista de commits é vazia, e a checagem de diff não-vazio se faz sobre esses dois. Passe a spec como argumento (o conteúdo, via `ler_nota integral=true`, quando está no vault). Os dois sub-agentes que ela manda abrir (Standards e Spec) você mesmo abre ("Sub-agente" na referência do seu harness), no modelo da revisão do documento; sem sub-agente no harness, os dois eixos rodam na sessão, um de cada vez, cada um com o seu relatório | dois relatórios, lado a lado |
 | correções | sem skill: um sub-agente (ou a sessão, onde não há), no mesmo modelo da revisão, recebe os dois relatórios e aplica tudo; achado que se revela errado é recusado com o motivo. O que elas mudam entra no índice só pelos caminhos da leva (`git add <caminho>`, nunca `git add -A`) | working tree corrigida e staged, suíte verde |
 | qualidade | sem skill: os verificadores do projeto; depois um script no scratchpad sobe o que der para subir (no Claude Code a skill `run` ajuda) e exercita os caminhos reais | contagem de verificações; falha causada pelo script conserta o script e reexecuta |
-| fechamento | só com a qualidade verde, a ordem de "O fechamento", abaixo: versão, segredos, commit squash local, limpeza dos branches, nota de evolução no tracker | um commit local só; na nota, as portas de mão única, o que mudou, o que a revisão pegou, o que não foi verificado e os tempos, previsto contra real |
+| fechamento | só com a qualidade verde, a ordem de "O fechamento", abaixo | um commit local só; na nota, as portas de mão única, o que mudou, o que a revisão pegou, o que não foi verificado e os tempos, previsto contra real |
 
 ## A execução: o modo e os modelos, já no documento
 
@@ -59,12 +56,12 @@ revisão** (os dois sub-agentes do `code-review` e o agente das correções). "O
 Siga o modo do documento mesmo que a tabela de tickets saia diferente da previsão: diga em uma
 linha, antes do implement, o modo e se a tabela confirmou a previsão, e a nota de evolução
 registra a diferença. Documento sem a seção: escolha o modo por "O modo", abaixo, com os modelos
-da sessão, e diga qual e por quê em uma linha. Nos dois casos, siga sem perguntar.
+da sessão, e diga qual e por quê em uma linha.
 
 ## A previsão de tempo
 
 Publicada a tabela do `to-tickets`, antes do implement, dê a cada ticket o perfil, a onda e, quando
-cabe, a previsão, que vão no marco `tickets` (`references/painel.md`) com o modo. **O tempo é o da
+cabe, a previsão. **O tempo é o da
 máquina**: o seu, com as ferramentas, os sub-agentes e os verificadores rodando, sem a espera pelo
 usuário, que o painel mede à parte — nunca o de um desenvolvedor humano escrevendo o código.
 
@@ -75,18 +72,14 @@ usuário, que o painel mede à parte — nunca o de um desenvolvedor humano escr
 3. a **previsão** do ticket o painel dá sozinho, pela mediana do perfil no modo da leva, do
    `time.md` do projeto. Mande a sua só quando o ticket tem um fato que os da base não tinham — um
    verificador a mais que roda por minutos, uma bateria inteira no portão —, com esse fato no
-   `motivo`; o painel recusa a previsão sem ele. Sem linha do perfil no modo na Calibração, que vem
+   `motivo`. Sem linha do perfil no modo na Calibração, que vem
    no resultado da `fase` `tickets`, parta da mediana do perfil em outro modo e diga que o fez; sem
-   `time.md`, mande a previsão de cada ticket e a da leva inteira, do `inicio` ao `fechamento`, em
-   minutos inteiros, pela conta do último parágrafo desta seção.
+   `time.md`, mande a previsão de cada ticket e a da leva inteira pela conta do último parágrafo
+   desta seção.
 
-O resultado do marco `tickets` devolve as previsões dos tickets e a da leva inteira, que o painel
-calcula pelas ondas; é a da leva que você diz ao usuário na linha do modo. Na entrada da fase
-`fechamento`, o painel grava a leva no `time.md` do vault (`<projeto>/Tempos/time.md`, pela
-ferramenta `tempos`; nunca no repositório), com o tempo e o custo de cada ticket, de cada fase, da
-conciliação de cada onda e da leva inteira, e refaz a Calibração sobre as levas mais recentes, sem o
-real contaminado. Linha que não serve mais — a leva que rodou com a máquina travada, ou as de antes
-de uma mudança no portão do ticket — se apaga do Registro à mão.
+A previsão da leva que o resultado do marco `tickets` traz é a que você diz ao usuário na linha do
+modo. Linha que não serve mais — a leva que rodou com a máquina travada, ou as de antes de uma
+mudança no portão do ticket — se apaga do Registro do `time.md` à mão.
 
 Sem o painel (Pi, Codex, Antigravity), a base é a seção `## Calibração` do `time.md`, que a
 `tempos` devolve (`pasta` = a raiz do repositório), e cada ticket prevê a mediana do perfil no
@@ -97,10 +90,7 @@ portão pesando mais que o código.
 
 ## O modo: o paralelismo que o acoplamento deixa
 
-Os modos que o seu harness oferece estão em "Modo do implement", na referência dele: workflow,
-sub-agents e inline no Claude Code; sub-agents no Codex com `multi_agent` e no Pi com
-`pi-subagents`; inline em todos. Em todos, cada ticket nasce numa worktree e só o `bloqueadoPor`
-separa ondas.
+Os modos que o seu harness oferece estão em "Modo do implement", na referência dele.
 
 O objetivo é o **máximo de paralelismo que a complexidade e o acoplamento dos tickets permitem**,
 não o máximo que o harness oferece. Pese três coisas na tabela de tickets (no interrogatório, na
@@ -156,8 +146,7 @@ portão booleano e as notas que passam de um ticket ao seguinte são os mesmos n
 os executa:
 
 - **workflow** (só no Claude Code): o esqueleto de `workflow-tickets.md`, sem
-  mudanças: em ondas, os tickets de cada onda juntos, um agente por worktree, e a conciliação ao
-  fim de cada onda.
+  mudanças.
 - **sub-agents**: a onda inteira dispara junta, um sub-agente por ticket ("Sub-agente" na
   referência do seu harness), no modelo do implement, cada um na sua worktree. O prompt de cada
   um é o preâmbulo mais as notas dos tickets já conciliados e, onde há painel, as linhas dos
@@ -165,7 +154,7 @@ os executa:
   devolve. O ticket cujos bloqueadores já pousaram todos no branch da leva parte da ponta atual
   dele sem esperar a onda anterior fechar — salvo quando a inteira tem parte pesada (o que o
   portão do ticket deixa de fora, como o e2e e as baterias, que rodam com a máquina livre): aí ele
-  espera a onda fechar. O workflow segue em ondas, com a barreira do esqueleto. A onda de um
+  espera a onda fechar. A onda de um
   branch só você mesmo pousa, pelas linhas do `conciliar()`, sem abrir sub-agente de conciliação.
   Nas outras, a conciliação não espera a onda fechar, onde o harness manda mensagem a um
   sub-agente ("Mensagem a um sub-agente" na referência dele): o primeiro ticket verde abre o
@@ -188,12 +177,8 @@ os executa:
   ponta do branch da leva: `git worktree add -b leva/<slug>-<n> <pasta> leva/<slug>`, com a pasta
   fora da working tree principal (o scratchpad, onde há). Dependência que o `.gitignore` deixa de
   fora (`node_modules`, venv) e a verificação pede se instala em cada worktree.
-- **Conciliação**, ao fim de cada onda, automática e sem perguntar nada: numa worktree do branch
-  da leva (`git worktree add <pasta> leva/<slug>`), cada ticket verde da onda pousa por um
-  `git merge --no-ff leva/<slug>-<n>`, e a verificação inteira roda uma vez, depois do último
-  pouso. O resto — quando o pouso dispensa a verificação rápida, os conflitos, os reparos, o
-  `bisect` e o branch que guarda o trabalho de cada ticket parado — é o prompt `conciliar()` de
-  `workflow-tickets.md`: no workflow e no sub-agents um agente o recebe, e no inline você segue as
+- **Conciliação**, ao fim de cada onda, automática e sem perguntar nada: o prompt `conciliar()`
+  de `workflow-tickets.md`; no workflow e no sub-agents um agente o recebe, e no inline você segue as
   linhas dele. A onda seguinte parte da ponta conciliada; ticket nunca é refeito porque a base
   mudou.
 - **Squash**, depois do implement, na working tree principal: antes, compare
@@ -229,14 +214,12 @@ Só com a qualidade verde, nesta ordem, na working tree principal:
    branch; worktree ou branch `leva/*` órfão de leva já fechada sai junto. A worktree de ticket
    parado que sobrou passa antes pelo que o `conciliar()` faz com os parados, e o
    `parado/<slug>-<n>` fica: é do usuário;
-6. onde há painel, o marco `fechamento` — depois do commit, que o hook `so_com_pedido` só libera
-   com a leva aberta. O resultado dele traz a tabela dos tempos, previsto contra real; o `time.md`
-   do vault a fase `fechamento` já gravou, e ele não o regrava;
+6. onde há painel, o marco `fechamento`, depois do commit;
 7. a nota de evolução no tracker, que abre com as **portas de mão única** da leva — o que é
    difícil de desfazer depois de entrar (migração de dado, chamada a serviço externo, mudança de
    segurança ou de permissão), cada uma com o ticket dela, ou a frase de que não há nenhuma —,
    porque é a parte que pede a leitura do usuário; e com a seção `## Tempos`: a tabela do
-   resultado do `fechamento` como veio, e uma frase sobre o maior desvio. Sem painel, a seção leva
+   resultado do `fechamento`, e uma frase sobre o maior desvio. Sem painel, a seção leva
    só as previsões. As falhas instáveis que os portões e as conciliações relataram vão nas
    Pendências, com o texto literal e o que rodava junto, para o projeto corrigir, e os
    `parado/<slug>-<n>` também, com o ticket de cada um.
