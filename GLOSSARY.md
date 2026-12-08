@@ -87,7 +87,7 @@ Um grill respondido na página da grill-tela, de qualquer projeto da máquina, c
 _Evitar_: sessão da tela, página do grill
 
 **Grill no painel**:
-Um grill na tela respondido no painel da leva do herdr-app, na aba Grill, uma questão por vez; é o mesmo grill da página da grill-tela, com o mesmo endereço, e fora do herdr-app segue na página.
+Um grill na tela respondido no painel da leva do herdr-app, na aba Grill, uma questão por vez, com a faixa de todas no topo e a revisão antes do envio; é o mesmo grill da página da grill-tela, com o mesmo endereço, e fora do herdr-app segue na página.
 _Evitar_: grill no mod, grill no herdr, grill no Faz
 
 **Grill no terminal**:

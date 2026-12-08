@@ -284,3 +284,6 @@ export function aplicarNoGrill(grill: Grill | null, m: Marco, agora: number): Ap
 
 // o grill que o Resumo mostra: o que o inicio da leva nao tirou de la
 export const naTela = (grill: Grill | null) => (grill && !grill.fora ? grill : null)
+// o Prompt do grill ja executado: a leva do documento dele comecou depois dele, aberta ou fechada; uma
+// leva velha do mesmo documento nao conta
+export const executadoPelaLeva = (leva: Leva | null, grill: Grill | null) => Boolean(leva && grill && leva.documento === grill.documento && !(leva.inicio! < grill.inicio))

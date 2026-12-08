@@ -5,16 +5,16 @@
 // quem alinha e cada superficie. Toda acao leva a key do botao ou do campo que o pane desenha para o
 // mesmo estado, e o clique volta so com ela. Puro.
 
-import type { Arvore, CodigoArquivo, CodigoBase, Git, GitAberto, GitArquivo, GitCommit, Grill, GrillNoPainel, RodadaDaTela, FinalDaTela, Leva, LevaAgente, LevaHistorico, LevaItem, LevaMedida, LevaTicket, UsoDoLoop, VistaDoChanges } from '../../../types/index.d.ts'
+import type { Arvore, CodigoArquivo, CodigoBase, Git, GitAberto, GitArquivo, GitCommit, Grill, GrillNoPainel, RodadaDaTela, FinalDaTela, QuestaoDaTela, Leva, LevaAgente, LevaHistorico, LevaItem, LevaMedida, LevaTicket, UsoDoLoop, VistaDoChanges } from '../../../types/index.d.ts'
 import { haQuanto } from './git.ts'
 import { ABAS, TRILHO, FASES_COM_ITENS, DO_AGENTE } from './vocabulario.ts'
 import type { Aba, Tokens } from './vocabulario.ts'
 import { duracao, dolares, porcento, tokens, prevista, daMaquina, verdes, custoDoItem, tokensDoItem, custoDaFase, ateResetar, somar, total, nomeDa, modeloCurto } from './formato.ts'
 import { alertas, vivo, semSaida, textoSemSaida, keyDeParar } from './alertas.ts'
-import { semSkill, naTela } from './marcos.ts'
+import { semSkill, naTela, executadoPelaLeva } from './marcos.ts'
 import { linhasDaArvore } from './arvore.ts'
 import { pedacos, ateOTeto } from './diff.ts'
-import { NAO_RESPOSTA, respDe, questaoAVista, adrMarcada } from './grill-tela.ts'
+import { NAO_RESPOSTA, respDe, questaoAVista, adrMarcada, recomendada } from './grill-tela.ts'
 
 // o estado do painel ja lido, campo a campo como o $.state o guarda (types/index.d.ts)
 export type EntradaDaVisao = {
@@ -33,6 +33,8 @@ export type EntradaDaVisao = {
   arvore: Arvore | null
   // as pastas abertas da arvore, com / no fim
   pastas: string[]
+  // as pastas fechadas no So alterados, que as abre todas
+  fechadas: string[]
   // o arquivo com o diff aberto na aba Codigo, um por vez
   aberto: string | null
   filtro: string
@@ -42,6 +44,8 @@ export type EntradaDaVisao = {
   ticketsAbertos: string[]
   // o resumo da aba Grill expandido no completo
   resumoAberto: boolean
+  // o Prompt da leva ja executada aberto no cartao dele
+  promptAberto: boolean
   // o grill no painel em curso (o do grill desta janela), com a rodada aberta ou a tela final e o rascunho
   grillNoPainel: GrillNoPainel | null
   // por loop: 'sessao' para o principal, o agentId para cada sub-agente
@@ -58,6 +62,8 @@ export type EntradaDaVisao = {
   emendar: boolean
   branchesAbertas: boolean
   novaBranch: string | null
+  // a aba Changes recarregando do git, depois de aberta ou de trocar de vista
+  atualizando: boolean
   // a raiz do workspace
   raiz: string
   agora: number
@@ -96,8 +102,9 @@ export type BarraDeAcao =
   | { tipo: 'prompt'; texto: string; clear: Acao & { key: 'grill:clear' }; executar: Acao & { key: 'grill:colar' }; tela?: Acao & { key: 'tela:abrir' } }
   // o arquivo aberto na aba Codigo (nome, a ultima parte do caminho), com as linhas somadas e tiradas
   | { tipo: 'diff'; caminho: string; nome: string; mais: number; menos: number; copiar: Acao & { key: `diff:copiar:${string}` }; descartar: Acao & { key: `diff:descartar:${string}` } }
-  // a rodada do grill no painel, na aba Grill: o Seguir no terminal, o Anterior e o Proxima, que na ultima questao e o Enviar
-  | { tipo: 'rodada'; texto: string; terminal: Acao & { key: 'rodada:terminal' }; anterior?: Acao & { key: 'rodada:anterior' }; proxima?: Acao & { key: 'rodada:proxima' }; enviar?: Acao & { key: 'rodada:enviar' } }
+  // a rodada do grill no painel, na aba Grill: o Seguir no terminal, o Anterior e o Proxima, que na
+  // ultima questao e o Revisar antes de enviar; na revisao, o Voltar as perguntas e o Enviar tudo ao agente
+  | { tipo: 'rodada'; texto: string; terminal: Acao & { key: 'rodada:terminal' }; anterior?: Acao & { key: 'rodada:anterior' }; proxima?: Acao & { key: 'rodada:proxima' }; revisar?: Acao & { key: 'rodada:revisar' }; voltar?: Acao & { key: 'rodada:voltar' }; enviar?: Acao & { key: 'rodada:enviar' } }
   // a tela final do grill no painel, na aba Grill: o Confirmo o entendimento e o Ajustar; com o ajuste aberto, o campo dele, o Enviar ajuste e o Cancelar; erro, a recusa do ultimo envio
   | { tipo: 'final'; texto: string; confirmar?: Acao & { key: 'final:confirmar' }; ajustar?: Acao & { key: 'final:ajustar' }; ajuste?: Campo<'final:ajuste'>; enviar?: Acao & { key: 'final:enviar-ajuste' }; cancelar?: Acao & { key: 'final:cancelar' }; erro?: string }
   // o grill com pergunta, ou com a tela final, aguardando, fora da aba Grill; abrir leva a ela
@@ -157,18 +164,33 @@ export type Resumo = {
 // resposta propria, a nota, as tres nao-respostas (a ligada e a da questao) e a mensagem a parte, que
 // nao fecha a rodada e chega ao agente com as respostas dela (o Enviar so com texto; enviada, depois de uma ir)
 export type OpcaoDaRodada = Acao & { key: `rodada:opcao:${number}`; descricao?: string; previa?: string; recomendada: boolean; marcada: boolean }
+// como esta a resposta de uma questao da rodada: a recomendada mantida, alterada pelo usuario (outra
+// opcao ou a resposta propria), a recomendada de uma questao ainda nao aberta, ou uma nao-resposta
+export type EstadoDaQuestao = 'mantida' | 'alterada' | 'a-ver' | 'nao'
+// uma questao na faixa do topo da rodada: o numero, o tema (o rotulo), a da vez e o estado da resposta
+export type QuestaoDaFaixa = Acao & { key: `rodada:ir:${number}`; n: number; atual: boolean; estado: EstadoDaQuestao; estadoTexto: string }
+// uma linha da revisao antes do envio: o tema (o rotulo), a pergunta, a resposta e o estado; o clique volta a questao
+export type LinhaDaRevisao = Acao & { key: `rodada:editar:${number}`; n: number; pergunta: string; resposta: string; estado: EstadoDaQuestao; estadoTexto: string }
+// o que abre os campos da questao: a resposta propria, a nota e a mensagem a parte
+export type AbrirCampo = Acao & { key: `rodada:abrir:${'propria' | 'nota' | 'texto'}`; ligado: boolean }
 export type RodadaDaVisao = {
   n: number
+  // a faixa com todas as questoes da rodada, que leva a qualquer uma
+  questoes: QuestaoDaFaixa[]
+  // a revisao aberta: o resumo e uma linha por questao; o Voltar e o Enviar ficam na barra de acao
+  revisao?: { texto: string; linhas: LinhaDaRevisao[] }
+  // os botoes que abrem os campos; o campo so aparece aberto, ou com texto
+  abrir: AbrirCampo[]
   // questao 1 de 3
   progresso: string
   tema: string
   pergunta: string
   contexto?: string
   opcoes: OpcaoDaRodada[]
-  propria: Campo<'rodada:propria'>
-  nota: Campo<'rodada:nota'>
+  propria: Campo<'rodada:propria'> & { aberto: boolean }
+  nota: Campo<'rodada:nota'> & { aberto: boolean }
   nao: (Acao & { key: `rodada:nao:${string}`; ligada: boolean })[]
-  aParte: { campo: Campo<'rodada:texto'>; enviar?: Acao & { key: 'rodada:enviar-texto' }; enviada?: string }
+  aParte: { aberto: boolean; campo: Campo<'rodada:texto'>; enviar?: Acao & { key: 'rodada:enviar-texto' }; enviada?: string }
   // a recusa do ultimo envio
   erro?: string
 }
@@ -205,9 +227,12 @@ export type GrillDaVisao = {
     // a rodada aberta do grill no painel, ou a tela final dele, respondidas aqui
     rodada?: RodadaDaVisao
     final?: FinalDaVisao
-    // a pagina do grill na grill-tela, enquanto ele nao tem o Prompt: com o Prompt, o Grill na tela
+    // a pagina do grill na grill-tela, enquanto o Prompt nao esta na barra: com ele, o Grill na tela
     // vai na barra de acao, e a key nunca entra duas vezes na mesma arvore
     tela?: Acao & { key: 'tela:abrir' }
+    // o Prompt da leva ja executada, fora da barra: o estado, o texto (so aberto), o Ver, o Copiar e o
+    // Executar de novo, que o cola na caixa como o Executar da barra
+    prompt?: { texto: string; estadoTexto: string; aberto: boolean; alternar: Acao & { key: 'grill:prompt' }; copiar: Acao & { key: 'grill:copiar-prompt' }; executar: Acao & { key: 'grill:colar' } }
   }
 }
 
@@ -272,8 +297,8 @@ export type LinhaDoCodigo = {
   aberta?: boolean
   // a pasta fechada com algum arquivo novo ou alterado dentro
   mexida?: boolean
-  // N novo, M alterado
-  marca?: 'N' | 'M'
+  // N novo, M alterado, ✓ mudado na sessao e ja commitado
+  marca?: 'N' | 'M' | '✓'
   mais?: number
   menos?: number
   aberto?: boolean
@@ -300,9 +325,12 @@ export type Codigo = {
   // Changes, e travada diz o porque
   vistas?: VistaDaBarra[]
   travada?: string
+  // a aba Changes recarregando do git: o texto ao lado das vistas
+  atualizando?: string
 }
 
-// a troca de vista da aba Changes: Alteracoes (com o numero de arquivos), Historico (com os por enviar) e Arvore
+// a troca de vista da aba Changes: Alteracoes (com o numero de arquivos), Historico (com os por enviar), Arvore e
+// Worktrees (com o numero das que nao sao a principal)
 export type VistaDaBarra = Acao & { key: `changes:vista:${VistaDoChanges}`; ligada: boolean; selo?: string }
 // um arquivo de um lado do commit: a caixa (Por, no de fora; Tirar, no de dentro) e o nome, que abre o
 // diff embaixo dele, um por vez; o aberto traz o diff em pedacos, o Copiar diff e, no de fora, o Descartar
@@ -327,11 +355,29 @@ export type ArquivoDoChanges = {
   descartar?: Acao & { key: `changes:descartar:${string}` }
 }
 export type SecaoDoChanges = { titulo: string; lado: GitArquivo['lado']; n: number; mais: number; menos: number; todos?: Acao & { key: 'changes:por-todos' | 'changes:tirar-todos' }; vazio?: string; arquivos: ArquivoDoChanges[] }
+// uma worktree na vista Worktrees: o nome (principal, ou o da pasta), o branch, o estado (limpa, 3
+// alterados, a pasta sumida), o Copiar caminho e, so na limpa que nao e a principal nem a da sessao, o
+// Remover; a sumida traz o Limpar registro, o git worktree prune
+export type WorktreeDaVisao = {
+  nome: string
+  caminho: string
+  branch: string
+  estado: string
+  atual: boolean
+  sumida: boolean
+  copiar: Acao & { key: `changes:wt-copiar:${string}` }
+  remover?: Acao & { key: `changes:wt-remover:${string}` }
+  limpar?: Acao & { key: 'changes:wt-prune' }
+}
 export type CommitDaVisao = { hash: string; assunto: string; quando: string; desfazer?: Acao & { key: 'changes:desfazer' } }
 export type Changes = {
   tipo: 'changes'
-  vista: 'alteracoes' | 'historico'
+  vista: 'alteracoes' | 'historico' | 'worktrees'
   vistas: VistaDaBarra[]
+  // recarregando do git: o texto ao lado das vistas
+  atualizando?: string
+  // na vista Worktrees, as do repositorio, a principal primeiro
+  worktrees: WorktreeDaVisao[]
   repositorio: string
   // o branch atual: o nome abre e fecha a lista dos locais, com o Trocar em cada um; as acoes (Fetch,
   // Pull e, nas Alteracoes, o Push e o Nova branch); com o Nova branch aberto, o campo do nome e o Criar.
@@ -388,6 +434,7 @@ export type Visao = {
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 // o Grill na tela, na barra (com o Prompt) ou no corpo da aba Grill (sem ele): nunca nos dois
 const GRILL_NA_TELA = { key: 'tela:abrir' as const, rotulo: 'Grill na tela' }
+const ATUALIZANDO = 'atualizando do git…'
 // a barra de uma porcentagem: o texto dela e a fracao, que para em 1
 const medidor = (p: number): Medidor => ({ texto: porcento(p), fracao: Math.min(1, p / 100) })
 // as linhas somadas e tiradas de todos os arquivos que a sessao mudou
@@ -422,7 +469,7 @@ export function visao(e: EntradaDaVisao): Visao {
   // curso trava o Changes (ela comita sozinha no fechamento): so a Arvore, com o diff da sessao
   const travada = Boolean(leva && !leva.fechada)
   const vista = travada ? 'arvore' : e.vistaChanges
-  const doCodigo = aba === 'codigo' ? (vista === 'arvore' ? { ...codigo(e), ...(travada ? { travada: 'a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar' } : { vistas: vistas(e) }) } : changes(e, vista)) : null
+  const doCodigo = aba === 'codigo' ? (vista === 'arvore' ? { ...codigo(e), ...(travada ? { travada: 'a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar' } : { vistas: vistas(e) }), ...(e.atualizando && { atualizando: ATUALIZANDO }) } : changes(e, vista)) : null
   const corpos = { resumo, grill: grillDaVisao, execucao, codigo: () => doCodigo!, uso }
   const daBarra = barra(e, aba, grill, doCodigo)
   return {
@@ -430,7 +477,8 @@ export function visao(e: EntradaDaVisao): Visao {
     aba,
     cabecalho: cabecalho(e, grill),
     abas: Object.entries(ABAS).map(([id, nome]) => {
-      const selo = id === 'execucao' && leva && leva.tickets.length > 0 ? `${verdes(leva)}/${leva.tickets.length}` : id === 'codigo' && e.codigo.length > 0 ? String(e.codigo.length) : undefined
+      const porCommitar = e.codigo.length - commitados(e).size
+      const selo = id === 'execucao' && leva && leva.tickets.length > 0 ? `${verdes(leva)}/${leva.tickets.length}` : id === 'codigo' && porCommitar > 0 ? String(porCommitar) : undefined
       return { id: id as Aba, nome, key: `aba:${id as Aba}`, ...(selo && { selo }) }
     }),
     barra: daBarra,
@@ -468,11 +516,12 @@ function barra(e: EntradaDaVisao, aba: Aba, grill: Grill | null, doCodigo: Codig
     executar: { key: 'grill:colar', rotulo: 'Executar' },
     ...(g.tela && { tela: GRILL_NA_TELA }),
   })
-  if (aba === 'grill' && e.grillNoPainel?.rodada) return barraDaRodada(e.grillNoPainel.rodada, e.grillNoPainel.questao)
+  if (aba === 'grill' && e.grillNoPainel?.rodada) return barraDaRodada(e.grillNoPainel, e.grillNoPainel.rodada)
   if (aba === 'grill' && e.grillNoPainel?.final) return barraDaFinal(e.grillNoPainel, e.grillNoPainel.final)
-  if (aba === 'grill' && e.grill?.linha) return prompt(e.grill)
+  // executado, o Prompt sai da barra para o cartao do corpo da aba
+  if (aba === 'grill' && e.grill?.linha && !executadoPelaLeva(e.leva, e.grill)) return prompt(e.grill)
   // o Changes: o commit nas Alteracoes, o Push no Historico quando ha o que enviar
-  const doChanges = doCodigo?.tipo === 'changes' && e.git && !e.git.semGit ? (doCodigo.vista === 'alteracoes' ? composer(e, e.git) : envio(e.git)) : null
+  const doChanges = doCodigo?.tipo === 'changes' && e.git && !e.git.semGit ? (doCodigo.vista === 'alteracoes' ? composer(e, e.git) : doCodigo.vista === 'historico' ? envio(e.git) : null) : null
   if (doChanges) return doChanges
   // so o aberto que o corpo da aba mostra: o que o filtro ou a pasta fechada escondeu nao tem barra
   const arquivo = doCodigo?.tipo === 'codigo' && doCodigo.linhas.some(l => l.aberto) && e.codigo.find(a => a.caminho === e.aberto)
@@ -581,15 +630,29 @@ function passada(l: LevaHistorico) {
 
 const DA_PERGUNTA = { respondida: 'respondida', 'sem-resposta': 'sem resposta', aguardando: 'aguardando' } as const
 
-function barraDaRodada(rodada: RodadaDaTela, questao: number): BarraDeAcao {
-  const { i, total } = questaoAVista(rodada, questao)
+function barraDaRodada(p: GrillNoPainel, rodada: RodadaDaTela): BarraDeAcao {
+  const { i, total } = questaoAVista(rodada, p.questao)
+  const terminal = { key: 'rodada:terminal' as const, rotulo: 'Seguir no terminal' }
+  if (p.revisao) {
+    const alteradas = rodada.questoes.filter((q, j) => estadoDaQuestao(p, q, j).estado === 'alterada').length
+    return { tipo: 'rodada', texto: `rodada ${rodada.rodada} · revisão · ${plural(alteradas, 'alterada', 'alteradas')} por você`, terminal, voltar: { key: 'rodada:voltar', rotulo: 'Voltar às perguntas' }, enviar: { key: 'rodada:enviar', rotulo: 'Enviar tudo ao agente' } }
+  }
   return {
     tipo: 'rodada',
     texto: `rodada ${rodada.rodada} · questão ${i + 1} de ${total}`,
-    terminal: { key: 'rodada:terminal', rotulo: 'Seguir no terminal' },
+    terminal,
     ...(i > 0 && { anterior: { key: 'rodada:anterior', rotulo: 'Anterior' } }),
-    ...(i < total - 1 ? { proxima: { key: 'rodada:proxima', rotulo: 'Próxima' } } : { enviar: { key: 'rodada:enviar', rotulo: `Enviar rodada ${rodada.rodada}` } }),
+    ...(i < total - 1 ? { proxima: { key: 'rodada:proxima', rotulo: 'Próxima' } } : { revisar: { key: 'rodada:revisar', rotulo: 'Revisar antes de enviar' } }),
   }
+}
+// a resposta de uma questao da rodada, como a faixa e a revisao a mostram
+const ESTADO_DA_QUESTAO = { mantida: '★ mantida', alterada: '✎ alterada', 'a-ver': '★ a ver' } as const
+function estadoDaQuestao(p: GrillNoPainel, q: QuestaoDaTela, j: number): { estado: EstadoDaQuestao; estadoTexto: string; resposta: string } {
+  const a = respDe(p.resp, q)
+  if (a.nao) return { estado: 'nao', estadoTexto: `· ${NAO_RESPOSTA[a.nao] ?? a.nao}`, resposta: NAO_RESPOSTA[a.nao] ?? a.nao }
+  const resposta = a.propria.trim() || q.opcoes[a.opcao ?? 0]?.rotulo || ''
+  const estado = a.propria.trim() || a.opcao !== recomendada(q) ? 'alterada' : j > (p.vistas ?? 0) ? 'a-ver' : 'mantida'
+  return { estado, estadoTexto: ESTADO_DA_QUESTAO[estado], resposta }
 }
 // de onde veio a escolha de uma decisao, nos textos da pagina da grill-tela
 const ORIGEM: Record<string, string> = { aceitou: 'recomendada aceita', ditou: 'ditada por você', agente: 'delegada ao agente' }
@@ -628,18 +691,36 @@ function rodadaDaVisao(p: GrillNoPainel, rodada: RodadaDaTela): RodadaDaVisao {
   const { i, q, total } = questaoAVista(rodada, p.questao)
   const a = respDe(p.resp, q)
   const dono = `${rodada.rodada}:${q.id}`
+  const estados = rodada.questoes.map((qq, j) => estadoDaQuestao(p, qq, j))
+  const alteradas = estados.filter(s => s.estado === 'alterada').length
+  // o campo com texto fica aberto; o vazio, so o que o usuario abriu
+  const aberto = (campo: 'propria' | 'nota' | 'texto', valor: string) => p.campo === campo || valor.trim() !== ''
   return {
     n: rodada.rodada,
+    questoes: rodada.questoes.map((qq, j) => ({ key: `rodada:ir:${j}` as const, rotulo: qq.cabecalho, n: j + 1, atual: !p.revisao && j === i, estado: estados[j]!.estado, estadoTexto: estados[j]!.estadoTexto })),
+    ...(p.revisao && {
+      revisao: {
+        texto: `${plural(total, 'resposta', 'respostas')}, ${plural(alteradas, 'alterada', 'alteradas')} por você. Clique numa para mudar: nada vai ao agente antes do Enviar.`,
+        linhas: rodada.questoes.map((qq, j) => ({ key: `rodada:editar:${j}` as const, rotulo: qq.cabecalho, n: j + 1, pergunta: qq.titulo, resposta: estados[j]!.resposta, estado: estados[j]!.estado, estadoTexto: estados[j]!.estadoTexto })),
+      },
+    }),
+    abrir: [
+      { key: 'rodada:abrir:propria', rotulo: 'Outra resposta', ligado: aberto('propria', a.propria) },
+      { key: 'rodada:abrir:nota', rotulo: 'Nota para o agente', ligado: aberto('nota', a.com) },
+      { key: 'rodada:abrir:texto', rotulo: 'Mensagem à parte', ligado: aberto('texto', p.texto) },
+    ],
     progresso: `questão ${i + 1} de ${total}`,
     tema: q.cabecalho,
     pergunta: q.titulo,
     ...(q.contexto && { contexto: q.contexto }),
-    opcoes: q.opcoes.map((o, j) => ({ key: `rodada:opcao:${j}` as const, rotulo: o.rotulo, ...(o.descricao && { descricao: o.descricao }), ...(o.previa && { previa: o.previa }), recomendada: Boolean(o.recomendada), marcada: a.opcao === j })),
+    // a previa so na opcao marcada: com todas, uma questao passava da altura da tela
+    opcoes: q.opcoes.map((o, j) => ({ key: `rodada:opcao:${j}` as const, rotulo: o.rotulo, ...(o.descricao && { descricao: o.descricao }), ...(o.previa && a.opcao === j && { previa: o.previa }), recomendada: Boolean(o.recomendada), marcada: a.opcao === j })),
     // as trocas entram so no dono da resposta propria: e o texto dela que a opcao e a nao-resposta limpam
-    propria: { key: 'rodada:propria', valor: a.propria, placeholder: 'ou escreva a sua resposta', dono: `${dono}:${p.trocas}` },
-    nota: { key: 'rodada:nota', valor: a.com, placeholder: 'o porquê, uma ressalva, um detalhe', dono },
+    propria: { key: 'rodada:propria', valor: a.propria, placeholder: 'ou escreva a sua resposta', dono: `${dono}:${p.trocas}`, aberto: aberto('propria', a.propria) },
+    nota: { key: 'rodada:nota', valor: a.com, placeholder: 'o porquê, uma ressalva, um detalhe', dono, aberto: aberto('nota', a.com) },
     nao: Object.entries(NAO_RESPOSTA).map(([marca, rotulo]) => ({ key: `rodada:nao:${marca}` as const, rotulo, ligada: a.nao === marca })),
     aParte: {
+      aberto: aberto('texto', p.texto),
       campo: { key: 'rodada:texto', valor: p.texto, placeholder: 'uma dúvida ou um recado ao agente', dono: String(p.enviadas) },
       ...(p.texto.trim() && { enviar: { key: 'rodada:enviar-texto' as const, rotulo: 'Enviar mensagem' } }),
       // a escuta guarda a mensagem e a entrega com as respostas, quando a rodada fecha
@@ -654,6 +735,7 @@ function grillDaVisao(e: EntradaDaVisao): GrillDaVisao {
   const g = e.grill
   if (!g) return { tipo: 'grill', historico, vazio: 'nenhum grill neste workspace: o /faz <pedido> abre um', grill: null }
   const { concluido, tempo, respondidas } = contaDoGrill(g, e.agora)
+  const executado = executadoPelaLeva(e.leva, g)
   const daLeva = e.leva?.resumo && e.leva.documento === g.documento ? e.leva : null
   const fonte = daLeva ?? g
   const expandido = e.resumoAberto && fonte.resumoCompleto != null
@@ -681,7 +763,18 @@ function grillDaVisao(e: EntradaDaVisao): GrillDaVisao {
       ...(resumo && { resumo }),
       ...(e.grillNoPainel?.rodada && { rodada: rodadaDaVisao(e.grillNoPainel, e.grillNoPainel.rodada) }),
       ...(e.grillNoPainel?.final && { final: finalDaVisao(e.grillNoPainel, e.grillNoPainel.final) }),
-      ...(g.tela && !g.linha && { tela: GRILL_NA_TELA }),
+      ...(g.tela && (!g.linha || executado) && { tela: GRILL_NA_TELA }),
+      ...(g.linha &&
+        executado && {
+          prompt: {
+            texto: g.linha,
+            estadoTexto: e.leva!.fechada ? 'executado · leva fechada' : 'executado · leva em curso',
+            aberto: e.promptAberto,
+            alternar: { key: 'grill:prompt', rotulo: e.promptAberto ? 'Recolher' : 'Ver' },
+            copiar: { key: 'grill:copiar-prompt', rotulo: 'Copiar' },
+            executar: { key: 'grill:colar', rotulo: 'Executar de novo' },
+          },
+        }),
     },
   }
 }
@@ -804,25 +897,34 @@ function diffAberto(diff: string) {
   return { diff: dentro, ...(fora > 0 && { diffCortado: `diff cortado em ${TETO_DO_DIFF} linhas, ${ficou} de fora: o Copiar diff leva o patch inteiro` }) }
 }
 
+// o que a sessao mudou e ja commitou: com o HEAD andado desde a base, o arquivo do diff da sessao que o
+// git status nao traz mais
+function commitados(e: EntradaDaVisao) {
+  const g = e.git
+  if (!g || g.semGit || !g.head || !e.base?.head || g.head === e.base.head) return new Set<string>()
+  const noStatus = new Set(caminhosDo(g))
+  return new Set(e.codigo.map(a => a.caminho).filter(c => !noStatus.has(c)))
+}
+
 function codigo(e: EntradaDaVisao): Codigo {
   const { arvore } = e
+  const jaCommitados = commitados(e)
   const alterados = new Set([...e.codigo.map(a => a.caminho), ...(arvore?.novos ?? []), ...(arvore?.mudados ?? [])])
   const ligado = e.soAlterados ?? e.codigo.length > 0
   const todos = arvore?.arquivos ?? []
   // o que a sessao apagou saiu do projeto, mas tem diff para abrir: a arvore inteira o leva junto
   const apagados = !ligado && arvore ? e.codigo.map(a => a.caminho).filter(c => !todos.includes(c)) : []
   const base = ligado ? [...alterados].sort() : apagados.length > 0 ? [...todos, ...apagados].sort() : todos
-  // no So alterados, as pastas dos alterados vem abertas
-  const abertas = ligado ? [...new Set(base.flatMap(c => c.split('/').slice(0, -1).map((_, i, p) => `${p.slice(0, i + 1).join('/')}/`)))] : e.pastas
+  // no So alterados, as pastas dos alterados vem abertas, menos as que o usuario fechou
+  const abertas = ligado ? [...new Set(base.flatMap(c => c.split('/').slice(0, -1).map((_, i, p) => `${p.slice(0, i + 1).join('/')}/`)))].filter(p => !e.fechadas.includes(p)) : e.pastas
   const termo = e.filtro.trim().toLowerCase()
   const cruas = termo ? base.filter(c => c.toLowerCase().includes(termo)).map(caminho => ({ caminho, nome: caminho, nivel: 0, pasta: false })) : linhasDaArvore(base, abertas)
   const linhas = cruas.map(({ caminho, nome, nivel, pasta }): LinhaDoCodigo => {
     if (pasta) {
       const aberta = abertas.includes(caminho)
-      // no So alterados a pasta vem sempre aberta: sem key, porque o clique nao teria o que mudar
-      return { caminho, nome, nivel, pasta, ...(!ligado && { key: `no:${caminho}` as const }), aberta, ...(!aberta && [...alterados].some(c => c.startsWith(caminho)) && { mexida: true }) }
+      return { caminho, nome, nivel, pasta, key: `no:${caminho}` as const, aberta, ...(!aberta && [...alterados].some(c => c.startsWith(caminho)) && { mexida: true }) }
     }
-    const marca = arvore?.novos.includes(caminho) ? 'N' : alterados.has(caminho) ? 'M' : undefined
+    const marca = jaCommitados.has(caminho) ? '✓' : arvore?.novos.includes(caminho) ? 'N' : alterados.has(caminho) ? 'M' : undefined
     const comDiff = e.codigo.find(a => a.caminho === caminho)
     if (!comDiff) return { caminho, nome, nivel, pasta, ...(marca && { marca }) }
     const aberto = e.aberto === caminho
@@ -845,7 +947,7 @@ function codigo(e: EntradaDaVisao): Codigo {
     tipo: 'codigo',
     repositorio: nomeDa(e.base?.raiz ?? e.raiz),
     semGit,
-    alteradosTexto: semBase ? `${plural(todos.length, 'arquivo', 'arquivos')} · ${semBase}` : `${plural(e.codigo.length, 'alterado', 'alterados')} de ${todos.length} arquivos`,
+    alteradosTexto: semBase ? `${plural(todos.length, 'arquivo', 'arquivos')} · ${semBase}` : `${plural(e.codigo.length, 'alterado', 'alterados')} de ${todos.length} arquivos${jaCommitados.size > 0 ? ` · ${jaCommitados.size} já ${jaCommitados.size === 1 ? 'commitado' : 'commitados'}` : ''}`,
     ...somadas(e.codigo),
     filtro: { key: 'arvore:filtro', valor: e.filtro, placeholder: 'filtrar pelo caminho' },
     soAlterados: { key: 'arvore:alterados', rotulo: 'Só alterados', ligado },
@@ -865,14 +967,16 @@ function vistas(e: EntradaDaVisao): VistaDaBarra[] {
     v('alteracoes', 'Alterações', git && git.arquivos.length > 0 && String(caminhosDo(git).length)),
     v('historico', 'Histórico', git?.upstream && git.frente > 0 && `↑${git.frente}`),
     v('arvore', 'Árvore'),
+    // as worktrees alem da principal, 0 sem nenhuma
+    v('worktrees', 'Worktrees', String((git?.worktrees ?? []).filter(w => !w.principal).length)),
   ]
 }
 
 // A aba Changes nas Alteracoes e no Historico, do git status lido: o branch com as acoes dele, os
 // arquivos nos dois lados do commit e os commits do branch
-function changes(e: EntradaDaVisao, vista: 'alteracoes' | 'historico'): Changes {
+function changes(e: EntradaDaVisao, vista: Changes['vista']): Changes {
   const { git } = e
-  const sem = { tipo: 'changes' as const, vista, vistas: vistas(e), secoes: [], porEnviar: [], enviados: [] }
+  const sem = { tipo: 'changes' as const, vista, vistas: vistas(e), ...(e.atualizando && { atualizando: ATUALIZANDO }), secoes: [], porEnviar: [], enviados: [], worktrees: [] }
   if (!git || git.semGit) return { ...sem, repositorio: nomeDa(e.raiz), vazio: git ? 'a sessão não está num repositório git, ou o git não rodou' : 'lendo o repositório…' }
   // o que ja estava mudado, ou solto, quando a sessao comecou
   const deAntes = new Set([...(e.base?.sujos ?? []), ...(e.base?.soltos ?? [])])
@@ -930,7 +1034,18 @@ function changes(e: EntradaDaVisao, vista: 'alteracoes' | 'historico'): Changes 
   // o Desfazer so no ultimo commit, e so enquanto ele nao foi enviado
   const commit = (c: GitCommit, i: number): CommitDaVisao => ({ hash: c.hash, assunto: c.assunto, quando: haQuanto(c.em, e.agora), ...(i === 0 && !c.enviado && { desfazer: { key: 'changes:desfazer', rotulo: 'Desfazer o commit' } }) })
   const commits = git.commits.map(commit)
-  const vazio = vista === 'alteracoes' ? git.arquivos.length === 0 && 'nenhuma alteração: o working tree está igual ao HEAD' : commits.length === 0 && 'nenhum commit ainda'
+  const worktrees = vista === 'worktrees' ? (git.worktrees ?? []).map((w): WorktreeDaVisao => ({
+    nome: w.principal ? 'principal' : nomeDa(w.caminho),
+    caminho: w.caminho,
+    branch: w.branch ?? 'HEAD destacado',
+    estado: w.sumida ? 'a pasta saiu do disco' : w.sujos == null ? '' : w.sujos === 0 ? 'limpa' : plural(w.sujos, 'alterado', 'alterados'),
+    atual: w.atual,
+    sumida: Boolean(w.sumida),
+    copiar: { key: `changes:wt-copiar:${w.caminho}`, rotulo: 'Copiar caminho' },
+    ...(!w.principal && !w.atual && w.sujos === 0 && { remover: { key: `changes:wt-remover:${w.caminho}` as const, rotulo: 'Remover' } }),
+    ...(w.sumida && { limpar: { key: 'changes:wt-prune' as const, rotulo: 'Limpar registro' } }),
+  })) : []
+  const vazio = vista === 'alteracoes' ? git.arquivos.length === 0 && 'nenhuma alteração: o working tree está igual ao HEAD' : vista === 'historico' ? commits.length === 0 && 'nenhum commit ainda' : worktrees.length === 0 && 'o git não listou as worktrees'
   return {
     ...sem,
     repositorio: nomeDa(git.raiz),
@@ -938,6 +1053,7 @@ function changes(e: EntradaDaVisao, vista: 'alteracoes' | 'historico'): Changes 
     secoes: vista === 'alteracoes' && git.arquivos.length > 0 ? [secao('Vão no commit', 'dentro', { key: 'changes:tirar-todos', rotulo: 'Tirar todos' }, 'nada escolhido ainda: ponha um arquivo de fora'), secao('Fora do commit', 'fora', { key: 'changes:por-todos', rotulo: 'Pôr todos' }, 'nada ficou de fora')] : [],
     porEnviar: vista === 'historico' ? commits.filter((_, i) => !git.commits[i]!.enviado) : [],
     enviados: vista === 'historico' ? commits.filter((_, i) => git.commits[i]!.enviado) : [],
+    worktrees,
     ...(vista === 'historico' && !git.upstream && git.branch && { semUpstream: `${git.branch} ainda sem upstream: nada foi enviado` }),
     ...(vazio && { vazio }),
   }

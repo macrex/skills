@@ -105,12 +105,14 @@ const base: EntradaDaVisao = {
   base: { raiz: 'D:/ws/skills-publico', commit: 'a724478', soltos: [] },
   codigo,
   arvore: { arquivos: [...codigo.map(a => a.caminho), ...outros], novos: ['hooks/painel/desenho/espelho.ts'], mudados: codigo.map(a => a.caminho).filter(c => !c.endsWith('espelho.ts')) },
+  fechadas: [],
   pastas: [],
   aberto: null,
   filtro: '',
   soAlterados: null,
   ticketsAbertos: [],
   resumoAberto: false,
+  promptAberto: false,
   grillNoPainel: null,
   uso: {
     sessao: { modelo: 'claude-fable-5-2', input_tokens: 38200, output_tokens: 21600, cache_read_input_tokens: 1000000, cache_creation_input_tokens: 60000 },
@@ -131,6 +133,7 @@ const base: EntradaDaVisao = {
   emendar: false,
   branchesAbertas: false,
   novaBranch: null,
+  atualizando: false,
   raiz: 'D:/ws/skills-publico',
   agora: AGORA,
 }
@@ -229,14 +232,16 @@ export const EXEMPLOS: Record<string, EntradaDaVisao> = {
   // cada aba com a leva em implement; o agente sem saida da o alerta da barra
   resumo: base,
   grill: { ...base, aba: 'grill' },
-  // o resumo do grill expandido no completo
-  'grill-expandido': { ...base, aba: 'grill', resumoAberto: true },
+  // o resumo do grill expandido no completo, e o Prompt da leva ja executada aberto no cartao dele
+  'grill-expandido': { ...base, aba: 'grill', resumoAberto: true, promptAberto: true },
   // a aba Grill com o grill em curso e a rodada na pagina da grill-tela: o Grill na tela vem no corpo
   'grill-tela': { ...base, aba: 'grill', leva: null, agentes: [], codigo: [], grill: { ...grillEmCurso, tela: grillNaTela.tela } },
-  // o grill no painel: a rodada aberta na aba Grill, uma questao por vez, com a barra dela; na ultima
-  // questao, com a nao-resposta ligada, a mensagem a parte escrita e o Enviar no lugar do Proxima
+  // o grill no painel: a rodada aberta na aba Grill, com a faixa das questoes e uma por vez, com a barra
+  // dela; na ultima questao, com a nao-resposta ligada, a mensagem a parte escrita e o Revisar antes de
+  // enviar no lugar do Proxima; e a revisao, com o Voltar e o Enviar tudo ao agente na barra
   'grill-rodada': { ...base, aba: 'grill', leva: null, agentes: [], codigo: [], grill: grillNoPainel, grillNoPainel: rodadaNoPainel },
-  'grill-rodada-ultima': { ...base, aba: 'grill', leva: null, agentes: [], codigo: [], grill: grillNoPainel, grillNoPainel: { ...rodadaNoPainel, questao: 2, texto: 'e os terminais remotos?', enviadas: 1, erro: 'a grill-tela não respondeu' } },
+  'grill-rodada-ultima': { ...base, aba: 'grill', leva: null, agentes: [], codigo: [], grill: grillNoPainel, grillNoPainel: { ...rodadaNoPainel, questao: 2, vistas: 2, texto: 'e os terminais remotos?', enviadas: 1, erro: 'a grill-tela não respondeu' } },
+  'grill-rodada-revisao': { ...base, aba: 'grill', leva: null, agentes: [], codigo: [], grill: grillNoPainel, grillNoPainel: { ...rodadaNoPainel, questao: 2, vistas: 2, revisao: true } },
   // a tela final do grill no painel, para confirmar; e com o campo do ajuste aberto e escrito, depois de um envio recusado
   'grill-final': { ...base, aba: 'grill', leva: null, agentes: [], codigo: [], grill: grillNaFinal, grillNoPainel: finalNoPainel },
   'grill-final-ajuste': { ...base, aba: 'grill', leva: null, agentes: [], codigo: [], grill: grillNaFinal, grillNoPainel: { ...finalNoPainel, ajuste: 'A máquina remota entra, sim: é o meu caso de todo dia.', erro: 'a grill-tela não respondeu' } },
@@ -276,6 +281,22 @@ export const EXEMPLOS: Record<string, EntradaDaVisao> = {
   'changes-branches': { ...semLeva, branchesAbertas: true, novaBranch: 'changes-completo' },
   // o Historico, com os dois commits por enviar e o Push na barra
   'changes-historico': { ...semLeva, vistaChanges: 'historico' },
+  // as Worktrees recarregando do git: a principal, a da sessao com dois alterados, uma limpa (com o
+  // Remover) e uma que saiu do disco (com o Limpar registro)
+  'changes-worktrees': {
+    ...semLeva,
+    vistaChanges: 'worktrees',
+    atualizando: true,
+    git: {
+      ...git,
+      worktrees: [
+        { caminho: 'D:/ws/skills-publico', branch: 'main', principal: true, atual: false, sujos: 0 },
+        { caminho: 'D:/ws/skills-publico/.claude/worktrees/leva-t1', branch: 'leva/t1-grill', principal: false, atual: true, sujos: 2 },
+        { caminho: 'D:/ws/skills-publico/.claude/worktrees/leva-t2', branch: 'leva/t2-changes', principal: false, atual: false, sujos: 0 },
+        { caminho: 'D:/ws/skills-publico/.claude/worktrees/leva-t0', branch: 'leva/t0-antiga', principal: false, atual: false, sumida: true },
+      ],
+    },
+  },
   uso: { ...base, aba: 'uso' },
   // a barra em cada estado
   'barra-prompt': { ...base, leva: null, agentes: [], codigo: [], grill: grillNaTela },

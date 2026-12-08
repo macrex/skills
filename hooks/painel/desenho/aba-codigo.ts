@@ -1,8 +1,8 @@
 // A aba Codigo: o diff da sessao e a arvore do projeto numa aba so, desenhados da visao. No topo, o
 // repositorio, alterados de total e as linhas somadas e tiradas; embaixo, o campo do filtro e o So
 // alterados; depois a arvore, com a pasta que abre e fecha no clique (a fechada com mudanca dentro
-// leva o ponto; no So alterados ela vem sempre aberta e e so texto) e, no arquivo mudado, as linhas
-// dele e a marca a direita: N no novo, em verde, M no alterado, em amarelo. O arquivo com diff e o
+// leva o ponto; no So alterados ela vem aberta) e, no arquivo mudado, as linhas
+// dele e a marca a direita: N no novo, em verde, M no alterado, em amarelo, e ✓ no ja commitado, em verde. O arquivo com diff e o
 // botao › nome, que abre o diff embaixo dele, um por vez; o Copiar diff e o Descartar do aberto ficam
 // na barra de acao. Com o filtro, a arvore da lugar a lista plana dos caminhos que casam
 
@@ -13,7 +13,7 @@ import type { Acoes, Primitivas } from './primitivas.ts'
 export function abaCodigo({ Box, Text, Button, Input, tela, cartao, apagado, botao, diffDe, vistasDe }: Primitivas, c: Codigo, acoes: Acoes) {
   const vazio = c.vazio != null && apagado(c.vazio)
   // a Arvore da aba Changes: a troca de vista em cima; na leva em curso, o porque do Changes travado
-  const topoDaAba = c.vistas ? vistasDe(c.vistas) : c.travada && h(Text, { color: AMARELO }, c.travada)
+  const topoDaAba = c.vistas ? vistasDe(c.vistas, c.atualizando) : c.travada && h(Text, { color: AMARELO }, c.travada)
   if (c.semGit) return tela(topoDaAba, cartao(null, vazio))
   const somadas = (mais: number, menos: number) => [h(Text, { color: VERDE }, `+${mais}`), ' ', h(Text, { color: VERMELHO }, `-${menos}`)]
   // sem lugar para os dois lados, as linhas somadas e tiradas descem para a linha de baixo
@@ -40,8 +40,7 @@ export function abaCodigo({ Box, Text, Button, Input, tela, cartao, apagado, bot
       return h(
         Box,
         { gap: 2 },
-        // no So alterados a pasta vem sem key: sempre aberta, e so texto
-        l.key ? h(Button, { key: l.key, plain: true, label: nome, onPress: () => acoes.alternarPasta(l.caminho) }) : h(Text, { color: TEXTO }, nome),
+        l.key ? h(Button, { key: l.key, plain: true, label: nome, onPress: () => acoes.alternarPasta(l.caminho, ligado) }) : h(Text, { color: TEXTO }, nome),
         l.mexida && h(Text, { color: AMARELO }, '•'),
       )
     }
@@ -49,7 +48,7 @@ export function abaCodigo({ Box, Text, Button, Input, tela, cartao, apagado, bot
       ? h(Box, {}, h(Text, {}, recuo(l.nivel)), h(Button, { key: l.key, plain: true, label: `${l.aberto ? '⌄' : '›'} ${l.nome}`, onPress: () => acoes.alternarDiff(l.caminho) }))
       : h(Text, { color: TEXTO }, `${recuo(l.nivel)}  ${l.nome}`)
     if (!l.marca) return nome
-    const marca = h(Text, { color: l.marca === 'N' ? VERDE : AMARELO, bold: true }, l.marca)
+    const marca = h(Text, { color: l.marca === 'M' ? AMARELO : VERDE, bold: true }, l.marca)
     // as linhas so vem no arquivo com diff
     const direita = l.mais != null && l.menos != null ? h(Text, {}, ...somadas(l.mais, l.menos), '  ', marca) : marca
     const linha = h(Box, { justifyContent: 'space-between', columnGap: 2 }, nome, direita)

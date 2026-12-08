@@ -817,6 +817,8 @@ describe('painel da leva', () => {
     on('prompt.fill', ($, e) => { if (!caixa) return { isFilled: false }; colados.push(e.text); return { isFilled: true } })
     const comandos: string[] = []
     on('command.run', ($, e) => { comandos.push(e.command); return { text: '' } })
+    let copiado = ''
+    on('ui.copy', ($, e) => { copiado = e.text; return { value: { isCopied: true } } })
     on('tool.call', { tool: 'AskUserQuestion' }, ($, e) => ({
       result: { questions: e.questions, answers: { 'Onde guardar o estado?': '$.store' } },
     }) as never)
@@ -859,7 +861,19 @@ describe('painel da leva', () => {
     expect(await quadro(ui)).toMatch(/^Leva {2}0s\ndoc das abas {2}spec · em curso\n/)
     await ui.press({ key: 'aba:grill' })
     expect(await ui.find({ type: 'Text', text: /^Onde guardar o estado\?$/ })).toBeDefined()
-    expect(await ui.find({ type: 'Code' })).toBeDefined()
+    // executado pela leva, o Prompt sai da barra para um cartao recolhido, com o Ver, o Copiar e o Executar de novo
+    expect(await quadro(ui)).not.toMatch(/^Prompt {2}\[ Clear \]/m)
+    expect(await quadro(ui)).toMatch(/^Prompt da leva {2}executado · leva em curso {2}\[ Ver \] {2}\[ Copiar \] {2}\[ Executar de novo \]$/m)
+    expect(await ui.find({ type: 'Code' })).toBeUndefined()
+    await ui.press({ key: 'grill:prompt' })
+    expect((await ui.find({ type: 'Code' }))?.props.source).toBe('/faz leva doc das abas até o fim\n— sem commitar nada.')
+    await ui.press({ key: 'grill:copiar-prompt' })
+    expect(copiado).toBe('/faz leva doc das abas até o fim\n— sem commitar nada.')
+    expect(toasts).toContain('Prompt copiado')
+    caixa = true
+    colados.length = 0
+    await ui.press({ key: 'grill:colar' })
+    expect(colados).toEqual(['/faz leva doc das abas até o fim\n— sem commitar nada.'])
 
     expect((await marco({ marco: 'linha' })).deny).toMatch(/linha/)
   })
@@ -1763,7 +1777,11 @@ describe('painel da leva', () => {
     expect(q).toContain('[ ◉ Servidor local ]')
     expect(q).toContain('questão 1 de 2')
     // a nota e independente; a resposta propria com texto desmarca a opcao, e vazia devolve a recomendada
+    // os campos vem recolhidos: o botao abre, e o com texto fica aberto
+    expect(await ui.find({ type: 'Input', key: 'rodada:nota' })).toBeUndefined()
+    await ui.press({ key: 'rodada:abrir:nota' })
     await ui.input({ key: 'rodada:nota', text: 'só no fim', kind: 'change' })
+    await ui.press({ key: 'rodada:abrir:propria' })
     await ui.input({ key: 'rodada:propria', text: 'Os dois', kind: 'change' })
     q = await tela()
     expect(q).toContain('[ ○ Servidor local ]')
@@ -1777,8 +1795,9 @@ describe('painel da leva', () => {
     q = await tela()
     expect(q).toContain('rodada 1 · questão 2 de 2')
     expect(q).toContain('[ Anterior ]')
-    expect(q).toContain('[ Enviar rodada 1 ]')
+    expect(q).toContain('[ Revisar antes de enviar ]')
     expect(q).not.toContain('[ Próxima ]')
+    expect(q).not.toContain('[ Enviar tudo ao agente ]')
     expect(q).toContain('[ ◉ No início ★ ]')
     // a nao-resposta desmarca a opcao, e o segundo clique nela volta a recomendada
     await ui.press({ key: 'rodada:nao:adiado' })
@@ -1796,6 +1815,7 @@ describe('painel da leva', () => {
 
     // a mensagem a parte vai ao agente e a rodada segue aberta
     expect(await tela()).not.toContain('[ Enviar mensagem ]')
+    await ui.press({ key: 'rodada:abrir:texto' })
     await ui.input({ key: 'rodada:texto', text: 'e o prazo?', kind: 'change' })
     await ui.press({ key: 'rodada:enviar-texto' })
     expect(g.posts).toEqual([{ rota: 'respostas', corpo: { tipo: 'texto', texto: 'e o prazo?' } }])
@@ -1803,6 +1823,16 @@ describe('painel da leva', () => {
     expect(q).toContain('mensagem guardada: vai ao agente com as respostas desta rodada')
     expect(q).toContain('questão 2 de 2')
 
+    // a revisao: cada questao com a resposta e o estado, e o Voltar e o Enviar na barra; o clique numa volta a ela
+    await ui.press({ key: 'rodada:revisar' })
+    q = await tela()
+    expect(q).toContain('rodada 1 · revisão · 1 alterada por você')
+    expect(q).toMatch(/\[ Voltar às perguntas \] {2}\[ Enviar tudo ao agente \]/)
+    expect(q).toMatch(/Revise antes de enviar\n2 respostas, 1 alterada por você\. Clique numa para mudar: nada vai ao agente antes do Enviar\.\n\[ 1 Transporte \] {2}✎ alterada\nComo o agente e a tela conversam\?\nOs dois\n\[ 2 Momento \] {2}· Decida você\nQuando a tela abre\?\nDecida você/)
+    await ui.press({ key: 'rodada:editar:0' })
+    expect(await tela()).toContain('questão 1 de 2')
+    await ui.press({ key: 'rodada:ir:1' })
+    await ui.press({ key: 'rodada:revisar' })
     // a recusa do servidor aparece na aba, e a rodada segue aberta
     g.tela.recusa = 'Q2 sem marca: escolha uma opção ou escreva a sua resposta'
     await ui.press({ key: 'rodada:enviar' })
@@ -1861,39 +1891,44 @@ describe('painel da leva', () => {
     })
     // a digitacao e o clique do mod chegam pela pedidos.json, na ordem
     const pedir = (...fila: Record<string, unknown>[]) => { g.herdr.arquivos[`${g.herdr.dir}/pedidos.json`] = JSON.stringify({ fila }) }
+    // o campo recolhido: o mod o abre, e a digitacao vem depois de ele aparecer
+    pedir({ id: 4, key: 'rodada:abrir:nota', tipo: 'press' })
+    await visao()
     pedir({ id: 5, key: 'rodada:nota', tipo: 'input', texto: 'nota do mod' }, { id: 6, key: 'rodada:opcao:1', tipo: 'press' }, { id: 7, key: 'rodada:proxima', tipo: 'press' })
     v = await visao()
     // o campo da nota passa a ser de outra questao: o dono muda, e o mod troca o texto dele na hora
     expect(v.corpo.grill.rodada).toMatchObject({ progresso: 'questão 2 de 2', pergunta: 'Segunda?', nota: { valor: '', dono: '1:Q2' } })
-    expect(v.barra).toMatchObject({ tipo: 'rodada', anterior: { key: 'rodada:anterior' }, enviar: { key: 'rodada:enviar', rotulo: 'Enviar rodada 1' } })
+    expect(v.barra).toMatchObject({ tipo: 'rodada', anterior: { key: 'rodada:anterior' }, revisar: { key: 'rodada:revisar', rotulo: 'Revisar antes de enviar' } })
     expect(v.barra.proxima).toBeUndefined()
     pedir({ id: 8, key: 'rodada:anterior', tipo: 'press' })
     v = await visao()
     expect(v.corpo.grill.rodada).toMatchObject({ pergunta: 'Primeira?', nota: { valor: 'nota do mod' }, opcoes: [{ marcada: false }, { marcada: true }] })
     // a opcao clicada limpa a resposta propria que o usuario acabou de digitar: o dono desse campo muda,
     // e o mod troca o texto dele sem esperar o prazo da digitacao; o da nota, que a regra nao toca, fica
-    pedir({ id: 9, key: 'rodada:propria', tipo: 'input', texto: 'outra coisa' })
+    pedir({ id: 9, key: 'rodada:abrir:propria', tipo: 'press' })
+    await visao()
+    pedir({ id: 10, key: 'rodada:propria', tipo: 'input', texto: 'outra coisa' })
     expect((await visao()).corpo.grill.rodada).toMatchObject({ propria: { valor: 'outra coisa', dono: '1:Q1:0' }, nota: { dono: '1:Q1' } })
-    pedir({ id: 10, key: 'rodada:opcao:0', tipo: 'press' })
+    pedir({ id: 11, key: 'rodada:opcao:0', tipo: 'press' })
     expect((await visao()).corpo.grill.rodada).toMatchObject({ propria: { valor: '', dono: '1:Q1:1' }, nota: { valor: 'nota do mod', dono: '1:Q1' } })
     // a nao-resposta tambem; a que nao acha texto para limpar nao mexe no dono
-    pedir({ id: 11, key: 'rodada:nao:adiado', tipo: 'press' })
+    pedir({ id: 12, key: 'rodada:nao:adiado', tipo: 'press' })
     expect((await visao()).corpo.grill.rodada.propria.dono).toBe('1:Q1:1')
     // fora da aba Grill, a barra avisa do grill aguardando
-    pedir({ id: 12, key: 'aba:resumo', tipo: 'press' })
+    pedir({ id: 13, key: 'aba:resumo', tipo: 'press' })
     expect((await visao()).barra).toMatchObject({ tipo: 'grill' })
-    pedir({ id: 13, key: 'aba:grill', tipo: 'press' })
+    pedir({ id: 14, key: 'aba:grill', tipo: 'press' })
     await visao()
 
     // o Seguir no terminal pede confirmacao, como a pagina: sem ela, nada vai a grill-tela e a rodada fica
-    pedir({ id: 14, key: 'rodada:terminal', tipo: 'press' })
+    pedir({ id: 15, key: 'rodada:terminal', tipo: 'press' })
     v = await visao()
     expect(confirmacoes).toEqual(['Seguir no terminal? A próxima rodada vai ao terminal, e o painel para de receber perguntas.'])
     expect(g.posts).toEqual([])
     expect(v.barra).toMatchObject({ tipo: 'rodada' })
     // confirmado, ele avisa a grill-tela, e a escuta devolve a rodada ao dialogo
     escolha = 'Seguir no terminal'
-    pedir({ id: 15, key: 'rodada:terminal', tipo: 'press' })
+    pedir({ id: 16, key: 'rodada:terminal', tipo: 'press' })
     await visao()
     v = await visao()
     expect(g.posts.at(-1)).toEqual({ rota: 'cli', corpo: {} })
@@ -2682,6 +2717,7 @@ describe('painel da leva', () => {
     await marco({ marco: 'inicio', documento: 'doc' })
     stdout = 'rode /macrex-skills:faz leva outro doc até o fim.'
     await $.tool.call({ tool: 'Bash', command: localizador } as never)
+    await ui.press({ key: 'grill:prompt' })
     expect((await ui.find({ type: 'Code' }))?.props.source).toBe(PROMPT)
   })
 
@@ -4399,9 +4435,9 @@ describe('painel da leva', () => {
     // o selo da aba e o topo contam o arquivo mudado, com as linhas dele; a sessao ja mudou um
     // arquivo, entao o So alterados vem ligado: so ele, na pasta aberta, com as linhas e a marca M
     expect(await ui.find({ type: 'Button', text: /^Changes 1$/ })).toBeDefined()
-    expect(await quadro(ui)).toMatch(/\na {2}1 alterado de 2 arquivos {2}\+2 -1\n\[ ✓ Só alterados \]\n {2}▾ hooks\/\n {6}\[ › register\.js \] {2}\+2 -1 {2}M$/)
-    // ali a pasta vem sempre aberta e e so texto: nao ha clique que a feche
-    expect(await ui.find({ key: 'no:hooks/' })).toBeUndefined()
+    expect(await quadro(ui)).toMatch(/\na {2}1 alterado de 2 arquivos {2}\+2 -1\n\[ ✓ Só alterados \]\n\[ {3}▾ hooks\/ \]\n {6}\[ › register\.js \] {2}\+2 -1 {2}M$/)
+    // ali a pasta vem aberta, e o clique a fecha
+    expect(await ui.find({ type: 'Button', key: 'no:hooks/' })).toBeDefined()
     expect(await ui.find({ type: 'Code' })).toBeUndefined()
     // o velho.txt, solto desde antes, nao e alterado: so a arvore inteira o mostra, sem marca
     await ui.press({ key: 'arvore:alterados' })
@@ -4481,7 +4517,7 @@ describe('painel da leva', () => {
     (await ui.find({ type: 'Text', text: nome }))?.props.color
   // as marcas da arvore, na ordem, cada uma com a cor
   const marcasDe = async (ui: { findAll: (m: object) => Promise<{ text: string; props: Record<string, unknown> }[]> }) =>
-    (await ui.findAll({ type: 'Text', text: /^[NM]$/ })).map(m => [m.text, m.props.color])
+    (await ui.findAll({ type: 'Text', text: /^[NM✓]$/ })).map(m => [m.text, m.props.color])
 
   test('a aba Codigo mostra a arvore do projeto e abre e fecha as pastas; o arquivo sem mudanca e so texto, o novo leva a marca N e o alterado a M', async ($, on) => {
     const { sessao } = mundo($, on)
@@ -4540,6 +4576,24 @@ describe('painel da leva', () => {
     expect(await quadro(ui)).toMatch(/\[ {3}▾ docs\/ \]\n {6}novo\.md {2}N\n\[ {3}▾ hooks\/ \]\n {6}painel\.test\.ts\n {6}register\.js {2}M\n/)
     expect(await marcasDe(ui)).toEqual([['N', COR.novo], ['M', COR.mudado]])
     expect(await corDe(ui, /painel\.test\.ts$/)).toBe(COR.igual)
+  })
+
+  test('no So alterados, as pastas vem abertas, e o clique nelas fecha e abre de novo; a fechada leva o ponto, e a arvore inteira guarda as suas', async ($, on) => {
+    const { sessao } = mundo($, on)
+    const { git } = repo(on)
+    git.mudados = ['hooks/register.js']
+    git.diff = 'diff --git a/hooks/register.js b/hooks/register.js\n--- a/hooks/register.js\n+++ b/hooks/register.js\n@@ -1,1 +1,1 @@\n-a\n+b\n'
+    await sessao()
+    const ui = await $.ui.mount(PANE)
+    await naArvore(ui)
+    expect(await quadro(ui)).toMatch(/\n\[ ✓ Só alterados \]\n\[ {3}▾ hooks\/ \]\n {6}\[ › register\.js \] {2}\+1 -1 {2}M$/)
+    await ui.press({ key: 'no:hooks/' })
+    expect(await quadro(ui)).toMatch(/\n\[ ✓ Só alterados \]\n\[ {3}▸ hooks\/ \] {2}•$/)
+    await ui.press({ key: 'no:hooks/' })
+    expect(await quadro(ui)).toMatch(/\n\[ ✓ Só alterados \]\n\[ {3}▾ hooks\/ \]\n {6}\[ › register\.js \]/)
+    // a arvore inteira tem as pastas dela: a hooks/ segue fechada ali
+    await ui.press({ key: 'arvore:alterados' })
+    expect(await quadro(ui)).toMatch(/\n\[ Só alterados \]\n\[ {3}▸ hooks\/ \] {2}•\n/)
   })
 
   test('o clique no nome do arquivo alterado abre embaixo o diff dele, e a barra de acao fala dele; as linhas e a marca N ou M ficam a direita; abrir outro fecha o anterior; o arquivo sem mudanca nao abre nada', async ($, on) => {
@@ -4688,7 +4742,7 @@ describe('painel da leva', () => {
     // a base: o README da working tree fica fora do diff
     await naArvore(ui)
     expect(await ui.find({ type: 'Button', text: /^Changes 2$/ })).toBeDefined()
-    expect(await quadro(ui)).toMatch(/\na {2}2 alterados de 3 arquivos {2}\+2 -1\n\[ ✓ Só alterados \]\n {2}▾ hooks\/\n {6}\[ › conciliado\.js \] {2}\+1 -0 {2}N\n {6}\[ › register\.js \] {2}\+1 -1 {2}M$/)
+    expect(await quadro(ui)).toMatch(/\na {2}2 alterados de 3 arquivos {2}\+2 -1\n\[ ✓ Só alterados \]\n\[ {3}▾ hooks\/ \]\n {6}\[ › conciliado\.js \] {2}\+1 -0 {2}N\n {6}\[ › register\.js \] {2}\+1 -1 {2}M$/)
     expect(await marcasDe(ui)).toEqual([['N', COR.novo], ['M', COR.mudado]])
     // na arvore inteira, a do branch, o README sem mudanca e so texto
     await ui.press({ key: 'arvore:alterados' })
@@ -4792,7 +4846,7 @@ describe('painel da leva', () => {
     await sessao()
     const ui = await $.ui.mount(PANE)
     await naArvore(ui)
-    expect(await quadro(ui)).toMatch(/\n━+\n\[ Alterações \] {2}\[ Histórico \] {2}\[ Árvore \]\na sessão não está num repositório git, ou o git não rodou: não há com o que comparar$/)
+    expect(await quadro(ui)).toMatch(/\n━+\n\[ Alterações \] {2}\[ Histórico \] {2}\[ Árvore \] {2}\[ Worktrees 0 \]\na sessão não está num repositório git, ou o git não rodou: não há com o que comparar$/)
     expect(await ui.find({ type: 'Input' })).toBeUndefined()
   })
 
@@ -4836,12 +4890,18 @@ describe('painel da leva', () => {
       status: ['# branch.oid 1111111', '# branch.head main', '# branch.upstream origin/main', '# branch.ab +1 -0', '1 M. N... 100644 100644 100644 1 1 hooks/a.ts', '1 .M N... 100644 100644 100644 1 1 README.md', '? novo.md'],
       rodados: [] as string[],
       falha: '',
+      // o git worktree list --porcelain -z; vazio, o git que nao listou
+      worktrees: '',
+      // os arquivos sujos de cada worktree, pela pasta
+      sujos: {} as Record<string, string[]>,
     }
     const HEAD = 'a'.repeat(40)
     on('process.run', ($, e) => {
       const a = e.argv.join(' ')
       const ok = (stdout = '', exitCode = 0, stderr = '') => ({ value: { exitCode, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false } })
-      if (/ (add|restore|rm|commit|switch|push|fetch|pull|reset|clean|check-ref-format)( |$)/.test(a)) {
+      if (/worktree list --porcelain -z/.test(a)) return ok(g.worktrees)
+      if (/status --porcelain -z/.test(a)) return ok((g.sujos[e.init?.cwd ?? ''] ?? []).map(c => ` M ${c}\0`).join(''))
+      if (/ (add|restore|rm|commit|switch|push|fetch|pull|reset|clean|check-ref-format|worktree)( |$)/.test(a)) {
         const comando = a.replace('git -c core.quotePath=false ', '')
         g.rodados.push(comando)
         return g.falha && comando.startsWith(g.falha) ? ok('', 1, 'fatal: deu ruim\nmais detalhe') : ok()
@@ -4872,11 +4932,44 @@ describe('painel da leva', () => {
     const ui = await $.ui.mount(PANE)
     await ui.press({ key: 'aba:codigo' })
     const q = await quadro(ui)
-    expect(q).toMatch(/\n━+\n\[ Escrever com IA \] {2}\[ Emendar o último commit \] {2}escreva a mensagem do commit\n\[ Alterações 3 \] {2}\[ Histórico ↑1 \] {2}\[ Árvore \]\n/)
+    expect(q).toMatch(/\n━+\n\[ Escrever com IA \] {2}\[ Emendar o último commit \] {2}escreva a mensagem do commit\n\[ Alterações 3 \] {2}\[ Histórico ↑1 \] {2}\[ Árvore \] {2}\[ Worktrees 0 \]\n/)
     expect(q).toMatch(/\n\[ main ▾ \] {2}origin\/main {2}↑1 ↓0\n\[ Fetch \] {2}\[ Pull \] {2}\[ Push 1 \] {2}\[ Nova branch \]\n/)
     expect(q).toMatch(/\nVão no commit 1 {2}\+3 -1 {2}\[ Tirar todos \]\n\[ Tirar \] {2}\[ › hooks\/a\.ts \] {2}\+3 -1 {2}M\n/)
     expect(q).toMatch(/\nFora do commit 2 {2}\+7 -0 {2}\[ Pôr todos \]\n\[ Pôr \] {2}\[ › README\.md \] {2}\+2 -0 {2}M\n\[ Pôr \] {2}\[ › novo\.md \] {2}\+5 -0 {2}N$/)
     expect(await ui.find({ type: 'Input', key: 'changes:mensagem' })).toBeDefined()
+  })
+
+  test('a aba Changes recarrega o git a cada abertura e troca de vista, dizendo que atualiza; a vista Worktrees lista as do repositorio com o estado, o Copiar caminho, o Remover da limpa e o Limpar registro da que sumiu', async ($, on) => {
+    const { sessao, toasts } = mundo($, on)
+    const g = repoDoChanges(on)
+    const wt = (caminho: string, branch: string | null, ...resto: string[]) => [`worktree ${caminho}`, 'HEAD ' + 'b'.repeat(40), branch ? `branch refs/heads/${branch}` : 'detached', ...resto, ''].map(c => `${c}\0`).join('')
+    g.worktrees = wt('D:/ws/a', 'main') + wt('D:/ws/a/.claude/worktrees/t1', 'leva/t1') + wt('D:/ws/a/.claude/worktrees/t2', 'leva/t2') + wt('D:/ws/a/.claude/worktrees/t0', null, 'prunable gitdir file points to non-existent location')
+    g.sujos['D:/ws/a/.claude/worktrees/t1'] = ['x.ts', 'y.ts']
+    let copiado = ''
+    on('ui.copy', ($, e) => { copiado = e.text; return { value: { isCopied: true } } })
+    on('tool.call', { tool: 'AskUserQuestion' }, ($, e) => ({ result: { questions: e.questions, answers: { [e.questions[0].question]: 'Remover' } } }) as never)
+    await sessao()
+    const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:codigo' })
+    await ui.redraw()
+    expect(await quadro(ui)).toMatch(/\n\[ Alterações 3 \] {2}\[ Histórico ↑1 \] {2}\[ Árvore \] {2}\[ Worktrees 3 \]\n/)
+
+    await ui.press({ key: 'changes:vista:worktrees' })
+    await ui.redraw()
+    const q = await quadro(ui)
+    expect(q).toMatch(/\n4 worktrees deste repositório\n✓ principal {2}main {2}3 alterados\nD:\/ws\/a\n\[ Copiar caminho \]\n/)
+    expect(q).toMatch(/\nt1 {2}leva\/t1 {2}2 alterados\nD:\/ws\/a\/\.claude\/worktrees\/t1\n\[ Copiar caminho \]\n/)
+    expect(q).toMatch(/\nt2 {2}leva\/t2 {2}limpa\nD:\/ws\/a\/\.claude\/worktrees\/t2\n\[ Copiar caminho \] {2}\[ Remover \]\n/)
+    expect(q).toMatch(/\nt0 {2}HEAD destacado {2}a pasta saiu do disco\nD:\/ws\/a\/\.claude\/worktrees\/t0\n\[ Copiar caminho \] {2}\[ Limpar registro \]/)
+    // nas Worktrees, a barra nao pede commit nem push
+    expect(await ui.find({ type: 'Input', key: 'changes:mensagem' })).toBeUndefined()
+
+    await ui.press({ key: 'changes:wt-copiar:D:/ws/a/.claude/worktrees/t1' })
+    await ui.press({ key: 'changes:wt-remover:D:/ws/a/.claude/worktrees/t2' })
+    await ui.press({ key: 'changes:wt-prune' })
+    expect(copiado).toBe('D:/ws/a/.claude/worktrees/t1')
+    expect(g.rodados).toEqual(['worktree remove D:/ws/a/.claude/worktrees/t2', 'worktree prune'])
+    expect(toasts).toEqual(['Caminho copiado', 'Worktree removida', 'Registro das worktrees sumidas limpo'])
   })
 
   test('a aba Changes roda o git na raiz: por e tirar do commit, a mensagem pela IA, o Commit e o Emendar, o Descartar, a branch nova, o Trocar, o Push e o Desfazer, e a falha avisa com o erro', async ($, on) => {
@@ -4988,7 +5081,7 @@ describe('painel da leva', () => {
     git.diff = REGISTER
     await $.tool.call({ tool: 'Edit', file_path: 'D:/ws/a/hooks/register.js', old_string: 'a', new_string: 'b' } as never)
     await ui.redraw()
-    expect(await quadro(ui)).toMatch(/\n\[ ✓ Só alterados \]\n {2}▾ hooks\/\n {6}\[ › register\.js \] {2}\+1 -1 {2}M$/)
+    expect(await quadro(ui)).toMatch(/\n\[ ✓ Só alterados \]\n\[ {3}▾ hooks\/ \]\n {6}\[ › register\.js \] {2}\+1 -1 {2}M$/)
 
     // desligado a mao, com o diff aberto na arvore inteira: a escolha e o aberto atravessam o /clear e o /resume
     await ui.press({ key: 'no:hooks/register.js' })
@@ -5045,7 +5138,7 @@ describe('painel da leva', () => {
     await naArvore(ui)
     await ui.redraw()
     // com diff, o nome e o botao, e a marca M amarela diz que e alterado
-    expect(await quadro(ui)).toMatch(/\na {2}1 alterado de 2 arquivos {2}\+1 -1\n\[ ✓ Só alterados \]\n {2}▾ hooks\/\n {6}\[ › register\.js \] {2}\+1 -1 {2}M$/)
+    expect(await quadro(ui)).toMatch(/\na {2}1 alterado de 2 arquivos {2}\+1 -1\n\[ ✓ Só alterados \]\n\[ {3}▾ hooks\/ \]\n {6}\[ › register\.js \] {2}\+1 -1 {2}M$/)
     expect(await marcasDe(ui)).toEqual([['M', COR.mudado]])
 
     commitado = true
@@ -5067,6 +5160,39 @@ describe('painel da leva', () => {
     await ui.press({ key: 'arvore:alterados' })
     await ui.redraw()
     expect(await quadro(ui)).toMatch(/\n\[ ✓ Só alterados \]\nnenhum arquivo alterado nesta sessão$/)
+  })
+
+  test('o commit sem /clear: o arquivo que a sessao mudou e ja commitou leva a marca ✓ verde no lugar do M, o topo conta os commitados e o selo da aba conta so o que falta commitar', async ($, on) => {
+    const { sessao } = mundo($, on)
+    // a sessao comeca no HEAD aaa111 com o register.js por commitar; o commit leva o HEAD a bbb222 e limpa o status
+    let commitado = false
+    on('process.run', ($, e) => {
+      const a = e.argv.join(' ')
+      const stdout = /rev-parse --show-toplevel/.test(a) ? 'D:/ws/a\n'
+        : /stash create/.test(a) ? 'abc123\n'
+        : /rev-parse HEAD/.test(a) ? 'aaa111\n'
+        : /status --porcelain=v2/.test(a) ? (commitado ? '# branch.oid bbb222\0# branch.head main\0' : '# branch.oid aaa111\0# branch.head main\x001 .M N... 100644 100644 100644 1 1 hooks/register.js\0')
+        : /ls-files --cached/.test(a) ? 'README.md\0hooks/register.js\0'
+        : /diff --name-only -z abc123/.test(a) ? 'hooks/register.js\0'
+        : /diff --no-color --no-ext-diff abc123/.test(a)
+          ? 'diff --git a/hooks/register.js b/hooks/register.js\n--- a/hooks/register.js\n+++ b/hooks/register.js\n@@ -1,1 +1,1 @@\n-a\n+b\n'
+          : ''
+      return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    })
+    for (const tool of ['Write', 'Edit', 'Bash']) on('tool.call', { tool }, () => ({ result: {} }) as never)
+    await sessao()
+    const ui = await $.ui.mount(PANE)
+    await naArvore(ui)
+    await ui.redraw()
+    expect(await marcasDe(ui)).toEqual([['M', COR.mudado]])
+    expect(await ui.find({ type: 'Button', text: /^Changes 1$/ })).toBeDefined()
+
+    commitado = true
+    await $.tool.call({ tool: 'Bash', input: { command: 'git commit -m x' } } as never)
+    await ui.redraw()
+    expect(await quadro(ui)).toMatch(/\na {2}1 alterado de 2 arquivos · 1 já commitado {2}\+1 -1\n/)
+    expect(await marcasDe(ui)).toEqual([['✓', COR.novo]])
+    expect(await ui.find({ type: 'Button', text: /^Changes$/ })).toBeDefined()
   })
 
   // O Resumo conta o diff e a arvore no bloco Codigo e no selo da aba, sem a aba Codigo ter sido

@@ -15,11 +15,28 @@ const quietos = base.agentes.map(a => ({ ...a, estado: 'concluido' as const, dur
 const corpo = <T>(e: EntradaDaVisao) => visao(e).corpo as T
 
 describe('visao do painel', () => {
-  test('a aba Grill traz o Prompt do ultimo grill na barra, mesmo tirado da tela pela leva, com o Grill na tela so com a pagina aberta', async () => {
-    const v = visao(com({ aba: 'grill' }))
-    expect(v.barra).toEqual({ tipo: 'prompt', texto: grill.linha, clear: { key: 'grill:clear', rotulo: 'Clear' }, executar: { key: 'grill:colar', rotulo: 'Executar' } })
-    const comTela = visao(com({ aba: 'grill', grill: { ...grill, tela: 'http://127.0.0.1:1/g/x/20261128-000000?t=ab' } })).barra
+  test('a aba Grill traz o Prompt do grill ainda nao executado na barra, com o Grill na tela so com a pagina aberta; executado pela leva, aberta ou fechada, ele sai da barra para o cartao do corpo', async () => {
+    const semLeva = visao(com({ aba: 'grill', leva: null }))
+    expect(semLeva.barra).toEqual({ tipo: 'prompt', texto: grill.linha, clear: { key: 'grill:clear', rotulo: 'Clear' }, executar: { key: 'grill:colar', rotulo: 'Executar' } })
+    expect((semLeva.corpo as GrillDaVisao).grill?.prompt).toBeUndefined()
+    const comTela = visao(com({ aba: 'grill', leva: null, grill: { ...grill, tela: 'http://127.0.0.1:1/g/x/20261128-000000?t=ab' } })).barra
     expect(comTela?.tipo === 'prompt' && comTela.tela).toEqual({ key: 'tela:abrir', rotulo: 'Grill na tela' })
+    // a leva velha do mesmo documento, de antes do grill, nao o executou
+    expect(visao(com({ aba: 'grill', leva: { ...leva, inicio: grill.inicio - 1 } })).barra?.tipo).toBe('prompt')
+
+    // a leva em curso do documento do grill o executou: o cartao, recolhido, com o Ver, o Copiar e o Executar de novo
+    const executado = visao(com({ aba: 'grill' }))
+    expect(executado.barra?.tipo).not.toBe('prompt')
+    expect((executado.corpo as GrillDaVisao).grill?.prompt).toEqual({
+      texto: grill.linha,
+      estadoTexto: 'executado · leva em curso',
+      aberto: false,
+      alternar: { key: 'grill:prompt', rotulo: 'Ver' },
+      copiar: { key: 'grill:copiar-prompt', rotulo: 'Copiar' },
+      executar: { key: 'grill:colar', rotulo: 'Executar de novo' },
+    })
+    const fechada = corpo<GrillDaVisao>(com({ aba: 'grill', leva: { ...leva, fechada: true }, promptAberto: true })).grill?.prompt
+    expect(fechada).toMatchObject({ estadoTexto: 'executado · leva fechada', aberto: true, alternar: { rotulo: 'Recolher' } })
     // o grill sem Prompt nao tem a acao da aba: vale a regra das outras
     expect(visao(com({ aba: 'grill', grill: { ...grill, linha: undefined } })).barra?.tipo).toBe('alerta')
   })
@@ -208,7 +225,7 @@ describe('visao do painel', () => {
       { id: '2', tema: 'B', pergunta: 'Dois?', resposta: 'sem resposta' },
       { id: '3', tema: 'C', pergunta: 'Tres?' },
     ]
-    const g = corpo<GrillDaVisao>(com({ aba: 'grill', grill: { ...grill, perguntas, resumo: undefined, resumoCompleto: undefined } }))
+    const g = corpo<GrillDaVisao>(com({ aba: 'grill', leva: null, grill: { ...grill, perguntas, resumo: undefined, resumoCompleto: undefined } }))
     expect(g.historico).toEqual({ key: 'grill:historico', rotulo: 'Histórico' })
     expect(g.grill).toEqual({
       pedido: grill.pedido,
@@ -241,10 +258,12 @@ describe('visao do painel', () => {
     expect(emCurso.barra?.tipo).not.toBe('prompt')
     // sem a pagina, nao vem
     expect(corpo<GrillDaVisao>(com({ aba: 'grill', grill: { ...grill, linha: undefined } })).grill?.tela).toBeUndefined()
-    // com o Prompt, a key fica so na barra: nunca duas vezes na mesma arvore
-    const comPrompt = visao(com({ aba: 'grill', grill: { ...grill, tela } }))
+    // com o Prompt na barra, a key fica so nela: nunca duas vezes na mesma arvore
+    const comPrompt = visao(com({ aba: 'grill', leva: null, grill: { ...grill, tela } }))
     expect((comPrompt.corpo as GrillDaVisao).grill?.tela).toBeUndefined()
     expect(comPrompt.barra?.tipo === 'prompt' && comPrompt.barra.tela).toEqual({ key: 'tela:abrir', rotulo: 'Grill na tela' })
+    // o Prompt executado foi para o cartao: o Grill na tela volta ao corpo
+    expect(corpo<GrillDaVisao>(com({ aba: 'grill', grill: { ...grill, tela } })).grill?.tela).toEqual({ key: 'tela:abrir', rotulo: 'Grill na tela' })
   })
 
   test('a aba Execucao: os verdes e a previsao, os tickets por onda com o portao, o agente, o tempo contra o previsto, o custo, os tokens e as notas do aberto', async () => {
@@ -370,8 +389,11 @@ describe('visao do painel', () => {
       'estado.ts M +9 -2',
       'painel.test.ts M +44 -18',
     ])
-    // no So alterados a pasta vem sempre aberta e sem key: nao e clicavel
-    expect(c.linhas.filter(l => l.pasta).map(l => [l.aberta, l.key])).toEqual([[true, undefined], [true, undefined], [true, undefined], [true, undefined], [true, undefined]])
+    // no So alterados a pasta vem aberta, e o clique a fecha: a fechada some com os filhos e leva o ponto
+    expect(c.linhas.filter(l => l.pasta).map(l => [l.aberta, l.key])).toEqual([[true, 'no:.claude-plugin/'], [true, 'no:hooks/'], [true, 'no:hooks/painel/'], [true, 'no:hooks/painel/desenho/'], [true, 'no:hooks/painel/features/']])
+    const fechada = (visao({ ...EXEMPLOS.codigo!, aberto: null, fechadas: ['hooks/painel/'] }).corpo as Codigo).linhas
+    expect(fechada.find(l => l.caminho === 'hooks/painel/')).toMatchObject({ aberta: false, mexida: true })
+    expect(fechada.some(l => l.caminho.startsWith('hooks/painel/desenho/'))).toBe(false)
     // sem nada mudado o So alterados comeca desligado; escolhido, vale a escolha
     expect(corpo<Codigo>(com({ aba: 'codigo', codigo: [] })).soAlterados.ligado).toBe(false)
     const todos = corpo<Codigo>(com({ aba: 'codigo', soAlterados: false }))
@@ -485,6 +507,8 @@ describe('visao do painel', () => {
       { key: 'changes:vista:alteracoes', rotulo: 'Alterações', ligada: true, selo: '6' },
       { key: 'changes:vista:historico', rotulo: 'Histórico', ligada: false, selo: '↑2' },
       { key: 'changes:vista:arvore', rotulo: 'Árvore', ligada: false },
+      // sempre, com as worktrees alem da principal: 0 sem nenhuma
+      { key: 'changes:vista:worktrees', rotulo: 'Worktrees', ligada: false, selo: '0' },
     ])
     expect(c.branch).toMatchObject({ nome: 'main', upstream: 'origin/main', frenteAtras: '↑2 ↓0', aberta: false, alternar: { key: 'changes:branches', rotulo: 'main' } })
     expect(c.branch!.acoes.map(a => a.rotulo)).toEqual(['Fetch', 'Pull', 'Push 2', 'Nova branch'])
@@ -501,6 +525,25 @@ describe('visao do painel', () => {
     expect(nucleo.diff).toEqual(pedacos(e.abertoGit!.diff))
     // o mesmo arquivo aberto do outro lado nao abre este
     expect((visao({ ...e, abertoGit: { ...e.abertoGit!, lado: 'dentro' } }).corpo as Changes).secoes[1]!.arquivos.some(a => a.aberto)).toBe(false)
+  })
+
+  test('a aba Changes recarregando diz que atualiza do git ao lado das vistas, nas Worktrees e na Arvore; as Worktrees, sempre com o numero das que nao sao a principal, sem barra de commit', async () => {
+    const e = EXEMPLOS['changes-worktrees']!
+    const v = visao(e)
+    const c = v.corpo as Changes
+    expect(c.atualizando).toBe('atualizando do git…')
+    expect(c.vistas.at(-1)).toEqual({ key: 'changes:vista:worktrees', rotulo: 'Worktrees', ligada: true, selo: '3' })
+    expect(c.worktrees.map(w => [w.nome, w.estado, w.atual, Boolean(w.remover), Boolean(w.limpar)])).toEqual([
+      ['principal', 'limpa', false, false, false],
+      ['leva-t1', '2 alterados', true, false, false],
+      ['leva-t2', 'limpa', false, true, false],
+      ['leva-t0', 'a pasta saiu do disco', false, false, true],
+    ])
+    expect(['commit', 'push']).not.toContain(v.barra?.tipo)
+    expect((visao({ ...e, vistaChanges: 'arvore' }).corpo as Codigo).atualizando).toBe('atualizando do git…')
+    expect((visao({ ...e, atualizando: false }).corpo as Changes).atualizando).toBeUndefined()
+    // so com a principal, a vista segue com 0
+    expect((visao({ ...e, vistaChanges: 'alteracoes', git: { ...e.git!, worktrees: e.git!.worktrees!.slice(0, 1) } }).corpo as Changes).vistas.at(-1)).toMatchObject({ rotulo: 'Worktrees', selo: '0' })
   })
 
   test('a barra das Alteracoes: a mensagem, a IA, o Emendar so com o ultimo commit por enviar, e o Commit que pede o que commitar e a mensagem', async () => {
@@ -578,14 +621,28 @@ describe('visao do painel', () => {
     expect(rodada).toMatchObject({ n: 2, progresso: 'questão 1 de 3', tema: 'Cliques', pergunta: 'Como os cliques do painel voltam para a sessão?', contexto: 'O mod do herdr-app não fala com a sessão: os dois dividem uma pasta por terminal.' })
     // a marcada e a do rascunho, nao a recomendada; a previa e a descricao vem como a sessao as tem
     expect(rodada.opcoes.map(o => [o.key, o.recomendada, o.marcada])).toEqual([['rodada:opcao:0', true, false], ['rodada:opcao:1', false, true], ['rodada:opcao:2', false, false]])
-    expect(rodada.opcoes[0]!.previa).toContain('"key": "aba:grill"')
-    expect(rodada.nota).toEqual({ key: 'rodada:nota', valor: 'a porta já existe, a da grill-tela', placeholder: 'o porquê, uma ressalva, um detalhe', dono: '2:Q1' })
+    // a previa so na opcao marcada
+    expect(rodada.opcoes[0]!.previa).toBeUndefined()
+    const naRecomendada = { ...EXEMPLOS['grill-rodada']!.grillNoPainel!, resp: {} }
+    expect((visao({ ...EXEMPLOS['grill-rodada']!, grillNoPainel: naRecomendada }).corpo as GrillDaVisao).grill!.rodada!.opcoes[0]!.previa).toContain('"key": "aba:grill"')
+    // a faixa: a primeira a vista e alterada (outra opcao), a segunda ainda nao aberta, a terceira delegada
+    expect(rodada.questoes).toEqual([
+      { key: 'rodada:ir:0', rotulo: 'Cliques', n: 1, atual: true, estado: 'alterada', estadoTexto: '✎ alterada' },
+      { key: 'rodada:ir:1', rotulo: 'Máquina remota', n: 2, atual: false, estado: 'a-ver', estadoTexto: '★ a ver' },
+      { key: 'rodada:ir:2', rotulo: 'Modo', n: 3, atual: false, estado: 'nao', estadoTexto: '· Decida você' },
+    ])
+    expect(rodada.revisao).toBeUndefined()
+    // os campos recolhidos: a nota com texto fica aberta, a resposta propria e a mensagem a parte vazias nao
+    expect(rodada.abrir.map(a => [a.key, a.ligado])).toEqual([['rodada:abrir:propria', false], ['rodada:abrir:nota', true], ['rodada:abrir:texto', false]])
+    expect([rodada.propria.aberto, rodada.nota.aberto, rodada.aParte.aberto]).toEqual([false, true, false])
+    expect((visao({ ...EXEMPLOS['grill-rodada']!, grillNoPainel: { ...EXEMPLOS['grill-rodada']!.grillNoPainel!, campo: 'propria' } }).corpo as GrillDaVisao).grill!.rodada!.propria.aberto).toBe(true)
+    expect(rodada.nota).toEqual({ key: 'rodada:nota', valor: 'a porta já existe, a da grill-tela', placeholder: 'o porquê, uma ressalva, um detalhe', dono: '2:Q1', aberto: true })
     // o dono da resposta propria leva tambem as trocas: a regra que limpa o texto dela muda o dono
-    expect(rodada.propria.dono).toBe('2:Q1:0')
+    expect(rodada.propria).toMatchObject({ dono: '2:Q1:0' })
     expect((visao({ ...EXEMPLOS['grill-rodada']!, grillNoPainel: { ...EXEMPLOS['grill-rodada']!.grillNoPainel!, trocas: 3 } }).corpo as GrillDaVisao).grill!.rodada).toMatchObject({ propria: { dono: '2:Q1:3' }, nota: { dono: '2:Q1' } })
     expect(rodada.nao.map(n => n.ligada)).toEqual([false, false, false])
     // sem texto, a mensagem a parte nao tem o Enviar
-    expect(rodada.aParte).toEqual({ campo: { key: 'rodada:texto', valor: '', placeholder: 'uma dúvida ou um recado ao agente', dono: '0' } })
+    expect(rodada.aParte).toEqual({ aberto: false, campo: { key: 'rodada:texto', valor: '', placeholder: 'uma dúvida ou um recado ao agente', dono: '0' } })
     expect(v.barra).toEqual({ tipo: 'rodada', texto: 'rodada 2 · questão 1 de 3', terminal: { key: 'rodada:terminal', rotulo: 'Seguir no terminal' }, proxima: { key: 'rodada:proxima', rotulo: 'Próxima' } })
     // as perguntas do grill seguem listadas, as da rodada aguardando
     expect((v.corpo as GrillDaVisao).grill!.perguntas.map(p => p.estado)).toEqual(['respondida', 'respondida', 'aguardando', 'aguardando', 'aguardando'])
@@ -597,7 +654,22 @@ describe('visao do painel', () => {
     expect(ultima.opcoes.some(o => o.marcada)).toBe(false)
     expect(ultima.nao.find(n => n.ligada)).toEqual({ key: 'rodada:nao:delegado', rotulo: 'Decida você', ligada: true })
     expect(ultima.aParte).toMatchObject({ campo: { valor: 'e os terminais remotos?', dono: '1' }, enviar: { key: 'rodada:enviar-texto', rotulo: 'Enviar mensagem' }, enviada: 'mensagem guardada: vai ao agente com as respostas desta rodada' })
-    expect(u.barra).toEqual({ tipo: 'rodada', texto: 'rodada 2 · questão 3 de 3', terminal: { key: 'rodada:terminal', rotulo: 'Seguir no terminal' }, anterior: { key: 'rodada:anterior', rotulo: 'Anterior' }, enviar: { key: 'rodada:enviar', rotulo: 'Enviar rodada 2' } })
+    // na ultima, o Proxima e o Revisar antes de enviar: o Enviar so na revisao
+    expect(u.barra).toEqual({ tipo: 'rodada', texto: 'rodada 2 · questão 3 de 3', terminal: { key: 'rodada:terminal', rotulo: 'Seguir no terminal' }, anterior: { key: 'rodada:anterior', rotulo: 'Anterior' }, revisar: { key: 'rodada:revisar', rotulo: 'Revisar antes de enviar' } })
+
+    // a revisao: nenhuma questao a vista na faixa, uma linha por questao com a resposta, e o Voltar e o Enviar na barra
+    const r = visao({ ...EXEMPLOS['grill-rodada-ultima']!, grillNoPainel: { ...EXEMPLOS['grill-rodada-ultima']!.grillNoPainel!, revisao: true, vistas: 2 } })
+    const revista = (r.corpo as GrillDaVisao).grill!.rodada!
+    expect(revista.questoes.map(q => [q.atual, q.estado])).toEqual([[false, 'alterada'], [false, 'mantida'], [false, 'nao']])
+    expect(revista.revisao).toEqual({
+      texto: '3 respostas, 1 alterada por você. Clique numa para mudar: nada vai ao agente antes do Enviar.',
+      linhas: [
+        { key: 'rodada:editar:0', rotulo: 'Cliques', n: 1, pergunta: 'Como os cliques do painel voltam para a sessão?', resposta: 'Por um servidor local', estado: 'alterada', estadoTexto: '✎ alterada' },
+        { key: 'rodada:editar:1', rotulo: 'Máquina remota', n: 2, pergunta: 'Terminais de uma máquina remota entram nesta leva?', resposta: 'Não', estado: 'mantida', estadoTexto: '★ mantida' },
+        { key: 'rodada:editar:2', rotulo: 'Modo', n: 3, pergunta: 'Inline, sub-agents ou workflow?', resposta: 'Decida você', estado: 'nao', estadoTexto: '· Decida você' },
+      ],
+    })
+    expect(r.barra).toEqual({ tipo: 'rodada', texto: 'rodada 2 · revisão · 1 alterada por você', terminal: { key: 'rodada:terminal', rotulo: 'Seguir no terminal' }, voltar: { key: 'rodada:voltar', rotulo: 'Voltar às perguntas' }, enviar: { key: 'rodada:enviar', rotulo: 'Enviar tudo ao agente' } })
 
     // noutra aba, a barra e a do grill aguardando; sem o grill no painel, a aba Grill e a de leitura
     expect(visao({ ...EXEMPLOS['grill-rodada']!, aba: 'resumo' }).barra).toMatchObject({ tipo: 'grill', abrir: { key: 'barra:grill' } })

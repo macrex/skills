@@ -3,11 +3,12 @@
 // atras, o Fetch, o Pull, o Push e o Nova branch, que abre o campo do nome. Nas Alteracoes, um cartao
 // por lado do commit: cada arquivo com a caixa (Por ou Tirar), o nome que abre o diff embaixo dele,
 // as linhas e a marca; o aberto traz o Copiar diff e, no de fora, o Descartar. No Historico, os
-// commits por enviar (o ultimo com o Desfazer) e os ja enviados. A mensagem e o Commit, ou o Push,
-// ficam na barra de acao
+// commits por enviar (o ultimo com o Desfazer) e os ja enviados. Nas Worktrees, um bloco por worktree,
+// com o Copiar caminho, o Remover e o Limpar registro. A mensagem e o Commit, ou o Push, ficam na barra
+// de acao; ao lado das vistas, o atualizando do git
 
 import { TEXTO, APAGADO, VERDE, VERMELHO, AMARELO, LARANJA } from '../dominio/vocabulario.ts'
-import type { Acao, ArquivoDoChanges, Changes, CommitDaVisao } from '../dominio/visao.ts'
+import type { Acao, ArquivoDoChanges, Changes, CommitDaVisao, WorktreeDaVisao } from '../dominio/visao.ts'
 import type { Acoes, Primitivas } from './primitivas.ts'
 
 const COR_DA_MARCA = { N: VERDE, M: AMARELO, D: VERMELHO, U: VERMELHO }
@@ -16,7 +17,7 @@ export function abaChanges({ Box, Text, Input, tela, cartao, apagado, botao, dif
   const doChanges = (a: Acao) => botao(a, press => acoes.changes(a.key, undefined, press))
   const linhas = (mais: number, menos: number) => h(Text, {}, h(Text, { color: VERDE }, `+${mais}`), ' ', h(Text, { color: VERMELHO }, `-${menos}`))
   const b = c.branch
-  if (!b) return tela(vistasDe(c.vistas), cartao(null, c.vazio && apagado(c.vazio)))
+  if (!b) return tela(vistasDe(c.vistas, c.atualizando), cartao(null, c.vazio && apagado(c.vazio)))
   const cartaoDoBranch = cartao(
     h(
       Box,
@@ -61,5 +62,15 @@ export function abaChanges({ Box, Text, Input, tela, cartao, apagado, botao, dif
           c.enviados.length > 0 && cartao('Já na origem', ...c.enviados.map(commit)),
         ]
       : []
-  return tela(vistasDe(c.vistas), cartaoDoBranch, ...secoes, ...historico, c.vazio && cartao(null, apagado(c.vazio)))
+  // a worktree: o nome (a da sessao em verde), o branch e o estado, o caminho apagado e as acoes dela
+  const worktree = (w: WorktreeDaVisao) =>
+    h(
+      Box,
+      { flexDirection: 'column', marginTop: 1 },
+      h(Box, { columnGap: 2, flexWrap: 'wrap' }, h(Text, { color: w.atual ? VERDE : TEXTO, bold: true }, `${w.atual ? '✓ ' : ''}${w.nome}`), apagado(w.branch), w.estado && h(Text, { color: w.sumida ? VERMELHO : w.estado === 'limpa' ? APAGADO : AMARELO }, w.estado)),
+      apagado(w.caminho),
+      h(Box, { columnGap: 2, flexWrap: 'wrap' }, doChanges(w.copiar), w.remover && doChanges(w.remover), w.limpar && doChanges(w.limpar)),
+    )
+  const worktrees = c.vista === 'worktrees' && c.worktrees.length > 0 ? [cartao(`${c.worktrees.length} ${c.worktrees.length === 1 ? 'worktree' : 'worktrees'} deste repositório`, ...c.worktrees.map(worktree))] : []
+  return tela(vistasDe(c.vistas, c.atualizando), cartaoDoBranch, ...secoes, ...historico, ...worktrees, c.vazio && cartao(null, apagado(c.vazio)))
 }

@@ -6,12 +6,12 @@
 import { atom, read, update } from 'claude-code'
 import type { AgentInfo, BuiltinToolResults, EngineInterface, On, ProcessRunInit, RenderElement, UiPressArgument } from 'claude-code'
 import type { Git, GitArquivo, Grill, GrillNoPainel, Leva, LevaAgente, LevaHistorico, QuestaoDaTela, VistaDoChanges } from '../../../types/index.d.ts'
-import { lerStatus, lerNumstat, arquivosDoStatus, lerBranches, lerCommits } from '../dominio/git.ts'
+import { lerStatus, lerNumstat, arquivosDoStatus, lerBranches, lerCommits, lerWorktrees } from '../dominio/git.ts'
 import { FERRAMENTA, MARCOS, MARCOS_DO_GRILL, CANAIS_DO_GRILL, RONCO, FASES, PORTOES, MODOS, PERFIS, NO_HISTORICO, SKILL_DA_FASE, DA_LISTA, VIVOS, MUDAM, URL_DA_TELA, RETOMAR, FINAL_DA_TELA, FINAL_PUBLICADA } from '../dominio/vocabulario.ts'
 import type { Aba, Marco } from '../dominio/vocabulario.ts'
 import { nomeDa, somar, porcento, custoDosTokens, tabelaDeTempos, prevista } from '../dominio/formato.ts'
 import { TIME_MD, calibracao, comCalibracao, comLeva, medianas, pelaBase, previsaoDaLeva } from '../dominio/tempos.ts'
-import { novoId, semSkill, retoma, doInicio, aplicar, aplicarNoGrill, naTela, agenteDeTicket, consultasDeTokens, comTokensMedidos, RESUMO_MAX, COMPLETO_MAX } from '../dominio/marcos.ts'
+import { novoId, semSkill, retoma, doInicio, aplicar, aplicarNoGrill, naTela, executadoPelaLeva, agenteDeTicket, consultasDeTokens, comTokensMedidos, RESUMO_MAX, COMPLETO_MAX } from '../dominio/marcos.ts'
 import { vivo, idDeParar, keyDeParar, alertas } from '../dominio/alertas.ts'
 import { arquivosDoDiff } from '../dominio/diff.ts'
 import { semBarra } from '../dominio/arvore.ts'
@@ -61,6 +61,8 @@ const ABA = atom({ plugin: 'macrex-skills', key: 'aba' }, 'resumo')
 const TICKETS_ABERTOS = atom({ plugin: 'macrex-skills', key: 'ticketsAbertos' }, [])
 // O resumo da aba Grill expandido no completo, so na sessao.
 const RESUMO_ABERTO = atom({ plugin: 'macrex-skills', key: 'resumoAberto' }, false)
+// o Prompt da leva ja executada aberto no cartao dele, na aba Grill
+const PROMPT_ABERTO = atom({ plugin: 'macrex-skills', key: 'promptAberto' }, false)
 // A base do diff da sessao, tirada no inicio dela; os arquivos que a sessao mudou desde ela, e o
 // que esta com o diff aberto (um so: abrir outro fecha o anterior).
 const BASE = atom({ plugin: 'macrex-skills', key: 'base' }, null)
@@ -69,6 +71,8 @@ const ABERTO = atom({ plugin: 'macrex-skills', key: 'aberto' }, null)
 // A arvore do projeto lida do git, as pastas abertas e o filtro da aba Codigo, so na sessao.
 const ARVORE = atom({ plugin: 'macrex-skills', key: 'arvore' }, null)
 const PASTAS = atom({ plugin: 'macrex-skills', key: 'pastas' }, [])
+// as pastas fechadas no So alterados, que abre todas: o clique as fecha e abre sem mexer nas da arvore inteira
+const FECHADAS = atom({ plugin: 'macrex-skills', key: 'fechadas' }, [])
 const FILTRO = atom({ plugin: 'macrex-skills', key: 'filtro' }, '')
 // O So alterados da aba Codigo, so na sessao; sem escolha (null), a visao o liga quando a sessao ja mudou algum arquivo.
 const SO_ALTERADOS = atom({ plugin: 'macrex-skills', key: 'soAlterados' }, null)
@@ -96,6 +100,8 @@ const IA_RODANDO = atom({ plugin: 'macrex-skills', key: 'iaRodando' }, false)
 const EMENDAR = atom({ plugin: 'macrex-skills', key: 'emendar' }, false)
 const BRANCHES_ABERTAS = atom({ plugin: 'macrex-skills', key: 'branchesAbertas' }, false)
 const NOVA_BRANCH = atom({ plugin: 'macrex-skills', key: 'novaBranch' }, null)
+// a aba Changes recarregando do git: liga ao abrir a aba ou trocar de vista, desliga quando o refazer acaba
+const ATUALIZANDO = atom({ plugin: 'macrex-skills', key: 'atualizando' }, false)
 // o result de uma ferramenta sem filtro e unknown: o do shell traz o stdout
 type Saida = { stdout?: unknown }
 
@@ -412,8 +418,7 @@ async function sugerirLinha($: EngineInterface, depoisDoClear: boolean) {
   const grill = await read($, GRILL)
   if (!grill?.linha) return
   const leva = await read($, LEVA)
-  // a leva do documento do grill que comecou depois dele; uma leva velha do mesmo documento nao conta
-  const executada = Boolean(leva && leva.documento === grill.documento && !(leva.inicio! < grill.inicio))
+  const executada = executadoPelaLeva(leva, grill)
   const doGrill = executada && !leva!.fechada
   if (depoisDoClear ? !executada : doGrill) $.prompt.suggest({ text: grill.linha }).catch(() => {})
 }
@@ -450,11 +455,12 @@ async function marcarBase($: EngineInterface, cwd: string) {
   try {
     const raiz = (await git($, cwd, ['rev-parse', '--show-toplevel'])).trim()
     if (!raiz) return
-    const commit = (await git($, raiz, ['stash', 'create'])).trim() || (await git($, raiz, ['rev-parse', 'HEAD'])).trim()
+    const head = (await git($, raiz, ['rev-parse', 'HEAD'])).trim()
+    const commit = (await git($, raiz, ['stash', 'create'])).trim() || head
     if (!commit) return
     const soltos = await naoRastreados($, raiz)
     const sujos = (await git($, raiz, ['diff', '--name-only', '-z', 'HEAD'])).split('\0').filter(Boolean)
-    await update($, BASE, () => ({ raiz, commit, soltos, sujos }))
+    await update($, BASE, () => ({ raiz, commit, soltos, sujos, ...(head && { head }) }))
   } catch {}
 }
 
@@ -544,14 +550,22 @@ async function lerGit($: EngineInterface) {
     if (!topo) return update($, GIT, () => ({ raiz, branch: null, frente: 0, atras: 0, arquivos: [], branches: [], commits: [], semGit: true }))
     const status = lerStatus(await git($, topo, ['status', '--porcelain=v2', '--branch', '-z', '--no-renames', '--untracked-files=all']))
     const soltos = status.entradas.filter(e => e.x === '?').slice(0, 50)
-    const [dentro, fora, branches, log, naoEnviados, dosSoltos] = await Promise.all([
+    const [dentro, fora, branches, log, naoEnviados, dosSoltos, listaDeWorktrees] = await Promise.all([
       git($, topo, ['diff', '--cached', '--numstat', '-z', '--no-renames']),
       git($, topo, ['diff', '--numstat', '-z', '--no-renames']),
       git($, topo, ['for-each-ref', '--format=%(refname:short)%00%(HEAD)%00%(upstream:track,nobracket)%00%(committerdate:unix)', 'refs/heads']),
       status.semHead ? '' : git($, topo, ['log', '-n', '20', '--format=%h%x00%H%x00%ct%x00%s']),
       status.upstream ? git($, topo, ['rev-list', '@{u}..HEAD']) : null,
       Promise.all(soltos.map(s => git($, topo, ['diff', '--no-index', '--numstat', '--', '/dev/null', s.caminho], 1))),
+      git($, topo, ['worktree', 'list', '--porcelain', '-z']),
     ])
+    // os sujos de cada worktree custam um git status cada: so com a vista Worktrees aberta
+    const worktrees = lerWorktrees(listaDeWorktrees, topo)
+    if ((await read($, VISTA_CHANGES)) === 'worktrees')
+      await Promise.all(worktrees.map(async w => {
+        if (w.sumida) return
+        w.sujos = w.atual ? new Set(status.entradas.map(e => e.caminho)).size : (await git($, w.caminho, ['status', '--porcelain', '-z', '--untracked-files=all'])).split('\0').filter(Boolean).length
+      }))
     const deFora = lerNumstat(fora)
     // o numstat do --no-index sai sem -z: as duas contas na frente, o caminho depois
     soltos.forEach((s, i) => {
@@ -568,6 +582,8 @@ async function lerGit($: EngineInterface) {
       branches: lerBranches(branches),
       commits: lerCommits(log, naoEnviados == null ? null : naoEnviados.split('\n').filter(Boolean)),
       ...(status.semHead && { semHead: true }),
+      ...(status.head && { head: status.head }),
+      ...(worktrees.length > 0 && { worktrees }),
     }
     await update($, GIT, velho => (JSON.stringify(velho) === JSON.stringify(novo) ? velho : novo))
     const aberto = await read($, ABERTO_GIT)
@@ -617,7 +633,10 @@ async function noChanges($: EngineInterface, ctx: Contexto, key: string, texto?:
   const [, acao, ...resto] = key.split(':')
   const arg = resto.join(':')
   // a troca de vista vale sem git: a Arvore diz que nao ha repositorio
-  if (acao === 'vista') return update($, VISTA_CHANGES, () => arg as VistaDoChanges)
+  if (acao === 'vista') {
+    await update($, VISTA_CHANGES, () => arg as VistaDoChanges)
+    return recarregar($, ctx)
+  }
   const leva = await read($, LEVA)
   const g = await read($, GIT)
   if ((leva && !leva.fechada) || !g || g.semGit) return
@@ -687,6 +706,18 @@ async function noChanges($: EngineInterface, ctx: Contexto, key: string, texto?:
       await update($, MENSAGEM, () => mensagem)
       return update($, MENSAGEM_IA, () => false)
     }
+    case 'wt-copiar': {
+      const r = await $.ui.copy({ text: arg, surface: press?.surface }).catch(() => ({ isCopied: false }))
+      return $.ui.toast(r.isCopied ? 'Caminho copiado' : `Não deu para copiar ${arg}`)
+    }
+    case 'wt-remover': {
+      const resposta = await $.ui.ask(`Remover a worktree ${arg}? A pasta sai do disco; o branch dela fica.`, ['Remover', 'Manter']).catch(() => '')
+      if (resposta === 'Remover' && (await refazerDepois(['worktree', 'remove', arg], `Não deu para remover ${arg}`))) $.ui.toast('Worktree removida')
+      return
+    }
+    case 'wt-prune':
+      if (await refazerDepois(['worktree', 'prune'], 'O prune falhou')) $.ui.toast('Registro das worktrees sumidas limpo')
+      return
     case 'branches':
       return update($, BRANCHES_ABERTAS, aberta => !aberta)
     case 'trocar':
@@ -778,14 +809,21 @@ function refazerSemEsperar($: EngineInterface, ctx: Contexto) {
       } while (rodada.pendente)
     } finally {
       ctx.refazendo = null
+      await update($, ATUALIZANDO, () => false)
     }
   }
   rodar().catch(() => {})
 }
 
-// a aba troca na hora: o diff, a arvore e o git que ela mostra chegam depois, sem segurar o clique
+// a aba troca na hora: o diff, a arvore e o git que ela mostra chegam depois, sem segurar o clique.
+// A Changes diz que esta atualizando ate eles chegarem: outro agente pode ter mexido no repositorio
 const trocarAba = async ($: EngineInterface, ctx: Contexto, aba: Aba) => {
   await update($, ABA, () => aba)
+  if (aba === 'codigo') return recarregar($, ctx)
+  refazerSemEsperar($, ctx)
+}
+async function recarregar($: EngineInterface, ctx: Contexto) {
+  await update($, ATUALIZANDO, () => true)
   refazerSemEsperar($, ctx)
 }
 
@@ -1624,11 +1662,13 @@ async function lerPainel($: EngineInterface) {
     codigo: await read($, CODIGO),
     arvore: await read($, ARVORE),
     pastas: await read($, PASTAS),
+    fechadas: await read($, FECHADAS),
     aberto: await read($, ABERTO),
     filtro: await read($, FILTRO),
     soAlterados: await read($, SO_ALTERADOS),
     ticketsAbertos: await read($, TICKETS_ABERTOS),
     resumoAberto: await read($, RESUMO_ABERTO),
+    promptAberto: await read($, PROMPT_ABERTO),
     grillNoPainel: await grillNoPainelEmCurso($),
     uso: await read($, USO),
     medida: await read($, MEDIDA),
@@ -1642,6 +1682,7 @@ async function lerPainel($: EngineInterface) {
     emendar: await read($, EMENDAR),
     branchesAbertas: await read($, BRANCHES_ABERTAS),
     novaBranch: await read($, NOVA_BRANCH),
+    atualizando: await read($, ATUALIZANDO),
     raiz: await $.session.root(),
     agora: await $.clock.now(),
   }
@@ -1662,7 +1703,10 @@ async function desenharPane($: EngineInterface, ctx: Contexto, elementos: Elemen
     },
     // um diff aberto por vez: abrir outro arquivo fecha o anterior
     alternarDiff: caminho => update($, ABERTO, aberto => (aberto === caminho ? null : caminho)),
-    alternarPasta: caminho => update($, PASTAS, l => (l.includes(caminho) ? l.filter(c => c !== caminho) : [...l, caminho])),
+    alternarPasta: (caminho, soAlterados) => {
+      const alternar = (l: string[]) => (l.includes(caminho) ? l.filter(c => c !== caminho) : [...l, caminho])
+      return soAlterados ? update($, FECHADAS, alternar) : update($, PASTAS, alternar)
+    },
     filtrar: texto => update($, FILTRO, () => texto),
     soAlterados: ligado => update($, SO_ALTERADOS, () => ligado),
     copiar: async (caminho, press) => {
@@ -1677,6 +1721,11 @@ async function desenharPane($: EngineInterface, ctx: Contexto, elementos: Elemen
     },
     alternarTicket: id => update($, TICKETS_ABERTOS, l => (l.includes(id) ? l.filter(i => i !== id) : [...l, id])),
     alternarResumo: () => update($, RESUMO_ABERTO, aberto => !aberto),
+    alternarPrompt: () => update($, PROMPT_ABERTO, aberto => !aberto),
+    copiarPrompt: async press => {
+      const r = grill?.linha ? await $.ui.copy({ text: grill.linha, surface: press?.surface }).catch(() => ({ isCopied: false })) : { isCopied: false }
+      return $.ui.toast(r.isCopied ? 'Prompt copiado' : 'Não deu para copiar o prompt')
+    },
     abrirTela: async () => {
       if (grill?.tela) await abrirTela($, grill.tela)
     },

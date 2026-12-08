@@ -1,14 +1,18 @@
 // O que o git imprime, lido para a aba Changes: o git status em porcelain v2, o numstat, os branches
 // locais e o log. Puro: o nucleo roda o git e passa o texto.
 
-import type { GitArquivo, GitBranch, GitCommit } from '../../../types/index.d.ts'
+import type { GitArquivo, GitBranch, GitCommit, GitWorktree } from '../../../types/index.d.ts'
+import { semBarra } from './arvore.ts'
 
 // O git status --porcelain=v2 --branch -z --no-renames --untracked-files=all: o branch, o upstream,
 // a frente e atras, e cada caminho com o X (o index) e o Y (o working tree); o nao rastreado vem com ??
 export function lerStatus(texto: string) {
-  const r = { branch: null as string | null, upstream: undefined as string | undefined, frente: 0, atras: 0, semHead: false, entradas: [] as { caminho: string; x: string; y: string }[] }
+  const r = { branch: null as string | null, upstream: undefined as string | undefined, frente: 0, atras: 0, semHead: false, head: undefined as string | undefined, entradas: [] as { caminho: string; x: string; y: string }[] }
   for (const e of texto.split('\0').filter(Boolean)) {
-    if (e.startsWith('# branch.oid ')) r.semHead = e.endsWith('(initial)')
+    if (e.startsWith('# branch.oid ')) {
+      r.semHead = e.endsWith('(initial)')
+      if (!r.semHead) r.head = e.slice(13)
+    }
     else if (e.startsWith('# branch.head ')) r.branch = e.slice(14) === '(detached)' ? null : e.slice(14)
     else if (e.startsWith('# branch.upstream ')) r.upstream = e.slice(18)
     else if (e.startsWith('# branch.ab ')) [r.frente, r.atras] = e.slice(12).split(' ').map(n => Math.abs(Number(n))) as [number, number]
@@ -77,4 +81,19 @@ export function haQuanto(em: number, agora: number) {
   if (dias < 14) return `há ${dias} dias`
   if (dias < 60) return `há ${Math.floor(dias / 7)} sem`
   return `há ${Math.floor(dias / 30)} meses`
+}
+
+// O git worktree list --porcelain -z: um bloco por worktree, cada campo terminado em NUL e o bloco num
+// campo vazio; a primeira e a principal, e a do `topo` e a da sessao
+export function lerWorktrees(texto: string, topo: string): GitWorktree[] {
+  const lista: GitWorktree[] = []
+  for (const campo of texto.split('\0')) {
+    const w = lista.at(-1)
+    if (campo.startsWith('worktree ')) {
+      const caminho = campo.slice(9)
+      lista.push({ caminho, branch: null, principal: lista.length === 0, atual: semBarra(caminho) === semBarra(topo) })
+    } else if (w && campo.startsWith('branch ')) w.branch = campo.slice(7).replace(/^refs\/heads\//, '')
+    else if (w && campo.startsWith('prunable')) w.sumida = true
+  }
+  return lista
 }

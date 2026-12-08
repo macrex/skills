@@ -723,11 +723,11 @@ Painel em módulos  qualidade · em curso
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  4 alterados de 7 arquivos  +5 -2
 [ ✓ Só alterados ]
-  ▾ assets/
+[   ▾ assets/ ]
       [ › logo.png ]  +0 -0  M
-  ▾ docs/
+[   ▾ docs/ ]
       [ › novo.md ]  +2 -0  N
-  ▾ hooks/
+[   ▾ hooks/ ]
       [ › register.js ]  +1 -1  M
     [ › README.md ]  +2 -1  M`,
   "40 codigo · desktop": `Leva · inline  11m10s
@@ -737,11 +737,11 @@ Painel em módulos  qualidade · em curso
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  4 alterados de 7 arquivos  +5 -2
 [ ✓ Só alterados ]
-  ▾ assets/
+[   ▾ assets/ ]
       [ › logo.png ]  +0 -0  M
-  ▾ docs/
+[   ▾ docs/ ]
       [ › novo.md ]  +2 -0  N
-  ▾ hooks/
+[   ▾ hooks/ ]
       [ › register.js ]  +1 -1  M
     [ › README.md ]  +2 -1  M`,
   "40a codigo arvore inteira · terminal": `Leva · inline  11m10s
@@ -782,14 +782,14 @@ docs/novo.md  +2 -0  [ Copiar diff ]  [ Descartar ]
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  4 alterados de 7 arquivos  +5 -2
 [ ✓ Só alterados ]
-  ▾ assets/
+[   ▾ assets/ ]
       [ › logo.png ]  +0 -0  M
-  ▾ docs/
+[   ▾ docs/ ]
       [ ⌄ novo.md ]  +2 -0  N
 @@ -0,0 +1,2 @@
 +# Novo
 +linha nova
-  ▾ hooks/
+[   ▾ hooks/ ]
       [ › register.js ]  +1 -1  M
     [ › README.md ]  +2 -1  M`,
   "40b codigo diff do novo · desktop": `Leva · inline  11m10s
@@ -800,14 +800,14 @@ docs/novo.md  +2 -0  [ Copiar diff ]  [ Descartar ]
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  4 alterados de 7 arquivos  +5 -2
 [ ✓ Só alterados ]
-  ▾ assets/
+[   ▾ assets/ ]
       [ › logo.png ]  +0 -0  M
-  ▾ docs/
+[   ▾ docs/ ]
       [ ⌄ novo.md ]  +2 -0  N
 @@ -0,0 +1,2 @@
 +# Novo
 +linha nova
-  ▾ hooks/
+[   ▾ hooks/ ]
       [ › register.js ]  +1 -1  M
     [ › README.md ]  +2 -1  M`,
   "41 codigo diffs abertos · terminal": `Leva · inline  11m10s
@@ -818,11 +818,11 @@ README.md  +2 -1  [ Copiar diff ]  [ Descartar ]
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  4 alterados de 7 arquivos  +5 -2
 [ ✓ Só alterados ]
-  ▾ assets/
+[   ▾ assets/ ]
       [ › logo.png ]  +0 -0  M
-  ▾ docs/
+[   ▾ docs/ ]
       [ › novo.md ]  +2 -0  N
-  ▾ hooks/
+[   ▾ hooks/ ]
       [ › register.js ]  +1 -1  M
     [ ⌄ README.md ]  +2 -1  M
 @@ -1,2 +1,3 @@
@@ -838,11 +838,11 @@ README.md  +2 -1  [ Copiar diff ]  [ Descartar ]
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  4 alterados de 7 arquivos  +5 -2
 [ ✓ Só alterados ]
-  ▾ assets/
+[   ▾ assets/ ]
       [ › logo.png ]  +0 -0  M
-  ▾ docs/
+[   ▾ docs/ ]
       [ › novo.md ]  +2 -0  N
-  ▾ hooks/
+[   ▾ hooks/ ]
       [ › register.js ]  +1 -1  M
     [ ⌄ README.md ]  +2 -1  M
 @@ -1,2 +1,3 @@
@@ -857,11 +857,11 @@ Painel em módulos  qualidade · em curso
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  3 alterados de 7 arquivos  +3 -1
 [ ✓ Só alterados ]
-  ▾ assets/
+[   ▾ assets/ ]
       [ › logo.png ]  +0 -0  M
-  ▾ docs/
+[   ▾ docs/ ]
       [ › novo.md ]  +2 -0  N
-  ▾ hooks/
+[   ▾ hooks/ ]
       [ › register.js ]  +1 -1  M`,
   "42 codigo diff descartado · desktop": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
@@ -870,11 +870,11 @@ Painel em módulos  qualidade · em curso
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  3 alterados de 7 arquivos  +3 -1
 [ ✓ Só alterados ]
-  ▾ assets/
+[   ▾ assets/ ]
       [ › logo.png ]  +0 -0  M
-  ▾ docs/
+[   ▾ docs/ ]
       [ › novo.md ]  +2 -0  N
-  ▾ hooks/
+[   ▾ hooks/ ]
       [ › register.js ]  +1 -1  M`,
   "44 codigo pastas abertas · terminal": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
@@ -884,11 +884,11 @@ hooks/register.js  +1 -1  [ Copiar diff ]  [ Descartar ]
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  3 alterados de 7 arquivos  +3 -1
 [ ✓ Só alterados ]
-  ▾ assets/
+[   ▾ assets/ ]
       [ › logo.png ]  +0 -0  M
-  ▾ docs/
+[   ▾ docs/ ]
       [ › novo.md ]  +2 -0  N
-  ▾ hooks/
+[   ▾ hooks/ ]
       [ ⌄ register.js ]  +1 -1  M
 @@ -10,2 +10,2 @@ export function register
  const a = 1
@@ -902,11 +902,11 @@ hooks/register.js  +1 -1  [ Copiar diff ]  [ Descartar ]
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  3 alterados de 7 arquivos  +3 -1
 [ ✓ Só alterados ]
-  ▾ assets/
+[   ▾ assets/ ]
       [ › logo.png ]  +0 -0  M
-  ▾ docs/
+[   ▾ docs/ ]
       [ › novo.md ]  +2 -0  N
-  ▾ hooks/
+[   ▾ hooks/ ]
       [ ⌄ register.js ]  +1 -1  M
 @@ -10,2 +10,2 @@ export function register
  const a = 1
@@ -958,13 +958,9 @@ nenhum caminho casa com o filtro`,
 Painel em módulos  qualidade · em curso
 [ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 3 ]  [ Uso ]
 ━━━━━
-Prompt  [ Clear ]  [ Executar ]  [ Grill na tela ]
-rode /macrex-skills:faz leva Painel em módulos
-/mattpocock-skills:to-spec
-/mattpocock-skills:to-tickets
-/mattpocock-skills:implement-spec
-painel em módulos com e2e golden  [ Histórico ]
+painel em módulos com e2e golden  [ Histórico ]  [ Grill na tela ]
 concluído · 18s · 4 de 4 respondidas
+Prompt da leva  executado · leva em curso  [ Ver ]  [ Copiar ]  [ Executar de novo ]
 Perguntas e respostas
 Módulos
 Como dividir o register.js?
@@ -984,13 +980,9 @@ Painel em módulos`,
 Painel em módulos  qualidade · em curso
 [ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 3 ]  [ Uso ]
 ━━━━━
-Prompt  [ Clear ]  [ Executar ]  [ Grill na tela ]
-rode /macrex-skills:faz leva Painel em módulos
-/mattpocock-skills:to-spec
-/mattpocock-skills:to-tickets
-/mattpocock-skills:implement-spec
-painel em módulos com e2e golden  [ Histórico ]
+painel em módulos com e2e golden  [ Histórico ]  [ Grill na tela ]
 concluído · 18s · 4 de 4 respondidas
+Prompt da leva  executado · leva em curso  [ Ver ]  [ Copiar ]  [ Executar de novo ]
 Perguntas e respostas
 Módulos
 Como dividir o register.js?
@@ -1139,7 +1131,7 @@ Painel em módulos  leva fechada · /cpv rodou
 [ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
 ━━━━━━━
 escolha o que vai no commit
-[ Alterações 2 ]  [ Histórico ]  [ Árvore ]
+[ Alterações 2 ]  [ Histórico ]  [ Árvore ]  [ Worktrees 0 ]
 [ main ▾ ]
 [ Fetch ]  [ Pull ]  [ Push ]  [ Nova branch ]
 Vão no commit 0  +0 -0
@@ -1152,7 +1144,7 @@ Painel em módulos  leva fechada · /cpv rodou
 [ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
 ━━━━━━━
 escolha o que vai no commit
-[ Alterações 2 ]  [ Histórico ]  [ Árvore ]
+[ Alterações 2 ]  [ Histórico ]  [ Árvore ]  [ Worktrees 0 ]
 [ main ▾ ]
 [ Fetch ]  [ Pull ]  [ Push ]  [ Nova branch ]
 Vão no commit 0  +0 -0
@@ -1164,7 +1156,7 @@ Fora do commit 2  +0 -0  [ Pôr todos ]
 Painel em módulos  leva fechada · /cpv rodou
 [ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
 ━━━━━━━
-[ Alterações 2 ]  [ Histórico ]  [ Árvore ]
+[ Alterações 2 ]  [ Histórico ]  [ Árvore ]  [ Worktrees 0 ]
 painel  0 alterados de 7 arquivos  +0 -0
 [ ✓ Só alterados ]
 nenhum arquivo alterado nesta sessão`,
@@ -1172,7 +1164,7 @@ nenhum arquivo alterado nesta sessão`,
 Painel em módulos  leva fechada · /cpv rodou
 [ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
 ━━━━━━━
-[ Alterações 2 ]  [ Histórico ]  [ Árvore ]
+[ Alterações 2 ]  [ Histórico ]  [ Árvore ]  [ Worktrees 0 ]
 painel  0 alterados de 7 arquivos  +0 -0
 [ ✓ Só alterados ]
 nenhum arquivo alterado nesta sessão`,
@@ -1180,7 +1172,7 @@ nenhum arquivo alterado nesta sessão`,
 Painel em módulos  leva fechada · /cpv rodou
 [ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
 ━━━━━━━
-[ Alterações 2 ]  [ Histórico ]  [ Árvore ]
+[ Alterações 2 ]  [ Histórico ]  [ Árvore ]  [ Worktrees 0 ]
 painel  0 alterados de 7 arquivos  +0 -0
 [ Só alterados ]
 [   ▾ assets/ ]
@@ -1197,7 +1189,7 @@ painel  0 alterados de 7 arquivos  +0 -0
 Painel em módulos  leva fechada · /cpv rodou
 [ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
 ━━━━━━━
-[ Alterações 2 ]  [ Histórico ]  [ Árvore ]
+[ Alterações 2 ]  [ Histórico ]  [ Árvore ]  [ Worktrees 0 ]
 painel  0 alterados de 7 arquivos  +0 -0
 [ Só alterados ]
 [   ▾ assets/ ]

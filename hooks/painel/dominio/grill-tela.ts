@@ -50,8 +50,9 @@ export function respostasDaTela(questions: Perguntas, questoes: QuestaoDaTela[],
   })
 }
 
+export const recomendada = (q: QuestaoDaTela) => Math.max(0, q.opcoes.findIndex(o => o.recomendada))
 export const novoNoPainel = (url: string): GrillNoPainel => ({ url, questao: 0, resp: {}, texto: '', enviadas: 0, adr: {}, ajuste: null, trocas: 0 })
-const recomendadaDe = (q: QuestaoDaTela) => Math.max(0, q.opcoes.findIndex(o => o.recomendada))
+const recomendadaDe = recomendada
 // a questao sem rascunho vale a recomendada
 export const respDe = (resp: GrillNoPainel['resp'], q: QuestaoDaTela): RascunhoDaQuestao => resp[q.id] ?? { opcao: recomendadaDe(q), propria: '', com: '', nao: null }
 // a questao a vista de uma rodada: o indice dentro dela, a questao e quantas sao
@@ -97,8 +98,28 @@ export function comAcao(p: GrillNoPainel, key: string, texto = ''): GrillNoPaine
   }
   if (de !== 'rodada' || !p.rodada) return p
   const { q, total } = questaoAVista(p.rodada, p.questao)
-  if (acao === 'anterior') return { ...p, questao: Math.max(0, p.questao - 1) }
-  if (acao === 'proxima') return { ...p, questao: Math.min(total - 1, p.questao + 1) }
+  // ir a uma questao fecha a revisao e o campo aberto, e conta a questao como vista
+  const naQuestao = (i: number) => {
+    const { revisao: _revisao, campo: _campo, ...resto } = p
+    const questao = Math.max(0, Math.min(total - 1, i))
+    return { ...resto, questao, vistas: Math.max(p.vistas ?? 0, questao) }
+  }
+  if (acao === 'anterior') return naQuestao(p.questao - 1)
+  if (acao === 'proxima') return naQuestao(p.questao + 1)
+  if (acao === 'ir' || acao === 'editar') return Number.isInteger(Number(arg)) ? naQuestao(Number(arg)) : p
+  if (acao === 'revisar') {
+    const { campo: _campo, ...resto } = p
+    return { ...resto, revisao: true }
+  }
+  if (acao === 'voltar') {
+    const { revisao: _revisao, ...resto } = p
+    return resto
+  }
+  if (acao === 'abrir') {
+    if (arg !== 'propria' && arg !== 'nota' && arg !== 'texto') return p
+    const { campo: _campo, ...resto } = p
+    return p.campo === arg ? resto : { ...resto, campo: arg }
+  }
   if (acao === 'texto') return { ...p, texto }
   const m: Marcacao | null = acao === 'opcao' ? { opcao: Number(arg) } : acao === 'propria' ? { propria: texto } : acao === 'nota' ? { nota: texto } : acao === 'nao' ? { nao: arg ?? '' } : null
   if (!m) return p
@@ -117,6 +138,9 @@ export function comEstado(p: GrillNoPainel, estado: EstadoDaTela): GrillNoPainel
   const mesmaRodada = rodada?.rodada === p.rodada?.rodada
   const mesmaFinal = final ? p.final != null && estado.versao === p.versao : p.final == null
   if (mesmaRodada && mesmaFinal) return p
-  const { rodada: _rodada, final: _final, versao: _versao, erro: _erro, ...resto } = p
+  const { rodada: _rodada, final: _final, versao: _versao, erro: _erro, ...comNavegacao } = p
+  // outra rodada recomeca tambem as questoes vistas, a revisao e o campo aberto
+  const { vistas: _vistas, revisao: _revisao, campo: _campo, ...semNavegacao } = comNavegacao
+  const resto = mesmaRodada ? comNavegacao : semNavegacao
   return { ...resto, ...(!mesmaRodada && { questao: 0, resp: {} }), ...(!mesmaFinal && { adr: {}, ajuste: null }), ...(rodada && { rodada }), ...(final && { final, versao: estado.versao }) }
 }

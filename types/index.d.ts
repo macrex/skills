@@ -185,6 +185,12 @@ export type GrillNoPainel = {
   versao?: number
   // a questao a vista, uma por vez
   questao: number
+  // a maior questao ja aberta na rodada: as de depois valem a recomendada sem o usuario as ter visto
+  vistas?: number
+  // a revisao de todas as respostas aberta, antes do envio da rodada
+  revisao?: boolean
+  // o campo aberto na questao a vista: a resposta propria, a nota ou a mensagem a parte (o com texto fica aberto sempre)
+  campo?: 'propria' | 'nota' | 'texto'
   // por id da questao; a que nao tem rascunho vale a recomendada
   resp: Record<string, RascunhoDaQuestao>
   // a mensagem a parte, e quantas ja foram ao agente
@@ -210,6 +216,8 @@ export type CodigoBase = {
   soltos: string[]
   // os rastreados que ja estavam mudados contra o HEAD de entao: a aba Changes os marca como de antes da sessao
   sujos?: string[]
+  // o HEAD de entao: o arquivo que a sessao mudou, fora do status com o HEAD andado, ja foi commitado
+  head?: string
 }
 
 // Um arquivo que a sessao mudou: os hunks do diff contra a base.
@@ -252,12 +260,19 @@ export type Git = {
   commits: GitCommit[]
   // o repositorio sem nenhum commit ainda
   semHead?: boolean
+  // o HEAD (branch.oid) do status
+  head?: string
+  // as worktrees do repositorio (git worktree list), a principal primeiro
+  worktrees?: GitWorktree[]
   // a raiz fora de um repositorio git, ou o git que nao rodou
   semGit?: boolean
 }
 // o diff aberto na aba Changes, um por vez: o lado e o caminho, os hunks e o patch que o Copiar diff leva
 export type GitAberto = { lado: GitArquivo['lado']; caminho: string; diff: string; patch: string }
-export type VistaDoChanges = 'alteracoes' | 'historico' | 'arvore'
+export type VistaDoChanges = 'alteracoes' | 'historico' | 'arvore' | 'worktrees'
+// Uma worktree do repositorio: atual, a da sessao; sumida, a pasta que saiu do disco (o prune tira o
+// registro); sujos, os arquivos com mudanca, so lidos com a vista Worktrees aberta
+export type GitWorktree = { caminho: string; branch: string | null; principal: boolean; atual: boolean; sumida?: boolean; sujos?: number }
 
 // Os tokens de um loop (o principal ou um sub-agente) somados turno a turno, e o modelo do ultimo.
 export type UsoDoLoop = {
@@ -285,6 +300,8 @@ declare module 'claude-code' {
       ticketsAbertos: string[]
       // o resumo da aba Grill expandido no completo
       resumoAberto: boolean
+      // o Prompt da leva ja executada aberto no cartao dele, na aba Grill
+      promptAberto: boolean
       // por loop: 'sessao' para o principal, o agentId para cada sub-agente
       uso: Record<string, UsoDoLoop>
       medida: LevaMedida | null
@@ -293,8 +310,9 @@ declare module 'claude-code' {
       // o arquivo com o diff aberto na aba Codigo: um so, abrir outro fecha o anterior
       aberto: string | null
       arvore: Arvore | null
-      // as pastas abertas da arvore, com / no fim
+      // as pastas abertas da arvore, com / no fim, e as fechadas no So alterados
       pastas: string[]
+      fechadas: string[]
       filtro: string
       // o So alterados da aba Codigo; null, sem escolha: ligado quando a sessao ja mudou algum arquivo
       soAlterados: boolean | null
@@ -310,6 +328,8 @@ declare module 'claude-code' {
       emendar: boolean
       branchesAbertas: boolean
       novaBranch: string | null
+      // a aba Changes recarregando do git depois de aberta ou de trocar de vista
+      atualizando: boolean
       // as chaves dos alertas ja avisados num toast
       alertados: string[]
       // a permissao pendente, o loop que a pediu (sem agentId, o principal) e desde quando

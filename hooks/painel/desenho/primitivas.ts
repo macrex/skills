@@ -18,7 +18,8 @@ export type Acoes = {
   trocarAba: (aba: Aba) => unknown
   limpar: () => unknown
   alternarDiff: (caminho: string) => unknown
-  alternarPasta: (caminho: string) => unknown
+  // no So alterados, a pasta fecha e abre na lista das fechadas, e na arvore inteira, na das abertas
+  alternarPasta: (caminho: string, soAlterados: boolean) => unknown
   filtrar: (texto: string) => unknown
   soAlterados: (ligado: boolean) => unknown
   copiar: (caminho: string, press?: UiPressArgument) => unknown
@@ -28,6 +29,9 @@ export type Acoes = {
   // o ticket da aba Execucao, que abre e fecha as notas
   alternarTicket: (id: string) => unknown
   alternarResumo: () => unknown
+  // o cartao do Prompt da leva ja executada: abrir e fechar, e copiar
+  alternarPrompt: () => unknown
+  copiarPrompt: (press?: UiPressArgument) => unknown
   abrirTela: () => unknown
   abrirHistorico: () => unknown
   clear: () => unknown
@@ -91,7 +95,7 @@ export function primitivas(elementos: Elementos, { visao, linhas, colunas }: { v
     if (b.tipo === 'rodada' || b.tipo === 'final') {
       const doGrill = (a: Acao | undefined) => a && botao(a, () => acoes.grill(a.key))
       const texto = h(Text, { color: LARANJA }, b.texto)
-      if (b.tipo === 'rodada') return faixa(texto, ...[b.terminal, b.anterior, b.proxima, b.enviar].map(doGrill))
+      if (b.tipo === 'rodada') return faixa(texto, ...[b.terminal, b.anterior, b.voltar, b.proxima, b.revisar, b.enviar].map(doGrill))
       // na tela final, o campo do ajuste aberto e a recusa do envio ficam entre o texto e os botoes
       const { ajuste } = b
       return h(
@@ -144,7 +148,8 @@ export function primitivas(elementos: Elementos, { visao, linhas, colunas }: { v
   // dele ficam na barra de acao
   const diffDe = (caminho: string, pedacos: string[]) => pedacos.map(source => h(Code, { source, format: 'diff', path: caminho }))
   // a troca de vista da aba Changes: a ligada cheia, as outras apagadas, com o selo ao lado
-  const vistasDe = (vistas: VistaDaBarra[]) =>
-    h(Box, { columnGap: 2, flexWrap: 'wrap', marginTop: 1 }, ...vistas.map(v => h(Button, { key: v.key, label: v.selo ? `${v.rotulo} ${v.selo}` : v.rotulo, plain: true, ...(!v.ligada && { dimColor: true }), onPress: () => acoes.changes(v.key) })))
+  // a troca de vista da aba Changes, com o atualizando do git ao lado
+  const vistasDe = (vistas: VistaDaBarra[], atualizando?: string) =>
+    h(Box, { columnGap: 2, flexWrap: 'wrap', marginTop: 1 }, ...vistas.map(v => h(Button, { key: v.key, label: v.selo ? `${v.rotulo} ${v.selo}` : v.rotulo, plain: true, ...(!v.ligada && { dimColor: true }), onPress: () => acoes.changes(v.key) })), atualizando && h(Text, { color: AMARELO }, atualizando))
   return { Box, Text, Button, Code, Input, largura, linhas, colunas, apagado, negrito, botao, tela, cartao, linhaLarga, diffDe, vistasDe }
 }

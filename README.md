@@ -41,19 +41,21 @@ https://github.com/user-attachments/assets/b1894356-3e85-48c4-9da4-b91bd38bb613
 | Aba do painel | Mostra |
 |---|---|
 | Resumo | O andamento da leva numa tela: o trilho das sete fases, do grill à qualidade, cada uma com o estado e o tempo, a marca `!` na fase que entrou sem a skill dela e a previsão da leva; e quatro blocos, cada um com o botão que leva à aba dele: o grill (respondidas, estado e tempo), a execução (tickets verdes, um segmento por ticket, o ticket em curso e os agentes vivos), o código (arquivos alterados, linhas somadas e tiradas e o total do projeto) e o uso (custo, total de tokens com a parte em cache, janela de 5 horas e contexto). Fechada a leva, também o histórico das 5 últimas levas. Só o botão Limpar painel limpa o painel: tira o grill e a leva, aberta ou fechada, com o uso dela (a aberta perde a retomada); o `/clear` não mexe nele |
-| Grill | O pedido, o estado, o tempo e quantas perguntas foram respondidas; cada pergunta do grill desta janela com o tema e a resposta, venha ela do terminal ou da página da `/grill-tela`; no herdr-app, com o canal `painel`, a rodada aberta do grill no painel, uma questão por vez, e a tela final dele, respondidas ali; o entendimento gravado; o botão Histórico, que abre o histórico de grills, e, enquanto o grill corre na tela, o Grill na tela, que abre a página dele. Fica até o Limpar painel da aba Resumo |
+| Grill | O pedido, o estado, o tempo e quantas perguntas foram respondidas; cada pergunta do grill desta janela com o tema e a resposta, venha ela do terminal ou da página da `/grill-tela`; no herdr-app, com o canal `painel`, a rodada aberta do grill no painel, com a faixa de todas as questões e o estado de cada resposta no topo, uma questão por vez embaixo e, depois da última, a revisão de todas antes do envio, e a tela final dele, respondidas ali; o prompt da leva já executada, num cartão recolhido com o Ver, o Copiar e o Executar de novo; o entendimento gravado; o botão Histórico, que abre o histórico de grills, e, enquanto o grill corre na tela, o Grill na tela, que abre a página dele. Fica até o Limpar painel da aba Resumo |
 | Execução | Os tickets verdes e a previsão da leva; por onda, cada ticket com o portão (testes e reparos), o modelo do agente, o tempo contra o previsto, o custo e os tokens, e a conciliação da onda embaixo deles; o clique no ticket abre e fecha as notas do que ele entregou. Depois, os sub-agentes, teammates e workflows fora dos tickets, com modelo, estado e o aviso de sem saída, e os passos da revisão, das correções e da qualidade, com os tokens do que rodou sozinho (o que se cruzou com outro da fase fica sem os dele) e o custo e os tokens de cada fase, que somam os que rodaram juntos. Os tokens saem do transcript que o Claude Code grava da sessão e de cada agente, medidos no portão de cada ticket e item e refeitos no fechamento. O agente vivo tem o botão Parar |
-| Changes | Na vista Árvore, o repositório, quantos arquivos a sessão alterou e as linhas somadas e tiradas; a árvore do projeto, sem o que o git ignora, com `N` no arquivo que a sessão criou e `M` no que ela alterou, as linhas de cada um, `•` na pasta fechada que tem algum deles e um filtro por trecho do caminho; o clique na pasta a abre e fecha. O Só alterados deixa só eles, com as pastas sempre abertas, e já vem ligado quando a sessão mudou algum arquivo. O `›` do arquivo alterado ou novo abre o diff embaixo dele, um por vez: abrir outro fecha o anterior |
+| Changes | Recarrega do git a cada abertura e troca de vista, com o atualizando do git ao lado das vistas, porque outro agente pode ter mexido no repositório. Na vista Worktrees, que só aparece com mais de uma, cada worktree com o branch, o estado e o Copiar caminho, o Remover na limpa e o Limpar registro na que saiu do disco. Na vista Árvore, o repositório, quantos arquivos a sessão alterou (e quantos deles já foram commitados) e as linhas somadas e tiradas; a árvore do projeto, sem o que o git ignora, com `N` no arquivo que a sessão criou, `M` no que ela alterou e ainda falta commitar e `✓` no que ela alterou e já commitou, as linhas de cada um, `•` na pasta fechada que tem algum deles e um filtro por trecho do caminho; o clique na pasta a abre e fecha. O Só alterados deixa só eles, com as pastas sempre abertas, e já vem ligado quando a sessão mudou algum arquivo. O `›` do arquivo alterado ou novo abre o diff embaixo dele, um por vez: abrir outro fecha o anterior |
 | Uso | Os tokens desde o início da leva e o custo dela, com os tokens em cache e a parte deles embaixo do total, a janela de 5 horas com o reinício, o contexto, e os tokens por modelo e por agente |
 
-Entre as abas e o conteúdo fica a **barra de ação**, com a ação da aba aberta: na aba Grill, o prompt do
-`/faz leva` com os botões Clear, que roda o `/clear`, Executar, que põe o texto exato na caixa de envio, e,
+Entre as abas e o conteúdo fica a **barra de ação**, com a ação da aba aberta: na aba Grill, a rodada do
+grill no painel (o Anterior, o Próxima e, na última questão, o Revisar antes de enviar; na revisão, o Voltar
+às perguntas e o Enviar tudo ao agente) ou o prompt do `/faz leva` ainda não executado, com os botões Clear, que roda o `/clear`, Executar, que põe o texto exato na caixa de envio, e,
 com a página da `/grill-tela` aberta, Grill na tela; na vista Árvore da aba Changes, o arquivo com o diff aberto, com o
 Copiar diff e o Descartar. Sem ação da aba, ela mostra o que mais pede você, nesta ordem: o prompt ainda
 não executado, o grill que aguarda resposta (com o Abrir Grill), o alerta da vez (portão vermelho,
 permissão pendente, agente aguardando ou sem saída, com o Parar quando é de um agente vivo) e, fechada a
 leva, o lembrete do `/cpv`. Sem nada a pedir, a barra some. Quando o grill termina, o painel não troca de
-aba nem rola sozinho: o prompt aparece na barra em qualquer aba, e segue lá depois do Clear.
+aba nem rola sozinho: o prompt aparece na barra em qualquer aba, e segue lá depois do Clear, até a leva
+dele começar; dali em diante ele fica só no cartão da aba Grill.
 
 `/faz` e `/cpv` só rodam quando você digita. A `/faz` precisa das skills do
 [Matt Pocock](https://github.com/mattpocock/skills). No Codex e no Pi ela segura a sessão com um `/goal`
@@ -86,8 +88,9 @@ sem Obsidian, pule o que fala de vault.
   `git pull` e `node instalar.mjs`. Cada sessão no herdr-app roda o reparo dele, que repõe o painel e o
   botão quando outro instalador os tira. Num layout sem o painel, abre o pane de sempre. Com o **Canal do
   grill** em `painel`, o grill da `/faz` é um grill no painel: cada rodada abre o painel Faz na aba Grill e é
-  respondida ali, uma questão por vez (opções com a recomendada marcada, resposta própria, nota, Decida
-  você, Não entendi, Adiar, mensagem à parte e Seguir no terminal), e a tela final também, com o sim, o
+  respondida ali, uma questão por vez, com a faixa de todas no topo (opções com a recomendada marcada, resposta
+  própria, nota e mensagem à parte recolhidas atrás dos botões que as abrem, Decida você, Não entendi, Adiar e
+  Seguir no terminal) e a revisão de todas antes do Enviar tudo ao agente, e a tela final também, com o sim, o
   ajuste e a marca de ADR. É o mesmo grill da página da `/grill-tela`, no mesmo endereço: fora do
   herdr-app, num layout sem o painel ou com um painel-faz-herdr que ainda não desenha o grill, a rodada
   cai na página, e um toast diz por quê.
