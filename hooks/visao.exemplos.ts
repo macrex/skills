@@ -7,6 +7,7 @@
 
 import type { Git, Grill, GrillNoPainel, Leva, LevaAgente } from '../types/index.d.ts'
 import type { EntradaDaVisao } from './painel/dominio/visao.ts'
+import { pedidoDoConflito } from './painel/dominio/git.ts'
 
 const AGORA = Date.UTC(2026, 10, 28, 15, 0, 0)
 const min = (n: number) => AGORA - n * 60000
@@ -125,28 +126,37 @@ const base: EntradaDaVisao = {
   medida: { custo: 5.12, contexto: 41, janela: { kind: 'five_hour', percentUsed: 62, resetsAt: new Date(AGORA + 134 * 60000).toISOString() } },
   permissao: null,
   git: null,
-  vistaChanges: 'alteracoes',
+  vistaChanges: 'arquivos',
   abertoGit: null,
   mensagem: '',
   mensagemIa: false,
   iaRodando: false,
   emendar: false,
-  branchesAbertas: false,
+  pushDepois: false,
+  refsGrupo: null,
+  refMenu: null,
   novaBranch: null,
-  atualizando: false,
+  novaDe: null,
+  mergeAberto: false,
+  gitRodando: null,
+  gitAviso: null,
+  commitAberto: null,
+  commitsTodas: false,
+  commitsBusca: '',
   raiz: 'D:/ws/skills-publico',
   agora: AGORA,
 }
 
 // o repositorio da aba Changes sem leva: dois arquivos dentro do commit e quatro fora, o GLOSSARY.md
-// ja sujo antes da sessao, dois commits por enviar e tres branches
+// ja sujo antes da sessao, dois commits por enviar e tres por baixar (do ultimo Fetch), tres branches,
+// duas tags e tres remotos
 const s = (horas: number) => Math.floor(AGORA / 1000 - horas * 3600)
 const git: Git = {
   raiz: 'D:/ws/skills-publico',
   branch: 'main',
   upstream: 'origin/main',
   frente: 2,
-  atras: 0,
+  atras: 3,
   arquivos: [
     { caminho: 'hooks/painel/dominio/visao.ts', lado: 'dentro', marca: 'M', mais: 41, menos: 12 },
     { caminho: 'hooks/visao.test.ts', lado: 'dentro', marca: 'M', mais: 44, menos: 18 },
@@ -156,17 +166,23 @@ const git: Git = {
     { caminho: 'GLOSSARY.md', lado: 'fora', marca: 'M', mais: 3, menos: 1 },
   ],
   branches: [
-    { nome: 'main', atual: true, frente: 2, atras: 0, em: s(0.1) },
+    { nome: 'main', atual: true, frente: 2, atras: 3, em: s(0.1) },
     { nome: 'grill-tela-historico', atual: false, frente: 1, atras: 4, em: s(72) },
     { nome: 'image-preview-linux', atual: false, frente: 0, atras: 12, em: s(24 * 15) },
   ],
+  // o grafo: o main por enviar, uma branch que saiu do f21f43e e o que ja esta na origem
   commits: [
-    { hash: '7c1e9d4', assunto: 'Calcula a visão da aba Changes num lugar só', em: s(0.07), enviado: false },
-    { hash: '2b80f6a', assunto: 'Troca a aba Código pela Changes no painel da leva', em: s(0.5), enviado: false },
-    { hash: 'f21f43e', assunto: 'Leva ao glossário a barra de ação e as cinco abas do painel da leva', em: s(20), enviado: true },
-    { hash: 'd5b3517', assunto: 'Reorganiza o painel da leva em cinco abas, com o Resumo numa tela e a barra de ação', em: s(22), enviado: true },
+    { hash: '7c1e9d4', inteiro: '7c1e9d4a0b2c3d4e5f60718293a4b5c6d7e8f901', assunto: 'Calcula a visão da aba Changes num lugar só', em: s(0.07), enviado: false, autor: 'Guilherme Gabriel', head: true, refs: ['main'], grafo: '*', pais: ['2b80f6a1c2d3e4f5061728394a5b6c7d8e9f0a1b'] },
+    { hash: '2b80f6a', inteiro: '2b80f6a1c2d3e4f5061728394a5b6c7d8e9f0a1b', assunto: 'Troca a aba Código pela Changes no painel da leva', em: s(0.5), enviado: false, autor: 'Guilherme Gabriel', refs: [], grafo: '*', pais: ['f21f43e3e4f5061728394a5b6c7d8e9f0a1b2c3d'] },
+    { hash: 'a913c0e', inteiro: 'a913c0e2d3e4f5061728394a5b6c7d8e9f0a1b2c', assunto: 'Testa a grill-tela com o histórico de grills', em: s(3), enviado: true, autor: 'Guilherme Gabriel', refs: ['origin/grill-tela-historico', 'grill-tela-historico'], grafo: '| *', pais: ['f21f43e3e4f5061728394a5b6c7d8e9f0a1b2c3d'] },
+    { hash: 'f21f43e', inteiro: 'f21f43e3e4f5061728394a5b6c7d8e9f0a1b2c3d', assunto: 'Leva ao glossário a barra de ação e as cinco abas do painel da leva', em: s(20), enviado: true, autor: 'Guilherme Gabriel', refs: ['origin/main', 'tag: 1.25.0'], grafo: '*', antes: ['|/'], pais: ['d5b35174f5061728394a5b6c7d8e9f0a1b2c3d4e'] },
+    { hash: 'd5b3517', inteiro: 'd5b35174f5061728394a5b6c7d8e9f0a1b2c3d4e', assunto: 'Reorganiza o painel da leva em cinco abas, com o Resumo numa tela e a barra de ação', em: s(22), enviado: true, autor: 'Guilherme Gabriel', refs: [], grafo: '*', pais: ['c0ffee0000000000000000000000000000000000'] },
   ],
+  tags: ['1.24.0', '1.25.0'],
+  remotos: ['origin/grill-tela-historico', 'origin/image-preview-linux', 'origin/main'],
 }
+// o merge de origin/image-preview-linux que parou em conflito no image-preview.ts
+const CONFLITO = { de: 'origin/image-preview-linux', em: 'main', arquivos: ['plugins/image-preview/hooks/image-preview.ts'] }
 const NUCLEO = 'hooks/painel/features/nucleo.ts'
 const semLeva = { ...base, leva: null, agentes: [], aba: 'codigo', git, base: { ...base.base!, sujos: ['GLOSSARY.md'] } }
 
@@ -275,18 +291,44 @@ export const EXEMPLOS: Record<string, EntradaDaVisao> = {
   'codigo-diff-cortado': { ...base, aba: 'codigo', aberto: LONGO, codigo: codigo.map(a => (a.caminho === LONGO ? { ...a, mais: 1240, menos: 0, diff: diffLongo } : a)) },
   // a sessao fora de um repositorio git: a aba Codigo so diz que nao ha com o que comparar
   'codigo-sem-git': { ...semAlerta, aba: 'codigo', base: null, codigo: [], arvore: { arquivos: [], novos: [], mudados: [], semGit: true } },
-  // a aba Changes sem leva: nas Alteracoes com o diff de um arquivo de fora aberto e a mensagem escrita pela IA
-  changes: { ...semLeva, abertoGit: { lado: 'fora', caminho: NUCLEO, diff: base.codigo.find(a => a.caminho === NUCLEO)!.diff, patch: `diff --git a/${NUCLEO} b/${NUCLEO}\n` }, mensagem: 'Calcula a visão da aba Changes num lugar só, com o que vai no commit separado do que fica de fora', mensagemIa: true },
-  // as Alteracoes com a lista de branches e o Nova branch abertos, e nada escrito ainda
-  'changes-branches': { ...semLeva, branchesAbertas: true, novaBranch: 'changes-completo' },
-  // o Historico, com os dois commits por enviar e o Push na barra
-  'changes-historico': { ...semLeva, vistaChanges: 'historico' },
+  // a aba Git sem leva: nos Arquivos, com o diff de um arquivo de fora aberto, a mensagem escrita pela
+  // IA e o Push logo em seguida ligado
+  changes: { ...semLeva, abertoGit: { lado: 'fora', caminho: NUCLEO, diff: base.codigo.find(a => a.caminho === NUCLEO)!.diff, patch: `diff --git a/${NUCLEO} b/${NUCLEO}\n` }, mensagem: 'Calcula a visão da aba Changes num lugar só, com o que vai no commit separado do que fica de fora', mensagemIa: true, pushDepois: true },
+  // o Historico depois do Fetch, com o aviso dele, o grupo Branches aberto (cada uma com o que tem por
+  // baixar e enviar) e o menu de uma delas, e o formulario da branch nova a partir dela
+  'changes-branches': { ...semLeva, vistaChanges: 'historico', refsGrupo: 'branches', refMenu: 'branch:grill-tela-historico', novaBranch: 'changes-completo', novaDe: 'grill-tela-historico', gitAviso: { tipo: 'ok', titulo: 'Fetch feito', texto: 'From github.com:macrex/skills-publico\n   d5b3517..9a0b1c2  main -> origin/main' } },
+  // o merge que parou em conflito, com o Resolver com IA, nos Arquivos, e o grupo Remotos aberto
+  'changes-conflito': { ...semLeva, refsGrupo: 'remotos', git: { ...git, arquivos: [...git.arquivos, { caminho: CONFLITO.arquivos[0]!, lado: 'fora', marca: 'U', mais: 12, menos: 3 }] }, gitAviso: { tipo: 'erro', titulo: 'Merge com conflito', texto: `CONFLITO em ${CONFLITO.arquivos[0]}\nResolva o conflito no arquivo e faça o commit, ou desfaça com git merge --abort.`, conflito: CONFLITO } },
+  // o pedido do Resolver com IA ja enviado ao agente, com a escolha do merge aberta
+  'changes-ia': { ...semLeva, vistaChanges: 'historico', mergeAberto: true, gitAviso: { tipo: 'erro', titulo: 'Merge com conflito', texto: `CONFLITO em ${CONFLITO.arquivos[0]}`, conflito: CONFLITO, enviado: pedidoDoConflito('skills-publico', CONFLITO) } },
+  // a Files, com o topo do Git
+  'changes-files': { ...semLeva, vistaChanges: 'arvore' },
+  // o Historico com um commit aberto, o diff de um arquivo dele aberto, o Pull rodando e o grupo Tags aberto
+  'changes-commit': {
+    ...semLeva,
+    vistaChanges: 'historico',
+    gitRodando: 'pull',
+    refsGrupo: 'tags',
+    commitAberto: {
+      hash: '7c1e9d4',
+      inteiro: '7c1e9d4a0b2c3d4e5f60718293a4b5c6d7e8f901',
+      pais: ['2b80f6a1c2d3e4f5061728394a5b6c7d8e9f0a1b'],
+      autor: 'Guilherme Gabriel <guilherme@example.com>',
+      em: s(0.07),
+      mensagem: 'Calcula a visão da aba Changes num lugar só\n\nO desenho do pane e o do herdr-app liam o git cada um do seu jeito; agora os dois leem a mesma visão.',
+      arquivos: [
+        { caminho: 'hooks/painel/dominio/visao.ts', marca: 'M', mais: 41, menos: 12 },
+        { caminho: 'hooks/painel/desenho/aba-changes.ts', marca: 'N', mais: 86, menos: 0 },
+      ],
+      aberto: 'hooks/painel/dominio/visao.ts',
+      diff: 'diff --git a/hooks/painel/dominio/visao.ts b/hooks/painel/dominio/visao.ts\n--- a/hooks/painel/dominio/visao.ts\n+++ b/hooks/painel/dominio/visao.ts\n@@ -10,2 +10,3 @@\n export type Changes = {\n-  tipo: string\n+  tipo: \'changes\'\n+  vista: \'commits\' | \'worktrees\'\n',
+    },
+  },
   // as Worktrees recarregando do git: a principal, a da sessao com dois alterados, uma limpa (com o
   // Remover) e uma que saiu do disco (com o Limpar registro)
   'changes-worktrees': {
     ...semLeva,
     vistaChanges: 'worktrees',
-    atualizando: true,
     git: {
       ...git,
       worktrees: [

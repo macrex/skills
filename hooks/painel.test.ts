@@ -538,6 +538,30 @@ describe('painel da leva', () => {
     expect(await quadro(ui)).toContain('O curto da leva.')
   })
 
+  test('no herdr-app, o grafo do Historico vai num SVG ao lado do dados.json, gravado antes dele e uma vez por grafo, e o texto dele fica fora do dados.json', async ($, on) => {
+    const { relogio, sessao } = mundo($, on)
+    const [A, B] = ['a'.repeat(40), 'b'.repeat(40)]
+    const herdr = noHerdr(on, comando =>
+      /rev-parse --show-toplevel/.test(comando) ? 'D:/ws/a\n'
+        : /status --porcelain=v2/.test(comando) ? '# branch.oid 1111111\0# branch.head main\0'
+        : /log --graph/.test(comando) ? `*\x00aaaaaaa\x00${A}\x001700000000\x00Eu\x00HEAD -> main\x00${B}\x00Segundo\n*\x00bbbbbbb\x00${B}\x001690000000\x00Eu\x00\x00\x00Primeiro\n`
+        : '')
+    await sessao()
+    await herdr.tique(relogio)
+    herdr.arquivos[`${herdr.dir}/pedidos.json`] = JSON.stringify({ fila: [{ id: 1, key: 'aba:codigo', tipo: 'press' }] })
+    await relogio.advance(100)
+    await herdr.tique(relogio)
+    const { corpo } = JSON.parse(herdr.arquivos[`${herdr.dir}/dados.json`]!)
+    expect(corpo.vista).toBe('historico')
+    expect(corpo.grafo).toEqual({ arquivo: expect.stringMatching(/^grafo-[0-9a-f]{8}\.svg$/), largura: 20, linha: 28 })
+    const svg = `${herdr.dir}/${corpo.grafo.arquivo}`
+    expect(herdr.arquivos[svg]).toMatch(/^<svg [^>]*width="20" height="56"[\s\S]*<circle cx="10" cy="14" r="5"[\s\S]*<circle cx="10" cy="42" r="4.5"[\s\S]*<\/svg>$/)
+    // antes do dados.json que o cita, e uma vez so enquanto o grafo nao muda
+    expect(herdr.gravados.indexOf(svg)).toBeLessThan(herdr.gravados.lastIndexOf(`${herdr.dir}/dados.json`))
+    await herdr.tique(relogio)
+    expect(herdr.gravados.filter(c => c === svg)).toHaveLength(1)
+  })
+
   test('no herdr-app, abrir o painel e trocar de aba nao esperam o git: a aba nova vai ao painel com o git ainda rodando', async ($, on) => {
     const { relogio, sessao } = mundo($, on)
     // depois do inicio da sessao, todo git fica preso ate o fim do teste
@@ -2675,7 +2699,7 @@ describe('painel da leva', () => {
 
   // o kit nao implementa o ui.scroll (a chamada rejeita "no implementation", e um on('ui.scroll') do
   // teste nao a atende): o teste cobre a aba que nao muda e a barra, nao a rolagem que deixou de ser pedida
-  test('o prompt que chega no fim do grill nao troca de aba: a barra de acao o mostra na aba aberta, com o Clear e o Executar; outro comando nao', async ($, on) => {
+  test('o prompt que chega no fim do grill nao troca de aba: a barra de acao o mostra no Resumo e no Grill, com o Clear e o Executar, e nas outras abas nao; outro comando nao', async ($, on) => {
     const { marco } = mundo($, on)
     const PROMPT = 'rode /macrex-skills:faz leva doc até o fim.\n/mattpocock-skills:to-spec expandiu esse documento in-place;'
     on('tool.call', { tool: 'Bash' }, ($, e) => ({ result: { stdout: /--linha/.test(e.command) ? `${PROMPT}\n` : 'outro\n', stderr: '' } }) as never)
@@ -2687,8 +2711,12 @@ describe('painel da leva', () => {
 
     const r = await $.tool.call({ tool: 'Bash', command: 'node "D:/ws/skills/faz/scripts/skills-do-matt.js" --linha "doc" "da sessão" "da sessão"' } as never)
     expect((r as any).result?.stdout).toBe(`${PROMPT}\n`)
-    // a aba segue a Uso (o sublinhado da largura do nome dela), e a barra vem logo abaixo das abas
-    expect(await quadro(ui)).toMatch(/\[ Uso \]\n━━━\nPrompt {2}\[ Clear \] {2}\[ Executar \]\nrode \/macrex-skills:faz leva doc até o fim\.\n/)
+    // a aba segue a Uso (o sublinhado da largura do nome dela), e ali a barra nao traz o prompt
+    expect(await quadro(ui)).toMatch(/\[ Uso \]\n━━━\n/)
+    expect(await ui.find({ type: 'Code' })).toBeUndefined()
+    // no Resumo, a barra o traz logo abaixo das abas
+    await ui.press({ key: 'aba:resumo' })
+    expect(await quadro(ui)).toMatch(/\[ Uso \]\n━━━━━━\nPrompt {2}\[ Clear \] {2}\[ Executar \]\nrode \/macrex-skills:faz leva doc até o fim\.\n/)
     expect(await ui.find({ type: 'Box', key: 'grill:prompt' })).toBeUndefined()
     expect((await ui.find({ type: 'Code' }))?.props.source).toBe(PROMPT)
   })
@@ -3579,13 +3607,13 @@ describe('painel da leva', () => {
     await conferir('resumo', 'Resumo')
     // a aba Codigo aberta le o que a sessao mudou: a contagem vai ao lado do nome
     await naArvore(ui)
-    await conferir('codigo', 'Changes 3')
+    await conferir('codigo', 'Git 3')
     // os verdes de total da leva, ao lado da Execucao
     await marco({ marco: 'inicio', documento: 'doc' })
     await marco({ marco: 'tickets', tickets: TICKETS })
     await marco({ marco: 'ticket', ticket: '01' })
     await marco({ marco: 'portao', ticket: '01', portao: 'verde' })
-    expect(await quadro(ui)).toMatch(/\n\[ Resumo \] {2}\[ Grill \] {2}\[ Execução 1\/2 \] {2}\[ Changes 3 \] {2}\[ Uso \]\n/)
+    expect(await quadro(ui)).toMatch(/\n\[ Resumo \] {2}\[ Grill \] {2}\[ Execução 1\/2 \] {2}\[ Git 3 \] {2}\[ Uso \]\n/)
     await ui.press({ key: 'aba:grill' })
     await conferir('grill', 'Grill')
   })
@@ -4434,7 +4462,7 @@ describe('painel da leva', () => {
     expect(await ui.find({ text: /▐▛███▜▌/ })).toBeUndefined()
     // o selo da aba e o topo contam o arquivo mudado, com as linhas dele; a sessao ja mudou um
     // arquivo, entao o So alterados vem ligado: so ele, na pasta aberta, com as linhas e a marca M
-    expect(await ui.find({ type: 'Button', text: /^Changes 1$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Button', text: /^Git 1$/ })).toBeDefined()
     expect(await quadro(ui)).toMatch(/\na {2}1 alterado de 2 arquivos {2}\+2 -1\n\[ ✓ Só alterados \]\n\[ {3}▾ hooks\/ \]\n {6}\[ › register\.js \] {2}\+2 -1 {2}M$/)
     // ali a pasta vem aberta, e o clique a fecha
     expect(await ui.find({ type: 'Button', key: 'no:hooks/' })).toBeDefined()
@@ -4459,7 +4487,7 @@ describe('painel da leva', () => {
     // cabecalho recontado
     linhasDoNovo = 2000
     await $.tool.call({ tool: 'Write', file_path: 'D:/ws/a/novo.md', content: 'x' } as never)
-    expect(await ui.find({ type: 'Button', text: /^Changes 2$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Button', text: /^Git 2$/ })).toBeDefined()
     expect(await quadro(ui)).toMatch(/\na {2}2 alterados de 3 arquivos {2}\+2002 -1\n/)
     await ui.press({ key: 'no:novo.md' })
     expect(await ui.find({ type: 'Button', text: /› register\.js/ })).toBeDefined()
@@ -4706,7 +4734,7 @@ describe('painel da leva', () => {
     expect(git.rodados).toEqual(['git -c core.quotePath=false restore --source=abc123 --worktree -- hooks/register.js'])
     expect(await ui.find({ text: /register\.js/ })).toBeUndefined()
     expect(await ui.find({ type: 'Button', text: /Copiar diff|Descartar/ })).toBeUndefined()
-    expect(await ui.find({ type: 'Button', text: /^Changes 1$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Button', text: /^Git 1$/ })).toBeDefined()
     expect(await quadro(ui)).toMatch(/\na {2}1 alterado de 6 arquivos {2}\+1 -0\n/)
 
     // o novo da sessao sai pelo clean, e a falha avisa
@@ -4741,7 +4769,7 @@ describe('painel da leva', () => {
     // a arvore e a do branch e o diff e o da base contra a ponta dele, com o novo e o mudado contra
     // a base: o README da working tree fica fora do diff
     await naArvore(ui)
-    expect(await ui.find({ type: 'Button', text: /^Changes 2$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Button', text: /^Git 2$/ })).toBeDefined()
     expect(await quadro(ui)).toMatch(/\na {2}2 alterados de 3 arquivos {2}\+2 -1\n\[ ✓ Só alterados \]\n\[ {3}▾ hooks\/ \]\n {6}\[ › conciliado\.js \] {2}\+1 -0 {2}N\n {6}\[ › register\.js \] {2}\+1 -1 {2}M$/)
     expect(await marcasDe(ui)).toEqual([['N', COR.novo], ['M', COR.mudado]])
     // na arvore inteira, a do branch, o README sem mudanca e so texto
@@ -4759,14 +4787,14 @@ describe('painel da leva', () => {
     git.ponta = ''
     await $.tool.call({ tool: 'Write', file_path: 'D:/ws/a/README.md', content: 'x' } as never)
     expect(await quadro(ui)).toMatch(daWorkingTree)
-    expect(await ui.find({ type: 'Button', text: /^Changes 1$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Button', text: /^Git 1$/ })).toBeDefined()
 
     // depois do implement o squash pos a leva na working tree: com o branch vivo, a aba segue nela
     git.ponta = 'def456\n'
     await marco({ marco: 'fase', fase: 'revisao' })
     await $.tool.call({ tool: 'Write', file_path: 'D:/ws/a/README.md', content: 'x' } as never)
     expect(await quadro(ui)).toMatch(daWorkingTree)
-    expect(await ui.find({ type: 'Button', text: /^Changes 1$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Button', text: /^Git 1$/ })).toBeDefined()
   })
 
   test('o Copiar diff de um arquivo CRLF leva o patch cru, com o \\r que o git apply pede; o diff desenhado segue sem ele', async ($, on) => {
@@ -4846,7 +4874,7 @@ describe('painel da leva', () => {
     await sessao()
     const ui = await $.ui.mount(PANE)
     await naArvore(ui)
-    expect(await quadro(ui)).toMatch(/\n━+\n\[ Alterações \] {2}\[ Histórico \] {2}\[ Árvore \] {2}\[ Worktrees 0 \]\na sessão não está num repositório git, ou o git não rodou: não há com o que comparar$/)
+    expect(await quadro(ui)).toMatch(/\n━+\n\[ Histórico \] {2}\[ Arquivos \] {2}\[ Files \] {2}\[ Worktrees 0 \]\na sessão não está num repositório git, ou o git não rodou: não há com o que comparar$/)
     expect(await ui.find({ type: 'Input' })).toBeUndefined()
   })
 
@@ -4894,6 +4922,8 @@ describe('painel da leva', () => {
       worktrees: '',
       // os arquivos sujos de cada worktree, pela pasta
       sujos: {} as Record<string, string[]>,
+      // os arquivos em conflito do git diff --diff-filter=U
+      conflito: '',
     }
     const HEAD = 'a'.repeat(40)
     on('process.run', ($, e) => {
@@ -4901,7 +4931,7 @@ describe('painel da leva', () => {
       const ok = (stdout = '', exitCode = 0, stderr = '') => ({ value: { exitCode, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false } })
       if (/worktree list --porcelain -z/.test(a)) return ok(g.worktrees)
       if (/status --porcelain -z/.test(a)) return ok((g.sujos[e.init?.cwd ?? ''] ?? []).map(c => ` M ${c}\0`).join(''))
-      if (/ (add|restore|rm|commit|switch|push|fetch|pull|reset|clean|check-ref-format|worktree)( |$)/.test(a)) {
+      if (/ (add|restore|rm|commit|switch|push|fetch|pull|merge|reset|clean|check-ref-format|worktree)( |$)/.test(a)) {
         const comando = a.replace('git -c core.quotePath=false ', '')
         g.rodados.push(comando)
         return g.falha && comando.startsWith(g.falha) ? ok('', 1, 'fatal: deu ruim\nmais detalhe') : ok()
@@ -4912,8 +4942,17 @@ describe('painel da leva', () => {
       if (/diff --numstat -z/.test(a)) return ok('2\t0\tREADME.md\0')
       if (/--no-index --numstat/.test(a)) return ok('5\t0\tnovo.md\n', 1)
       // o \x00 explicito: \0 seguido de digito e escape octal
-      if (/for-each-ref/.test(a)) return ok('main\x00*\x00ahead 1\x001700000000\noutra\x00 \x00\x001700000000\n')
-      if (/log -n 20/.test(a)) return ok(`abc1234\x00${HEAD}\x001700000000\x00Commit por enviar\n`)
+      if (/diff --name-only --diff-filter=U/.test(a)) return ok(g.conflito)
+      if (/for-each-ref .*refs\/tags/.test(a)) return ok('1.0.0\n')
+      if (/for-each-ref .*refs\/remotes/.test(a)) return ok('origin\norigin/main\n')
+      if (/for-each-ref/.test(a)) return ok('main\x00*\x00ahead 1\x001700000000\noutra\x00 \x00behind 4\x001700000000\n')
+      if (/log --graph/.test(a)) return ok(`*\x00abc1234\x00${HEAD}\x001700000000\x00Guilherme\x00HEAD -> main\x00${'d'.repeat(40)}\x00Commit por enviar\n|/\n* \x00def5678\x00${'d'.repeat(40)}\x001690000000\x00Outra Pessoa\x00origin/main, tag: 1.0.0\x00\x00Commit enviado\n`)
+      // o git show do commit aberto: o -s, o --name-status, o --numstat e o diff de um arquivo
+      if (/show -s .*abc1234/.test(a)) return ok(`${HEAD}\x00${'d'.repeat(40)}\x00Guilherme <g@x>\x001700000000\x00Commit por enviar\n`)
+      if (/show -s/.test(a)) return ok(`${'d'.repeat(40)}\x00${'e'.repeat(40)}\x00Outra Pessoa <outra@x>\x001690000000\x00Commit enviado\n\nO corpo dele.\n`)
+      if (/show --format= --name-status/.test(a)) return ok('M\tREADME.md\nA\tdocs/novo.md\n')
+      if (/show --format= --numstat/.test(a)) return ok('2\t1\tREADME.md\n9\t0\tdocs/novo.md\n')
+      if (/show --format= --no-color/.test(a)) return ok(['diff --git a/README.md b/README.md', '--- a/README.md', '+++ b/README.md', '@@ -1,1 +1,2 @@', '-a', '+b', '+c', ''].join('\n'))
       if (/rev-list @\{u\}\.\.HEAD/.test(a)) return ok(`${HEAD}\n`)
       if (/log -n 6/.test(a)) return ok('Commit anterior\n\0')
       if (/log -1 --format=%B/.test(a)) return ok('Commit por enviar\n')
@@ -4925,21 +4964,25 @@ describe('painel da leva', () => {
     return g
   }
 
-  test('a aba Changes sem leva: os dois lados do commit com a caixa, o branch com as acoes, e a mensagem com a IA e o Commit na barra', async ($, on) => {
+  test('a aba Git sem leva: o topo com a barra de acoes e os selos, as abas, e nos Arquivos os dois lados do commit com a caixa e a mensagem com a IA e o Commit na barra', async ($, on) => {
     const { sessao } = mundo($, on)
     repoDoChanges(on)
     await sessao()
     const ui = await $.ui.mount(PANE)
     await ui.press({ key: 'aba:codigo' })
-    const q = await quadro(ui)
-    expect(q).toMatch(/\n━+\n\[ Escrever com IA \] {2}\[ Emendar o último commit \] {2}escreva a mensagem do commit\n\[ Alterações 3 \] {2}\[ Histórico ↑1 \] {2}\[ Árvore \] {2}\[ Worktrees 0 \]\n/)
-    expect(q).toMatch(/\n\[ main ▾ \] {2}origin\/main {2}↑1 ↓0\n\[ Fetch \] {2}\[ Pull \] {2}\[ Push 1 \] {2}\[ Nova branch \]\n/)
-    expect(q).toMatch(/\nVão no commit 1 {2}\+3 -1 {2}\[ Tirar todos \]\n\[ Tirar \] {2}\[ › hooks\/a\.ts \] {2}\+3 -1 {2}M\n/)
+    let q = await quadro(ui)
+    // de inicio, o Historico; o selo do Commit conta os por commitar e o do Push os por enviar
+    expect(q).toMatch(/\n⎇ main {2}origin\/main {2}↑1 ↓0\n\[ Commit 3 \] {2}\[ Pull \] {2}\[ Push 1 \] {2}\[ Fetch \] {2}\[ Branch \] {2}\[ Merge \]\n\[ Histórico ↑1 \] {2}\[ Arquivos 3 \] {2}\[ Files \] {2}\[ Worktrees 0 \]\n\[ ⎇ Branches 2 ▾ \] {2}\[ ◆ Tags 1 ▾ \] {2}\[ ☁ Remotos 1 ▾ \]\n/)
+    await ui.press({ key: 'changes:ir-commit' })
+    await ui.redraw()
+    q = await quadro(ui)
+    expect(q).toMatch(/\n━+\n\[ Escrever com IA \] {2}\[ \(squash\) Emendar o último commit \] {2}\[ Push logo em seguida para origin\/main \] {2}escreva a mensagem do commit\n/)
+    expect(q).toMatch(/\nNo commit 1 {2}\+3 -1 {2}\[ Tirar todos \]\n\[ Tirar \] {2}\[ › hooks\/a\.ts \] {2}\+3 -1 {2}M\n/)
     expect(q).toMatch(/\nFora do commit 2 {2}\+7 -0 {2}\[ Pôr todos \]\n\[ Pôr \] {2}\[ › README\.md \] {2}\+2 -0 {2}M\n\[ Pôr \] {2}\[ › novo\.md \] {2}\+5 -0 {2}N$/)
     expect(await ui.find({ type: 'Input', key: 'changes:mensagem' })).toBeDefined()
   })
 
-  test('a aba Changes recarrega o git a cada abertura e troca de vista, dizendo que atualiza; a vista Worktrees lista as do repositorio com o estado, o Copiar caminho, o Remover da limpa e o Limpar registro da que sumiu', async ($, on) => {
+  test('a aba Git recarrega o git em segundo plano a cada abertura e troca de vista; a vista Worktrees lista as do repositorio com o estado, o Copiar caminho, o Remover da limpa e o Limpar registro da que sumiu', async ($, on) => {
     const { sessao, toasts } = mundo($, on)
     const g = repoDoChanges(on)
     const wt = (caminho: string, branch: string | null, ...resto: string[]) => [`worktree ${caminho}`, 'HEAD ' + 'b'.repeat(40), branch ? `branch refs/heads/${branch}` : 'detached', ...resto, ''].map(c => `${c}\0`).join('')
@@ -4952,7 +4995,7 @@ describe('painel da leva', () => {
     const ui = await $.ui.mount(PANE)
     await ui.press({ key: 'aba:codigo' })
     await ui.redraw()
-    expect(await quadro(ui)).toMatch(/\n\[ Alterações 3 \] {2}\[ Histórico ↑1 \] {2}\[ Árvore \] {2}\[ Worktrees 3 \]\n/)
+    expect(await quadro(ui)).toMatch(/\n\[ Histórico ↑1 \] {2}\[ Arquivos 3 \] {2}\[ Files \] {2}\[ Worktrees 3 \]\n/)
 
     await ui.press({ key: 'changes:vista:worktrees' })
     await ui.redraw()
@@ -4961,7 +5004,7 @@ describe('painel da leva', () => {
     expect(q).toMatch(/\nt1 {2}leva\/t1 {2}2 alterados\nD:\/ws\/a\/\.claude\/worktrees\/t1\n\[ Copiar caminho \]\n/)
     expect(q).toMatch(/\nt2 {2}leva\/t2 {2}limpa\nD:\/ws\/a\/\.claude\/worktrees\/t2\n\[ Copiar caminho \] {2}\[ Remover \]\n/)
     expect(q).toMatch(/\nt0 {2}HEAD destacado {2}a pasta saiu do disco\nD:\/ws\/a\/\.claude\/worktrees\/t0\n\[ Copiar caminho \] {2}\[ Limpar registro \]/)
-    // nas Worktrees, a barra nao pede commit nem push
+    // nas Worktrees, a barra nao pede commit
     expect(await ui.find({ type: 'Input', key: 'changes:mensagem' })).toBeUndefined()
 
     await ui.press({ key: 'changes:wt-copiar:D:/ws/a/.claude/worktrees/t1' })
@@ -4972,7 +5015,7 @@ describe('painel da leva', () => {
     expect(toasts).toEqual(['Caminho copiado', 'Worktree removida', 'Registro das worktrees sumidas limpo'])
   })
 
-  test('a aba Changes roda o git na raiz: por e tirar do commit, a mensagem pela IA, o Commit e o Emendar, o Descartar, a branch nova, o Trocar, o Push e o Desfazer, e a falha avisa com o erro', async ($, on) => {
+  test('a aba Git roda o git na raiz: por e tirar do commit, a mensagem pela IA, o Commit, o (squash) Emendar e o Push logo em seguida, o Descartar e o Desfazer', async ($, on) => {
     const { sessao, toasts } = mundo($, on)
     const g = repoDoChanges(on)
     const pedidos: { model: string; system?: string; prompt: string }[] = []
@@ -4983,6 +5026,7 @@ describe('painel da leva', () => {
     await sessao()
     const ui = await $.ui.mount(PANE)
     await ui.press({ key: 'aba:codigo' })
+    await ui.press({ key: 'changes:vista:arquivos' })
 
     await ui.press({ key: 'changes:por:README.md' })
     await ui.press({ key: 'changes:tirar:hooks/a.ts' })
@@ -4995,21 +5039,25 @@ describe('painel da leva', () => {
     expect(pedidos[0]).toMatchObject({ model: 'sonnet', prompt: expect.stringContaining('o diff do commit') })
     expect(pedidos[0]!.prompt).toContain('Commit anterior')
     expect(pedidos[0]!.system).toMatch(/sem trailers/)
-    expect(await quadro(ui)).toMatch(/\nescrita pela IA a partir do diff do que vai no commit, no padrão dos últimos commits\n\[ Refazer \] {2}\[ Mais curta \] {2}\[ Emendar o último commit \] {2}\[ Commit de 1 arquivo em main \]\n/)
+    expect(await quadro(ui)).toMatch(/\nescrita pela IA a partir do diff do que vai no commit, no padrão dos últimos commits\n\[ Refazer \] {2}\[ Mais curta \] {2}\[ \(squash\) Emendar o último commit \] {2}\[ Push logo em seguida para origin\/main \] {2}\[ Commit de 1 arquivo em main \]\n/)
     expect((await ui.find({ type: 'Input', key: 'changes:mensagem' }))?.props.value).toBe('Ajusta o a.ts')
     resposta = 'Curta'
     await ui.press({ key: 'changes:ia:curta' })
     expect(pedidos[1]!.prompt).toMatch(/^Encurte esta mensagem de commit[\s\S]*Ajusta o a\.ts$/)
 
-    // o Commit leva a mensagem, sem trailer, e limpa a barra
+    // o Commit leva a mensagem, sem trailer, e limpa a barra; com o Push logo em seguida, o push vem depois
+    await ui.press({ key: 'changes:push-depois' })
+    expect(await ui.find({ type: 'Button', text: '✓ Push logo em seguida para origin/main' })).toBeDefined()
     await ui.press({ key: 'changes:commit' })
-    expect(g.rodados.at(-1)).toBe('commit -m Curta')
+    expect(g.rodados.slice(-2)).toEqual(['commit -m Curta', 'push'])
     expect(toasts).toContain('Commit feito em main')
+    expect(await quadro(ui)).toMatch(/\nPush feito\nmain enviado para origin\/main\n\[ Fechar \]\n/)
+    await ui.press({ key: 'changes:push-depois' })
     expect((await ui.find({ type: 'Input', key: 'changes:mensagem' }))?.props.value).toBe('')
     // a mensagem digitada deixa de ser da IA; o Emendar com ela vira --amend -m, e sem ela, --no-edit
     await ui.input({ key: 'changes:mensagem', text: 'Minha mensagem', kind: 'change' })
     await ui.press({ key: 'changes:emendar' })
-    expect(await ui.find({ type: 'Button', text: '✓ Emendar o último commit' })).toBeDefined()
+    expect(await ui.find({ type: 'Button', text: '✓ (squash) Emendar o último commit' })).toBeDefined()
     expect(await ui.find({ text: /escrita pela IA/ })).toBeUndefined()
     await ui.press({ key: 'changes:commit' })
     expect(g.rodados.at(-1)).toBe('commit --amend -m Minha mensagem')
@@ -5027,39 +5075,118 @@ describe('painel da leva', () => {
     await ui.press({ key: 'changes:descartar:README.md' })
     expect(g.rodados.at(-1)).toBe('restore --worktree -- README.md')
 
-    // a branch nova: o nome invalido para no check-ref-format, com o erro; o valido cria e troca
-    await ui.press({ key: 'changes:nova' })
-    g.falha = 'check-ref-format'
-    await ui.input({ key: 'changes:nova:nome', text: '-x' })
-    expect(toasts).toContain('-x não serve de nome de branch: fatal: deu ruim')
-    g.falha = ''
-    await ui.input({ key: 'changes:nova:nome', text: 'feature' })
-    expect(g.rodados.slice(-2)).toEqual(['check-ref-format --branch feature', 'switch -c feature'])
-    expect(await ui.find({ key: 'changes:nova:nome' })).toBeUndefined()
-
-    // a lista dos branches com o Trocar no outro
-    await ui.press({ key: 'changes:branches' })
-    // o relogio parado do kit fica antes do commit: o ha quanto sai agora
-    expect(await quadro(ui)).toMatch(/\n✓ main {2}↑1 · agora\n {2}outra {2}agora {2}\[ Trocar \]\n/)
-    await ui.press({ key: 'changes:trocar:outra' })
-    expect(g.rodados.at(-1)).toBe('switch outra')
-
-    // o Push, e a falha dele avisa com a primeira linha do erro
-    await ui.press({ key: 'changes:push' })
-    expect(toasts).toContain('Push feito para origin/main')
-    g.falha = 'push'
-    await ui.press({ key: 'changes:push' })
-    expect(toasts).toContain('O push falhou: fatal: deu ruim')
-    g.falha = ''
-
-    // o Desfazer, no Historico, volta o ultimo commit com a mensagem dele para a barra
+    // o Historico: o grafo, com os refs e o por enviar em laranja; aberto o commit enviado, o detalhe, sem o Desfazer, e os arquivos
     await ui.press({ key: 'changes:vista:historico' })
-    expect(await quadro(ui)).toMatch(/\n━+\n1 commit por enviar para origin\/main {2}\[ Push 1 \]\n/)
+    expect(await quadro(ui)).toMatch(/\n\* {2}\(main\) {2}\[ Commit por enviar \] {2}agora {2}abc1234\n\|\/\n\* {2}\(origin\/main\) {2}\(tag: 1\.0\.0\) {2}\[ Commit enviado \] /)
+    await ui.press({ key: 'changes:ver:def5678' })
+    let q = await quadro(ui)
+    expect(q).toMatch(/\nCommit {2}d{40}\npai eeeeeee {2}Outra Pessoa <outra@x> {2}.+ {2}origin\/main · tag: 1\.0\.0\nCommit enviado\nO corpo dele\.\n\[ Copiar hash \]\n\[ › README\.md \] {2}\+2 -1 {2}M\n\[ › docs\/novo\.md \] {2}\+9 -0 {2}N/)
+    expect(q).not.toContain('[ Desfazer o commit ]')
+    expect(await ui.find({ type: 'Input', key: 'changes:mensagem' })).toBeUndefined()
+    await ui.press({ key: 'changes:ver-arquivo:README.md' })
+    expect((await ui.find({ type: 'Code' }))?.props.source).toMatch(/^@@ -1,1 \+1,2 @@\n-a\n\+b\n\+c/)
+    await ui.press({ key: 'changes:ver-arquivo:README.md' })
+    expect(await ui.find({ type: 'Code' })).toBeUndefined()
+    await ui.press({ key: 'changes:copiar-hash' })
+    expect(toasts.at(-1)).toMatch(/^(Hash copiado|Não deu para copiar o hash)$/)
+    // o Todas as branches pede o log dos locais, dos remotos e das tags
+    await ui.press({ key: 'changes:todas' })
+    await ui.redraw()
+    expect(await quadro(ui)).toContain('[ ✓ Todas as branches ]')
+
+    // o Desfazer, no commit do HEAD por enviar, volta as mudancas para dentro do commit, com a mensagem dele na barra dos Arquivos
+    await ui.press({ key: 'changes:ver:abc1234' })
+    expect(await quadro(ui)).toContain('[ Desfazer o commit ]')
     escolha = 'Desfazer'
     await ui.press({ key: 'changes:desfazer' })
     expect(g.rodados.at(-1)).toBe('reset --soft HEAD~1')
-    await ui.press({ key: 'changes:vista:alteracoes' })
+    await ui.press({ key: 'changes:vista:arquivos' })
+    q = await quadro(ui)
     expect((await ui.find({ type: 'Input', key: 'changes:mensagem' }))?.props.value).toBe('Commit por enviar')
+  })
+
+  test('o topo do Git: o Fetch, o Pull e o Push deixam o aviso embaixo da barra, verde ou com o erro do git; as Branches mostram o que cada uma tem por baixar e enviar, e o menu do ref faz o checkout, a branch nova a partir dele e o merge', async ($, on) => {
+    const { sessao } = mundo($, on)
+    const g = repoDoChanges(on)
+    const prompts: string[] = []
+    on('prompt.submit', ($, e) => { prompts.push(e.text); return { text: e.text } })
+    await sessao()
+    const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:codigo' })
+
+    // o Fetch busca todos os remotos; a falha do Pull mostra o erro do git
+    await ui.press({ key: 'changes:fetch' })
+    expect(g.rodados.at(-1)).toBe('fetch --all --prune')
+    expect(await quadro(ui)).toMatch(/\nFetch feito\nnada novo nos remotos\n\[ Fechar \]\n/)
+    g.falha = 'pull'
+    await ui.press({ key: 'changes:pull' })
+    expect(await quadro(ui)).toMatch(/\nO pull falhou\nfatal: deu ruim\nmais detalhe\n\[ Fechar \]\n/)
+    g.falha = ''
+    await ui.press({ key: 'changes:aviso' })
+    expect(await quadro(ui)).not.toContain('O pull falhou')
+
+    // as Branches, com o que cada uma tem por baixar e enviar; o menu da outra: checkout, merge e branch nova
+    await ui.press({ key: 'changes:grupo:branches' })
+    expect(await quadro(ui)).toMatch(/\n\[ ● main \] {2}1↑\n\[ outra \] {2}4↓\n/)
+    await ui.press({ key: 'changes:ref:branch:outra' })
+    expect(await quadro(ui)).toMatch(/\n\[ outra \] {2}4↓\n\[ Checkout de outra \] {2}\[ Merge de outra em main \] {2}\[ Nova branch a partir de outra \]/)
+    await ui.press({ key: 'changes:checkout:branch:outra' })
+    expect(g.rodados.at(-1)).toBe('switch outra')
+    await ui.press({ key: 'changes:grupo:tags' })
+    await ui.press({ key: 'changes:ref:tag:1.0.0' })
+    await ui.press({ key: 'changes:checkout:tag:1.0.0' })
+    expect(g.rodados.at(-1)).toBe('switch --detach 1.0.0')
+    await ui.press({ key: 'changes:grupo:remotos' })
+    await ui.press({ key: 'changes:ref:remoto:origin/main' })
+    await ui.press({ key: 'changes:checkout:remoto:origin/main' })
+    expect(g.rodados.at(-1)).toBe('switch --track origin/main')
+
+    // a branch nova a partir de um ref: o nome invalido para no check-ref-format; o valido cria dele e troca
+    await ui.press({ key: 'changes:ref:remoto:origin/main' })
+    await ui.press({ key: 'changes:nova-de:origin/main' })
+    expect(await quadro(ui)).toContain('a partir de origin/main')
+    await ui.input({ key: 'changes:nova:nome', text: 'feature' })
+    expect(g.rodados.slice(-2)).toEqual(['check-ref-format --branch feature', 'switch -c feature origin/main'])
+    expect(await ui.find({ key: 'changes:nova:nome' })).toBeUndefined()
+    expect(await quadro(ui)).toMatch(/\nBranch criada\nfeature criada a partir de origin\/main, e é a atual agora\n/)
+
+    // o Merge da barra escolhe o que entra na atual
+    await ui.press({ key: 'changes:merge' })
+    expect(await quadro(ui)).toMatch(/\nMerge em main de {2}\[ outra \] {2}\[ origin\/main \] {2}\[ Cancelar \]\n/)
+    await ui.press({ key: 'changes:merge-de:outra' })
+    expect(g.rodados.at(-1)).toBe('merge --no-edit outra')
+    expect(await quadro(ui)).toMatch(/\nMerge feito\noutra entrou em main\n/)
+
+    // o Push sem upstream publica o branch
+    g.status = g.status.filter(l => !l.startsWith('# branch.upstream') && !l.startsWith('# branch.ab'))
+    await ui.press({ key: 'changes:fetch' })
+    await ui.press({ key: 'changes:push' })
+    expect(g.rodados.at(-1)).toBe('push -u origin refs/heads/main')
+    expect(prompts).toEqual([])
+  })
+
+  test('o merge que para em conflito leva os arquivos ao aviso, e o Resolver com IA manda ao agente, direto no terminal, o pedido de resolver sem commitar o merge', async ($, on) => {
+    const { sessao } = mundo($, on)
+    const g = repoDoChanges(on)
+    const prompts: string[] = []
+    on('prompt.submit', ($, e) => { prompts.push(e.text); return { text: e.text } })
+    await sessao()
+    const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:codigo' })
+    g.falha = 'merge'
+    g.conflito = 'src/Pen.java\n'
+    await ui.press({ key: 'changes:merge' })
+    await ui.press({ key: 'changes:merge-de:outra' })
+    expect(await quadro(ui)).toMatch(/\nMerge com conflito\nCONFLITO em src\/Pen\.java\nResolva o conflito no arquivo e faça o commit, ou desfaça com git merge --abort\.\n\[ ✦ Resolver com IA \] {2}\[ Fechar \]\n/)
+    await ui.press({ key: 'changes:ia-conflito' })
+    expect(prompts).toHaveLength(1)
+    expect(prompts[0]).toMatch(/^Resolva o conflito do merge de outra em main no repositório a\.\nO git parou com conflito em: src\/Pen\.java\.\n[\s\S]*\nNão faça o commit do merge: me mostre os arquivos resolvidos e o porquê de cada escolha antes\.$/)
+    const q = await quadro(ui)
+    expect(q).toMatch(/\n\[ Fechar \]\n✦ Enviado ao terminal\no agente já está resolvendo o conflito; ele mostra os arquivos resolvidos antes do commit do merge\nResolva o conflito/)
+    expect(q).not.toContain('[ ✦ Resolver com IA ]')
+    // o pedido vai uma vez so
+    await ui.press({ key: 'changes:ia-conflito' }).catch(() => {})
+    expect(prompts).toHaveLength(1)
   })
 
   // o diff do register.js com uma linha trocada
@@ -5155,7 +5282,7 @@ describe('painel da leva', () => {
     expect(await marcasDe(ui)).toEqual([])
     expect(await corDe(ui, /register\.js$/)).toBe(COR.igual)
     expect(await ui.find({ type: 'Button', text: /register\.js/ })).toBeUndefined()
-    expect(await ui.find({ type: 'Button', text: /^Changes$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Button', text: /^Git$/ })).toBeDefined()
     // ligado a mao, ele diz que a sessao nao alterou nada
     await ui.press({ key: 'arvore:alterados' })
     await ui.redraw()
@@ -5185,14 +5312,14 @@ describe('painel da leva', () => {
     await naArvore(ui)
     await ui.redraw()
     expect(await marcasDe(ui)).toEqual([['M', COR.mudado]])
-    expect(await ui.find({ type: 'Button', text: /^Changes 1$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Button', text: /^Git 1$/ })).toBeDefined()
 
     commitado = true
     await $.tool.call({ tool: 'Bash', input: { command: 'git commit -m x' } } as never)
     await ui.redraw()
     expect(await quadro(ui)).toMatch(/\na {2}1 alterado de 2 arquivos · 1 já commitado {2}\+1 -1\n/)
     expect(await marcasDe(ui)).toEqual([['✓', COR.novo]])
-    expect(await ui.find({ type: 'Button', text: /^Changes$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Button', text: /^Git$/ })).toBeDefined()
   })
 
   // O Resumo conta o diff e a arvore no bloco Codigo e no selo da aba, sem a aba Codigo ter sido
@@ -5215,24 +5342,24 @@ describe('painel da leva', () => {
     // o comando abre o pane: o Resumo, a aba inicial, ja conta o alterado e o total do projeto
     await $.command.run({ command: 'painel-macrex' })
     const ui = await $.ui.mount(PANE)
-    expect(await ui.find({ type: 'Button', text: /^Changes 1$/ })).toBeDefined()
-    expect(await quadro(ui)).toMatch(/\n\[ Changes \] {2}1 arquivo alterado \+1 -1 · de 5 no projeto\n/)
+    expect(await ui.find({ type: 'Button', text: /^Git 1$/ })).toBeDefined()
+    expect(await quadro(ui)).toMatch(/\n\[ Git \] {2}1 arquivo alterado \+1 -1 · de 5 no projeto\n/)
 
     // a ferramenta que muda arquivo refaz os dois, com a aba Resumo aberta
     git.soltos = [...git.soltos, 'docs/novo.md']
     git.novos['docs/novo.md'] = ['diff --git a/docs/novo.md b/docs/novo.md', 'new file mode 100644', '--- /dev/null', '+++ b/docs/novo.md', '@@ -0,0 +1,1 @@', '+x', ''].join('\n')
     await $.tool.call({ tool: 'Write', file_path: 'D:/ws/a/docs/novo.md', content: 'x' } as never)
-    expect(await ui.find({ type: 'Button', text: /^Changes 2$/ })).toBeDefined()
-    expect(await quadro(ui)).toMatch(/\n\[ Changes \] {2}2 arquivos alterados \+2 -1 · de 6 no projeto\n/)
+    expect(await ui.find({ type: 'Button', text: /^Git 2$/ })).toBeDefined()
+    expect(await quadro(ui)).toMatch(/\n\[ Git \] {2}2 arquivos alterados \+2 -1 · de 6 no projeto\n/)
 
     // o selo da aba Codigo aparece em toda aba: com outra aberta e o pane a vista, a ferramenta o refaz
     await ui.press({ key: 'aba:execucao' })
     git.mudados = []
     git.diff = ''
     await $.tool.call({ tool: 'Bash', command: 'git restore hooks/register.js' } as never)
-    expect(await ui.find({ type: 'Button', text: /^Changes 1$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Button', text: /^Git 1$/ })).toBeDefined()
     await ui.press({ key: 'aba:resumo' })
-    expect(await quadro(ui)).toMatch(/\n\[ Changes \] {2}1 arquivo alterado \+1 -0 · de 6 no projeto\n/)
+    expect(await quadro(ui)).toMatch(/\n\[ Git \] {2}1 arquivo alterado \+1 -0 · de 6 no projeto\n/)
   })
 
   test('o Abrir painel da faixa tambem abre o pane com o bloco Codigo do Resumo e o selo ja contados', async ($, on) => {
@@ -5248,8 +5375,8 @@ describe('painel da leva', () => {
     await faixa.press({ key: 'faixa:abrir' })
     expect([...abertos]).toEqual(['painel-macrex'])
     const ui = await $.ui.mount(PANE)
-    expect(await ui.find({ type: 'Button', text: /^Changes 1$/ })).toBeDefined()
-    expect(await quadro(ui)).toMatch(/\n\[ Changes \] {2}1 arquivo alterado \+1 -1 · de 5 no projeto\n/)
+    expect(await ui.find({ type: 'Button', text: /^Git 1$/ })).toBeDefined()
+    expect(await quadro(ui)).toMatch(/\n\[ Git \] {2}1 arquivo alterado \+1 -1 · de 5 no projeto\n/)
   })
 
   test('com o pane fechado e a aba Resumo, a ferramenta que muda arquivo nao roda git nenhum; com ele aberto, roda', async ($, on) => {
@@ -5318,7 +5445,7 @@ describe('painel da leva', () => {
     expect(diffs.length).toBe(2)
     await relogio.advance(segundos(5))
     expect(diffs.length).toBe(2)
-    expect(await ui.find({ type: 'Button', text: /^Changes 2$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Button', text: /^Git 2$/ })).toBeDefined()
 
     // na aba Codigo, o resultado da ferramenta espera o diff e a arvore
     lento = false

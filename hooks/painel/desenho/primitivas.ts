@@ -109,16 +109,17 @@ export function primitivas(elementos: Elementos, { visao, linhas, colunas }: { v
       )
     }
     const doChanges = (a: Acao) => botao(a, press => acoes.changes(a.key, undefined, press))
-    if (b.tipo === 'push') return faixa(h(Text, { color: LARANJA }, b.texto), doChanges(b.push))
     if (b.tipo === 'commit') {
       const { key, valor, placeholder } = b.mensagem
-      const emendar = b.emendar && { ...b.emendar, rotulo: b.emendar.ligado ? `✓ ${b.emendar.rotulo}` : b.emendar.rotulo }
+      const ligado = <A extends Acao & { ligado: boolean }>(a?: A) => a && { ...a, rotulo: a.ligado ? `✓ ${a.rotulo}` : a.rotulo }
+      const emendar = ligado(b.emendar)
+      const pushDepois = ligado(b.pushDepois)
       return h(
         Box,
         { flexDirection: 'column', backgroundColor: CHIP, paddingX: 1 },
         h(Input, { key, placeholder, value: valor, onInput: (texto: string) => acoes.changes(key, texto), onSubmit: (texto: string) => acoes.changes(key, texto) }),
         b.iaTexto && apagado(b.iaTexto),
-        h(Box, { columnGap: 2, flexWrap: 'wrap' }, b.ia && doChanges(b.ia), b.curta && doChanges(b.curta), emendar && doChanges(emendar), b.commit ? doChanges(b.commit) : b.falta && apagado(b.falta)),
+        h(Box, { columnGap: 2, flexWrap: 'wrap' }, b.ia && doChanges(b.ia), b.curta && doChanges(b.curta), emendar && doChanges(emendar), pushDepois && doChanges(pushDepois), b.commit ? doChanges(b.commit) : b.falta && apagado(b.falta)),
       )
     }
     const parar = b.parar
@@ -148,8 +149,7 @@ export function primitivas(elementos: Elementos, { visao, linhas, colunas }: { v
   // dele ficam na barra de acao
   const diffDe = (caminho: string, pedacos: string[]) => pedacos.map(source => h(Code, { source, format: 'diff', path: caminho }))
   // a troca de vista da aba Changes: a ligada cheia, as outras apagadas, com o selo ao lado
-  // a troca de vista da aba Changes, com o atualizando do git ao lado
-  const vistasDe = (vistas: VistaDaBarra[], atualizando?: string) =>
-    h(Box, { columnGap: 2, flexWrap: 'wrap', marginTop: 1 }, ...vistas.map(v => h(Button, { key: v.key, label: v.selo ? `${v.rotulo} ${v.selo}` : v.rotulo, plain: true, ...(!v.ligada && { dimColor: true }), onPress: () => acoes.changes(v.key) })), atualizando && h(Text, { color: AMARELO }, atualizando))
+  const vistasDe = (vistas: VistaDaBarra[]) =>
+    h(Box, { columnGap: 2, flexWrap: 'wrap', marginTop: 1 }, ...vistas.map(v => h(Button, { key: v.key, label: v.selo ? `${v.rotulo} ${v.selo}` : v.rotulo, plain: true, ...(!v.ligada && { dimColor: true }), onPress: () => acoes.changes(v.key) })))
   return { Box, Text, Button, Code, Input, largura, linhas, colunas, apagado, negrito, botao, tela, cartao, linhaLarga, diffDe, vistasDe }
 }

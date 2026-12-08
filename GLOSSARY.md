@@ -47,20 +47,20 @@ A faixa do painel da leva, separada do conteúdo da aba, com a ação da aba abe
 _Evitar_: rodapé, barra de status
 
 **Barra de abas**:
-A fileira no topo do painel da leva que troca o assunto da tela (Resumo, Grill, Execução, Changes, Uso). O Resumo é a leva numa tela só; a Execução junta os tickets, os agentes da leva e os itens das fases; a Changes é o repositório no git: as Alterações, o Histórico e a Árvore, que junta o diff da sessão e a árvore do projeto.
+A fileira no topo do painel da leva que troca o assunto da tela (Resumo, Grill, Execução, Git, Uso). O Resumo é a leva numa tela só; a Execução junta os tickets, os agentes da leva e os itens das fases; a Git é o repositório no git: a barra de ações (Commit, Pull, Push, Fetch, Branch e Merge) e as abas Histórico, Arquivos, Files, que junta o diff da sessão e a árvore do projeto, e Worktrees.
 _Evitar_: menu, navegação
 
 **Diff da sessão**:
 O que a sessão mudou nos arquivos do repositório: o working tree comparado com a foto tirada quando a sessão começou, inclusive o que mudou por shell e sem o que já estava sujo antes.
 _Evitar_: git status, alterações pendentes
 
-**Alterações**:
-A vista da aba Changes com o `git status` contra o HEAD em dois lados, o que vai no commit (o index) e o que fica fora (o working tree e o não rastreado), e a mensagem do commit na barra de ação, que a IA pode escrever pelo diff do que vai nele. A leva em curso a trava: ela comita sozinha no fechamento.
+**Alterações por commitar**:
+A aba Arquivos da aba Git: o `git status` contra o HEAD em dois lados, o que vai no commit (o index) e o que fica fora (o working tree e o não rastreado), com a mensagem do commit na barra de ação, que a IA pode escrever pelo diff do que vai nele. O grafo dos commits fica no Histórico. A leva em curso trava a aba: ela comita sozinha no fechamento.
 _Evitar_: stage, staging, diff da sessão
 
 **Árvore do projeto**:
-Os arquivos e pastas da raiz do projeto, sem o que o git ignora, que o painel da leva mostra com o arquivo novo marcado em verde e o alterado em amarelo; a lista muda quando surge arquivo novo, nunca pelo diff da sessão.
-_Evitar_: explorer, files, navegador de arquivos
+Os arquivos e pastas da raiz do projeto, sem o que o git ignora, que a aba Files da aba Git mostra com o arquivo novo marcado em verde e o alterado em amarelo; a lista muda quando surge arquivo novo, nunca pelo diff da sessão.
+_Evitar_: explorer, navegador de arquivos
 
 **Agentes da leva**:
 Os sub-agentes, teammates e workflows que a leva abriu, que o próprio mod observa enquanto ela está ativa. Fora da leva o mod também os observa, mas só para o alerta.

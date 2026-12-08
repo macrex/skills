@@ -61,9 +61,10 @@ describe('visao do painel', () => {
     expect(visao(com({ aba: 'codigo', aberto: c, soAlterados: false, pastas: ['hooks/', 'hooks/painel/', 'hooks/painel/features/'] })).barra?.tipo).toBe('diff')
   })
 
-  test('o Prompt que a leva ainda nao tirou da tela vem na barra em qualquer aba, antes dos alertas', async () => {
+  test('o Prompt que a leva ainda nao tirou da tela vem na barra do Resumo, antes dos alertas, e nao nas outras abas fora da Grill', async () => {
     const naTela = { ...grill, fora: undefined }
-    for (const aba of ['resumo', 'execucao', 'uso', 'codigo']) expect(visao(com({ aba, grill: naTela, permissao: { ferramenta: 'Bash' } })).barra?.tipo).toBe('prompt')
+    expect(visao(com({ aba: 'resumo', grill: naTela, permissao: { ferramenta: 'Bash' } })).barra?.tipo).toBe('prompt')
+    for (const aba of ['execucao', 'uso', 'codigo']) expect(visao(com({ aba, vistaChanges: 'arvore', grill: naTela, permissao: { ferramenta: 'Bash' } })).barra?.tipo).toBe('alerta')
     // o grill tirado da tela pela leva nao pede mais nada fora da aba Grill
     expect(visao(com({ aba: 'uso', agentes: quietos })).barra).toBeNull()
   })
@@ -100,7 +101,8 @@ describe('visao do painel', () => {
     const alerta = { permissao: { ferramenta: 'Bash' } }
     const tipo = (e: Partial<EntradaDaVisao>) => visao(com({ agentes: quietos, leva: fechada, ...e })).barra?.tipo
     expect(tipo({ aba: 'codigo', vistaChanges: 'arvore', aberto: 'hooks/painel/estado.ts', grill: prompt, ...alerta })).toBe('diff')
-    expect(tipo({ aba: 'codigo', vistaChanges: 'arvore', grill: prompt, ...alerta })).toBe('prompt')
+    expect(tipo({ aba: 'codigo', vistaChanges: 'arvore', grill: prompt, ...alerta })).toBe('alerta')
+    expect(tipo({ grill: prompt, ...alerta })).toBe('prompt')
     expect(tipo({ grill: aguardando, ...alerta })).toBe('grill')
     expect(tipo({ ...alerta })).toBe('alerta')
     expect(tipo({})).toBe('cpv')
@@ -121,7 +123,7 @@ describe('visao do painel', () => {
       { id: 'resumo', nome: 'Resumo', key: 'aba:resumo' },
       { id: 'grill', nome: 'Grill', key: 'aba:grill' },
       { id: 'execucao', nome: 'Execução', key: 'aba:execucao', selo: '3/5' },
-      { id: 'codigo', nome: 'Changes', key: 'aba:codigo', selo: '6' },
+      { id: 'codigo', nome: 'Git', key: 'aba:codigo', selo: '6' },
       { id: 'uso', nome: 'Uso', key: 'aba:uso' },
     ])
     expect(visao(com({ leva: { ...leva, fechada: true } })).cabecalho.fase).toEqual({ texto: 'leva fechada', estado: 'fechada' })
@@ -498,22 +500,36 @@ describe('visao do painel', () => {
     expect(sessao.cache).toBeUndefined()
   })
 
-  test('a aba Changes sem leva: as vistas, o branch com as acoes, os dois lados do commit com a caixa, o de antes da sessao e o diff aberto com o Copiar e o Descartar', async () => {
+  test('a aba Git sem leva: as abas, o topo com a barra de acoes e os selos, os dois lados do commit nos Arquivos com a caixa, o de antes da sessao e o diff aberto com o Copiar e o Descartar', async () => {
     const e = EXEMPLOS.changes!
     const v = visao(e)
-    expect(v.abas.find(a => a.id === 'codigo')).toEqual({ id: 'codigo', nome: 'Changes', key: 'aba:codigo', selo: '6' })
+    expect(v.abas.find(a => a.id === 'codigo')).toEqual({ id: 'codigo', nome: 'Git', key: 'aba:codigo', selo: '6' })
     const c = v.corpo as Changes
     expect(c.vistas).toEqual([
-      { key: 'changes:vista:alteracoes', rotulo: 'Alterações', ligada: true, selo: '6' },
       { key: 'changes:vista:historico', rotulo: 'Histórico', ligada: false, selo: '↑2' },
-      { key: 'changes:vista:arvore', rotulo: 'Árvore', ligada: false },
+      { key: 'changes:vista:arquivos', rotulo: 'Arquivos', ligada: true, selo: '6' },
+      { key: 'changes:vista:arvore', rotulo: 'Files', ligada: false },
       // sempre, com as worktrees alem da principal: 0 sem nenhuma
       { key: 'changes:vista:worktrees', rotulo: 'Worktrees', ligada: false, selo: '0' },
     ])
-    expect(c.branch).toMatchObject({ nome: 'main', upstream: 'origin/main', frenteAtras: '↑2 ↓0', aberta: false, alternar: { key: 'changes:branches', rotulo: 'main' } })
-    expect(c.branch!.acoes.map(a => a.rotulo)).toEqual(['Fetch', 'Pull', 'Push 2', 'Nova branch'])
+    // o selo do Commit conta os por commitar, o do Pull os por baixar e o do Push os por enviar
+    expect(c.branch).toMatchObject({ nome: 'main', upstream: 'origin/main', frenteAtras: '↑2 ↓3', refs: [] })
+    expect(c.branch!.ferramentas).toEqual([
+      { key: 'changes:ir-commit', rotulo: 'Commit', rodando: false, selo: '6' },
+      { key: 'changes:pull', rotulo: 'Pull', rodando: false, selo: '3' },
+      { key: 'changes:push', rotulo: 'Push', rodando: false, selo: '2' },
+      { key: 'changes:fetch', rotulo: 'Fetch', rodando: false },
+      { key: 'changes:nova', rotulo: 'Branch', rodando: false },
+      { key: 'changes:merge', rotulo: 'Merge', rodando: false },
+    ])
+    expect(c.branch!.grupos).toEqual([
+      { key: 'changes:grupo:branches', rotulo: '⎇ Branches', n: 3, aberto: false },
+      { key: 'changes:grupo:tags', rotulo: '◆ Tags', n: 2, aberto: false },
+      { key: 'changes:grupo:remotos', rotulo: '☁ Remotos', n: 3, aberto: false },
+    ])
+    expect(c.commits).toEqual([])
     expect(c.secoes.map(s => [s.titulo, s.n, s.mais, s.menos, s.todos?.key])).toEqual([
-      ['Vão no commit', 2, 85, 30, 'changes:tirar-todos'],
+      ['No commit', 2, 85, 30, 'changes:tirar-todos'],
       ['Fora do commit', 4, 93, 3, 'changes:por-todos'],
     ])
     const [visaoTs] = c.secoes[0]!.arquivos
@@ -525,13 +541,14 @@ describe('visao do painel', () => {
     expect(nucleo.diff).toEqual(pedacos(e.abertoGit!.diff))
     // o mesmo arquivo aberto do outro lado nao abre este
     expect((visao({ ...e, abertoGit: { ...e.abertoGit!, lado: 'dentro' } }).corpo as Changes).secoes[1]!.arquivos.some(a => a.aberto)).toBe(false)
+    // sem nada por commitar, os Arquivos dizem isso
+    expect((visao({ ...e, git: { ...e.git!, arquivos: [] } }).corpo as Changes).vazio).toBe('nada por commitar: o working tree está igual ao HEAD')
   })
 
-  test('a aba Changes recarregando diz que atualiza do git ao lado das vistas, nas Worktrees e na Arvore; as Worktrees, sempre com o numero das que nao sao a principal, sem barra de commit', async () => {
+  test('a aba Git nas Worktrees: sempre com o numero das que nao sao a principal, sem barra de commit', async () => {
     const e = EXEMPLOS['changes-worktrees']!
     const v = visao(e)
     const c = v.corpo as Changes
-    expect(c.atualizando).toBe('atualizando do git…')
     expect(c.vistas.at(-1)).toEqual({ key: 'changes:vista:worktrees', rotulo: 'Worktrees', ligada: true, selo: '3' })
     expect(c.worktrees.map(w => [w.nome, w.estado, w.atual, Boolean(w.remover), Boolean(w.limpar)])).toEqual([
       ['principal', 'limpa', false, false, false],
@@ -539,14 +556,12 @@ describe('visao do painel', () => {
       ['leva-t2', 'limpa', false, true, false],
       ['leva-t0', 'a pasta saiu do disco', false, false, true],
     ])
-    expect(['commit', 'push']).not.toContain(v.barra?.tipo)
-    expect((visao({ ...e, vistaChanges: 'arvore' }).corpo as Codigo).atualizando).toBe('atualizando do git…')
-    expect((visao({ ...e, atualizando: false }).corpo as Changes).atualizando).toBeUndefined()
+    expect(v.barra?.tipo).not.toBe('commit')
     // so com a principal, a vista segue com 0
     expect((visao({ ...e, vistaChanges: 'alteracoes', git: { ...e.git!, worktrees: e.git!.worktrees!.slice(0, 1) } }).corpo as Changes).vistas.at(-1)).toMatchObject({ rotulo: 'Worktrees', selo: '0' })
   })
 
-  test('a barra das Alteracoes: a mensagem, a IA, o Emendar so com o ultimo commit por enviar, e o Commit que pede o que commitar e a mensagem', async () => {
+  test('a barra dos Arquivos: a mensagem, a IA, o (squash) Emendar so com o ultimo commit por enviar, o Push logo em seguida, e o Commit que pede o que commitar e a mensagem', async () => {
     const e = EXEMPLOS.changes!
     expect(visao(e).barra).toEqual({
       tipo: 'commit',
@@ -554,7 +569,8 @@ describe('visao do painel', () => {
       ia: { key: 'changes:ia', rotulo: 'Refazer' },
       curta: { key: 'changes:ia:curta', rotulo: 'Mais curta' },
       iaTexto: 'escrita pela IA a partir do diff do que vai no commit, no padrão dos últimos commits',
-      emendar: { key: 'changes:emendar', rotulo: 'Emendar o último commit', ligado: false },
+      emendar: { key: 'changes:emendar', rotulo: '(squash) Emendar o último commit', ligado: false },
+      pushDepois: { key: 'changes:push-depois', rotulo: 'Push logo em seguida para origin/main', ligado: true },
       commit: { key: 'changes:commit', rotulo: 'Commit de 2 arquivos em main' },
     })
     const barra = (mudar: Partial<EntradaDaVisao>) => visao({ ...e, ...mudar }).barra as Extract<ReturnType<typeof visao>['barra'], { tipo: 'commit' }>
@@ -571,35 +587,120 @@ describe('visao do painel', () => {
     const enviado = { ...e.git!, commits: e.git!.commits.map(k => ({ ...k, enviado: true })) }
     expect(barra({ git: enviado, emendar: true }).emendar).toBeUndefined()
     expect(barra({ git: enviado, emendar: true }).commit?.rotulo).toBe('Commit de 2 arquivos em main')
+    // sem upstream, o Push publica; no HEAD destacado, nao ha Push logo em seguida
+    expect(barra({ git: { ...e.git!, upstream: undefined } }).pushDepois?.rotulo).toBe('Push logo em seguida')
+    expect(barra({ git: { ...e.git!, branch: null } }).pushDepois).toBeUndefined()
+    // fora dos Arquivos, a barra nao pede commit
+    expect(visao({ ...e, vistaChanges: 'historico' }).barra?.tipo).not.toBe('commit')
   })
 
-  test('a aba Changes: a lista dos branches com o Trocar nos outros, o Nova branch com o campo, e o Historico com os por enviar, o Desfazer e o Push na barra', async () => {
+  test('o topo do Git: as Branches com o que cada uma tem por baixar e enviar do ultimo Fetch, o menu do ref com o Checkout, o Merge e a Nova branch a partir dele, a branch nova com a origem, e o aviso do Fetch', async () => {
     const b = (visao(EXEMPLOS['changes-branches']!).corpo as Changes).branch!
-    expect(b.lista).toEqual([
-      { nome: 'main', atual: true, texto: '↑2 · há 6 min' },
-      { nome: 'grill-tela-historico', atual: false, texto: '↑1 · ↓4 · há 3 dias', trocar: { key: 'changes:trocar:grill-tela-historico', rotulo: 'Trocar' } },
-      { nome: 'image-preview-linux', atual: false, texto: '↓12 · há 2 sem', trocar: { key: 'changes:trocar:image-preview-linux', rotulo: 'Trocar' } },
+    expect(b.grupos[0]).toMatchObject({ key: 'changes:grupo:branches', aberto: true })
+    expect(b.refs).toEqual([
+      { key: 'changes:ref:branch:main', nome: 'main', atual: true, texto: '3↓ 2↑' },
+      {
+        key: 'changes:ref:branch:grill-tela-historico',
+        nome: 'grill-tela-historico',
+        atual: false,
+        texto: '4↓ 1↑',
+        menu: [
+          { key: 'changes:checkout:branch:grill-tela-historico', rotulo: 'Checkout de grill-tela-historico' },
+          { key: 'changes:merge-de:grill-tela-historico', rotulo: 'Merge de grill-tela-historico em main' },
+          { key: 'changes:nova-de:grill-tela-historico', rotulo: 'Nova branch a partir de grill-tela-historico' },
+        ],
+      },
+      { key: 'changes:ref:branch:image-preview-linux', nome: 'image-preview-linux', atual: false, texto: '12↓' },
     ])
-    expect(b.nova).toEqual({ campo: { key: 'changes:nova:nome', valor: 'changes-completo', placeholder: 'nome da branch nova' }, criar: { key: 'changes:criar', rotulo: 'Criar branch' }, cancelar: { key: 'changes:nova', rotulo: 'Cancelar' } })
-    // com o formulario aberto, o Nova branch sai das acoes: a key dele e a do Cancelar
-    expect(b.acoes.map(a => a.key)).toEqual(['changes:fetch', 'changes:pull', 'changes:push'])
+    expect(b.nova).toEqual({ campo: { key: 'changes:nova:nome', valor: 'changes-completo', placeholder: 'nome da branch nova' }, de: 'grill-tela-historico', criar: { key: 'changes:criar', rotulo: 'Criar branch' }, cancelar: { key: 'changes:nova', rotulo: 'Cancelar' } })
+    expect(b.aviso).toEqual({ tipo: 'ok', titulo: 'Fetch feito', texto: 'From github.com:macrex/skills-publico\n   d5b3517..9a0b1c2  main -> origin/main', fechar: { key: 'changes:aviso', rotulo: 'Fechar' } })
+    // o menu da branch atual so da origem a outra; o da tag faz checkout com o HEAD destacado
+    const menu = (refsGrupo: 'branches' | 'tags' | 'remotos', refMenu: string) => (visao({ ...EXEMPLOS['changes-branches']!, refsGrupo, refMenu }).corpo as Changes).branch!.refs.find(r => r.menu)!.menu!.map(a => a.rotulo)
+    expect(menu('branches', 'branch:main')).toEqual(['Nova branch a partir de main'])
+    expect(menu('tags', 'tag:1.25.0')).toEqual(['Checkout da tag 1.25.0 (HEAD destacado)', 'Nova branch a partir de 1.25.0'])
+    expect(menu('remotos', 'remoto:origin/main')).toEqual(['Checkout de origin/main', 'Merge de origin/main em main', 'Nova branch a partir de origin/main'])
+  })
 
-    const h = visao(EXEMPLOS['changes-historico']!)
-    const c = h.corpo as Changes
+  test('o merge: a escolha com os outros branches e os remotos; o conflito traz o Resolver com IA, e depois do envio, o pedido que foi ao agente; a acao rodando troca o rotulo e tira o selo', async () => {
+    const ia = (visao(EXEMPLOS['changes-ia']!).corpo as Changes).branch!
+    expect(ia.merge).toEqual({
+      texto: 'Merge em main de',
+      opcoes: ['grill-tela-historico', 'image-preview-linux', 'origin/grill-tela-historico', 'origin/image-preview-linux', 'origin/main'].map(n => ({ key: `changes:merge-de:${n}`, rotulo: n })),
+      cancelar: { key: 'changes:merge', rotulo: 'Cancelar' },
+    })
+    expect(ia.aviso?.ia).toBeUndefined()
+    expect(ia.aviso?.enviado).toEqual({ titulo: '✦ Enviado ao terminal', texto: 'o agente já está resolvendo o conflito; ele mostra os arquivos resolvidos antes do commit do merge', pedido: EXEMPLOS['changes-ia']!.gitAviso!.enviado })
+    expect(ia.aviso?.enviado?.pedido).toMatch(/^Resolva o conflito do merge de origin\/image-preview-linux em main no repositório skills-publico\.\nO git parou com conflito em: plugins\/image-preview\/hooks\/image-preview\.ts\.\n[\s\S]*Não faça o commit do merge/)
+    const conflito = (visao(EXEMPLOS['changes-conflito']!).corpo as Changes).branch!
+    expect(conflito.aviso).toMatchObject({ tipo: 'erro', titulo: 'Merge com conflito', ia: { key: 'changes:ia-conflito', rotulo: '✦ Resolver com IA' } })
+    expect(conflito.refs.map(r => r.nome)).toEqual(['origin/grill-tela-historico', 'origin/image-preview-linux', 'origin/main'])
+    const rodando = (visao(EXEMPLOS['changes-commit']!).corpo as Changes).branch!.ferramentas.find(f => f.key === 'changes:pull')
+    expect(rodando).toEqual({ key: 'changes:pull', rotulo: 'Pull…', rodando: true })
+    // a Files leva o topo do Git
+    expect((visao(EXEMPLOS['changes-files']!).corpo as Codigo).branch?.ferramentas).toHaveLength(6)
+  })
+
+  test('o Historico: o grafo com os refs, o autor e o por enviar; a busca filtra; a vista guardada de antes cai nele', async () => {
+    const e = { ...EXEMPLOS.changes!, vistaChanges: 'historico' as const }
+    const c = visao(e).corpo as Changes
     expect(c.vista).toBe('historico')
+    expect(c.filtros).toEqual({ todas: { key: 'changes:todas', rotulo: 'Todas as branches', ligado: false }, busca: { key: 'changes:busca', valor: '', placeholder: 'buscar na mensagem, no autor ou no hash', dono: '' } })
     expect(c.secoes).toEqual([])
-    expect(c.porEnviar).toEqual([
-      { hash: '7c1e9d4', assunto: 'Calcula a visão da aba Changes num lugar só', quando: 'há 4 min', desfazer: { key: 'changes:desfazer', rotulo: 'Desfazer o commit' } },
-      { hash: '2b80f6a', assunto: 'Troca a aba Código pela Changes no painel da leva', quando: 'há 30 min' },
+    expect(c.commit).toBeUndefined()
+    expect(c.commits.map(k => [k.grafo, k.antes, k.hash, k.refs.map(r => `${r.tipo}:${r.nome}`), k.porEnviar, k.head])).toEqual([
+      ['*', [], '7c1e9d4', ['atual:main'], true, true],
+      ['*', [], '2b80f6a', [], true, false],
+      ['| *', [], 'a913c0e', ['remoto:origin/grill-tela-historico', 'local:grill-tela-historico'], false, false],
+      ['*', ['|/'], 'f21f43e', ['remoto:origin/main', 'tag:1.25.0'], false, false],
+      ['*', [], 'd5b3517', [], false, false],
     ])
-    expect(c.enviados.map(k => k.hash)).toEqual(['f21f43e', 'd5b3517'])
-    // o Push vai na barra, e sai das acoes do branch
-    expect(c.branch!.acoes.map(a => a.key)).toEqual(['changes:fetch', 'changes:pull', 'changes:nova'])
-    expect(h.barra).toEqual({ tipo: 'push', texto: '2 commits por enviar para origin/main', push: { key: 'changes:push', rotulo: 'Push 2' } })
-    // sem upstream, o Push publica o branch; nada por enviar, a barra cai na regra das outras abas
-    const semUpstream = { ...EXEMPLOS['changes-historico']!.git!, upstream: undefined, commits: EXEMPLOS['changes-historico']!.git!.commits.map(k => ({ ...k, enviado: false })) }
-    expect(visao({ ...EXEMPLOS['changes-historico']!, git: semUpstream }).barra).toMatchObject({ tipo: 'push', push: { rotulo: 'Publicar branch' } })
-    expect(visao({ ...EXEMPLOS['changes-historico']!, git: { ...semUpstream, upstream: 'origin/main', frente: 0 } }).barra?.tipo).toBe('prompt')
+    // sem a lista dos remotos, o nome com / que nao e branch local conta como remoto
+    expect((visao({ ...e, git: { ...e.git!, remotos: undefined } }).corpo as Changes).commits[2]!.refs.map(r => r.tipo)).toEqual(['remoto', 'local'])
+    expect(c.commits[0]).toMatchObject({ key: 'changes:ver:7c1e9d4', assunto: 'Calcula a visão da aba Changes num lugar só', autor: 'Guilherme Gabriel', quando: 'há 4 min', aberto: false })
+    // o grafo em SVG: duas raias (a branch que saiu do f21f43e), uma bolinha por commit, o HEAD vazado, e o
+    // pai fora da lista seguindo ate o fim; o arquivo leva o hash do conteudo
+    expect(c.grafo).toMatchObject({ largura: 34, linha: 28, arquivo: expect.stringMatching(/^grafo-[0-9a-f]{8}\.svg$/) })
+    expect(c.grafo!.svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="34" height="140" /)
+    expect(c.grafo!.svg.match(/<circle/g)).toHaveLength(5)
+    expect(c.grafo!.svg).toContain('<circle cx="10" cy="14" r="5" fill="#1f2335" stroke="#c0caf5"')
+    expect(c.grafo!.svg).toContain('M10 126V140')
+    // a busca casa o assunto, o autor ou o hash, e tira as linhas so de ligacao e o grafo
+    expect((visao({ ...e, commitsBusca: 'GLOSSÁRIO' }).corpo as Changes).commits.map(k => [k.hash, k.antes])).toEqual([['f21f43e', []]])
+    expect((visao({ ...e, commitsBusca: 'GLOSSÁRIO' }).corpo as Changes).grafo).toBeUndefined()
+    // sem os pais (o log de antes deles), sem grafo
+    expect((visao({ ...e, git: { ...e.git!, commits: e.git!.commits.map(({ pais: _, ...k }) => k) } }).corpo as Changes).grafo).toBeUndefined()
+    expect((visao({ ...e, commitsBusca: 'nada disso' }).corpo as Changes).vazio).toBe('nenhum commit casa com a busca')
+    // a vista guardada de antes: a commits cai no Historico, a alteracoes nos Arquivos
+    expect((visao({ ...e, vistaChanges: 'commits' }).corpo as Changes).vista).toBe('historico')
+    expect((visao({ ...e, vistaChanges: 'alteracoes' }).corpo as Changes).vista).toBe('arquivos')
+  })
+
+  test('o Historico com um commit aberto: o detalhe com os pais, o autor, os refs e a mensagem, os arquivos com o diff do aberto, o Copiar hash e o Desfazer so no HEAD por enviar, sem barra', async () => {
+    const e = EXEMPLOS['changes-commit']!
+    const v = visao(e)
+    const c = v.corpo as Changes
+    expect(c.secoes).toEqual([])
+    expect(c.commits.find(k => k.aberto)?.hash).toBe('7c1e9d4')
+    expect(c.commit).toMatchObject({
+      hash: '7c1e9d4a0b2c3d4e5f60718293a4b5c6d7e8f901',
+      pais: '2b80f6a',
+      autor: 'Guilherme Gabriel <guilherme@example.com>',
+      quando: 'há 4 min',
+      refs: 'main',
+      assunto: 'Calcula a visão da aba Changes num lugar só',
+      corpo: 'O desenho do pane e o do herdr-app liam o git cada um do seu jeito; agora os dois leem a mesma visão.',
+      copiar: { key: 'changes:copiar-hash', rotulo: 'Copiar hash' },
+      desfazer: { key: 'changes:desfazer', rotulo: 'Desfazer o commit' },
+    })
+    expect(c.commit!.arquivos.map(a => [a.key, a.dir, a.nome, a.marca, a.aberto, a.diff?.length])).toEqual([
+      ['changes:ver-arquivo:hooks/painel/dominio/visao.ts', 'hooks/painel/dominio/', 'visao.ts', 'M', true, 2],
+      ['changes:ver-arquivo:hooks/painel/desenho/aba-changes.ts', 'hooks/painel/desenho/', 'aba-changes.ts', 'N', false, undefined],
+    ])
+    // o Push e da barra de acoes do topo: a barra de baixo fica com a regra das outras abas
+    expect(v.barra).toBeNull()
+    // outro commit que nao e o HEAD, ou o HEAD ja enviado, nao tem o Desfazer
+    const outro = { ...e.commitAberto!, hash: '2b80f6a', inteiro: '2b80f6a1c2d3e4f5061728394a5b6c7d8e9f0a1b' }
+    expect((visao({ ...e, commitAberto: outro }).corpo as Changes).commit?.desfazer).toBeUndefined()
   })
 
   test('a leva em curso trava o Changes: so a Arvore, com o diff da sessao e o porque; a leva fechada destrava', async () => {
@@ -727,7 +828,7 @@ describe('visao do painel', () => {
     const visoes = Object.values(EXEMPLOS).map(visao)
     const distintos = (l: string[]) => [...new Set(l)].sort()
     expect(distintos(visoes.map(v => v.corpo?.tipo ?? 'repouso'))).toEqual(distintos(['resumo', 'grill', 'execucao', 'codigo', 'changes', 'uso', 'repouso']))
-    expect(distintos(visoes.map(v => v.barra?.tipo ?? 'nenhuma'))).toEqual(distintos(['prompt', 'diff', 'grill', 'rodada', 'final', 'alerta', 'cpv', 'commit', 'push', 'nenhuma']))
+    expect(distintos(visoes.map(v => v.barra?.tipo ?? 'nenhuma'))).toEqual(distintos(['prompt', 'diff', 'grill', 'rodada', 'final', 'alerta', 'cpv', 'commit', 'nenhuma']))
     // e a aba Grill com o grill em curso e a pagina da grill-tela aberta, a Execucao com itens das fases e a Codigo fora do git
     expect(visoes.some(v => v.corpo?.tipo === 'grill' && v.corpo.grill?.estado === 'em-curso' && v.corpo.grill.tela != null)).toBe(true)
     expect(visoes.some(v => v.corpo?.tipo === 'execucao' && v.corpo.fases.some(f => f.fase === 'revisao'))).toBe(true)

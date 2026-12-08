@@ -5,7 +5,7 @@
 export const GOLDEN: Record<string, string> = {
   "01 repouso · terminal": `Sessão
 painel
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━
 T U D O   Q U I E T O   P O R   A Q U I
            
@@ -16,7 +16,7 @@ T U D O   Q U I E T O   P O R   A Q U I
   ▘▘ ▝▝    `,
   "01 repouso · desktop": `Sessão
 painel
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━
 T U D O   Q U I E T O   P O R   A Q U I
            
@@ -27,7 +27,7 @@ T U D O   Q U I E T O   P O R   A Q U I
   ▘▘ ▝▝    `,
   "02 repouso baixo · terminal": `Sessão
 painel
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━
            
         z  
@@ -35,7 +35,7 @@ painel
 ▝▜█████▛▘  `,
   "02 repouso baixo · desktop": `Sessão
 painel
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━
            
         z  
@@ -43,7 +43,7 @@ painel
 ▝▜█████▛▘  `,
   "03 repouso ronco · terminal": `Sessão
 painel
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━
 T U D O   Q U I E T O   P O R   A Q U I
            
@@ -54,7 +54,7 @@ T U D O   Q U I E T O   P O R   A Q U I
   ▘▘ ▝▝    `,
   "03 repouso ronco · desktop": `Sessão
 painel
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━
 T U D O   Q U I E T O   P O R   A Q U I
            
@@ -69,55 +69,55 @@ T U D O   Q U I E T O   P O R   A Q U I
   "05 spinner sem leva · desktop": `Sauteing…`,
   "10 grill resumo · terminal": `Grill  4s
 painel em módulos com e2e golden  grill · em curso
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━
 Fases
 fase 1 de 7 · grill há 4s
 ◐ grill 4s  · spec  · tickets  · implement  · revisão  · correções  · qualidade
 [ Grill ]  0/0 respondidas · em curso há 4s
 [ Execução ]  sem leva
-[ Changes ]  sem leva
+[ Git ]  sem leva
 [ Uso ]  sem leva
 [ Limpar painel ]`,
   "10 grill resumo · desktop": `Grill  4s
 painel em módulos com e2e golden  grill · em curso
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━
 Fases
 fase 1 de 7 · grill há 4s
 ◐ grill 4s  · spec  · tickets  · implement  · revisão  · correções  · qualidade
 [ Grill ]  0/0 respondidas · em curso há 4s
 [ Execução ]  sem leva
-[ Changes ]  sem leva
+[ Git ]  sem leva
 [ Uso ]  sem leva
 [ Limpar painel ]`,
   "11 grill resumo estreito · terminal": `Grill  4s
 painel em módulos com e2e golden  grill · em curso
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━
 Fases
 fase 1 de 7 · grill há 4s
 ◐ grill 4s  · spec  · tickets  · implement  · revisão  · correções  · qualidade
 [ Grill ]  0/0 respondidas · em curso há 4s
 [ Execução ]  sem leva
-[ Changes ]  sem leva
+[ Git ]  sem leva
 [ Uso ]  sem leva
 [ Limpar painel ]`,
   "11 grill resumo estreito · desktop": `Grill  4s
 painel em módulos com e2e golden  grill · em curso
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━
 Fases
 fase 1 de 7 · grill há 4s
 ◐ grill 4s  · spec  · tickets  · implement  · revisão  · correções  · qualidade
 [ Grill ]  0/0 respondidas · em curso há 4s
 [ Execução ]  sem leva
-[ Changes ]  sem leva
+[ Git ]  sem leva
 [ Uso ]  sem leva
 [ Limpar painel ]`,
   "12 grill aba sem perguntas · terminal": `Grill  4s
 painel em módulos com e2e golden  grill · em curso
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━
 painel em módulos com e2e golden  [ Histórico ]  [ Grill na tela ]
 em curso · 4s · 0 de 0 respondidas
@@ -125,7 +125,7 @@ Perguntas e respostas
 nenhuma pergunta ainda`,
   "12 grill aba sem perguntas · desktop": `Grill  4s
 painel em módulos com e2e golden  grill · em curso
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━
 painel em módulos com e2e golden  [ Histórico ]  [ Grill na tela ]
 em curso · 4s · 0 de 0 respondidas
@@ -133,7 +133,7 @@ Perguntas e respostas
 nenhuma pergunta ainda`,
   "13 grill aba rodada aguardando · terminal": `Grill  4s
 painel em módulos com e2e golden  grill · em curso
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━
 painel em módulos com e2e golden  [ Histórico ]  [ Grill na tela ]
 em curso · 4s · 0 de 2 respondidas
@@ -146,7 +146,7 @@ O mod vira TypeScript?
 ▸ aguardando`,
   "13 grill aba rodada aguardando · desktop": `Grill  4s
 painel em módulos com e2e golden  grill · em curso
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━
 painel em módulos com e2e golden  [ Histórico ]  [ Grill na tela ]
 em curso · 4s · 0 de 2 respondidas
@@ -159,7 +159,7 @@ O mod vira TypeScript?
 ▸ aguardando`,
   "13a grill aguardando visto do resumo · terminal": `Grill  4s
 painel em módulos com e2e golden  grill · em curso
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━
 o grill aguarda a sua resposta · Módulos  [ Abrir Grill ]
 Fases
@@ -167,12 +167,12 @@ fase 1 de 7 · grill há 4s
 ◐ grill 4s  · spec  · tickets  · implement  · revisão  · correções  · qualidade
 [ Grill ]  0/2 respondidas · em curso há 4s
 [ Execução ]  sem leva
-[ Changes ]  sem leva
+[ Git ]  sem leva
 [ Uso ]  sem leva
 [ Limpar painel ]`,
   "13a grill aguardando visto do resumo · desktop": `Grill  4s
 painel em módulos com e2e golden  grill · em curso
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━
 o grill aguarda a sua resposta · Módulos  [ Abrir Grill ]
 Fases
@@ -180,12 +180,12 @@ fase 1 de 7 · grill há 4s
 ◐ grill 4s  · spec  · tickets  · implement  · revisão  · correções  · qualidade
 [ Grill ]  0/2 respondidas · em curso há 4s
 [ Execução ]  sem leva
-[ Changes ]  sem leva
+[ Git ]  sem leva
 [ Uso ]  sem leva
 [ Limpar painel ]`,
   "14 grill aba respondido · terminal": `Grill  18s
 painel em módulos com e2e golden  grill · em curso
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━
 painel em módulos com e2e golden  [ Histórico ]  [ Grill na tela ]
 em curso · 18s · 4 de 4 respondidas
@@ -204,7 +204,7 @@ O e2e roda no desktop?
 ✓ Só terminal`,
   "14 grill aba respondido · desktop": `Grill  18s
 painel em módulos com e2e golden  grill · em curso
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━
 painel em módulos com e2e golden  [ Histórico ]  [ Grill na tela ]
 em curso · 18s · 4 de 4 respondidas
@@ -223,7 +223,7 @@ O e2e roda no desktop?
 ✓ Só terminal`,
   "15 grill aba prompt · terminal": `Grill  18s
 painel em módulos com e2e golden  grill · concluído
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━
 Prompt  [ Clear ]  [ Executar ]  [ Grill na tela ]
 rode /macrex-skills:faz leva Painel em módulos
@@ -249,7 +249,7 @@ Entendimento
 Painel em módulos`,
   "15 grill aba prompt · desktop": `Grill  18s
 painel em módulos com e2e golden  grill · concluído
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━
 Prompt  [ Clear ]  [ Executar ]  [ Grill na tela ]
 rode /macrex-skills:faz leva Painel em módulos
@@ -275,27 +275,17 @@ Entendimento
 Painel em módulos`,
   "15a prompt visto da execucao · terminal": `Grill  18s
 painel em módulos com e2e golden  grill · concluído
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━━━
-Prompt  [ Clear ]  [ Executar ]  [ Grill na tela ]
-rode /macrex-skills:faz leva Painel em módulos
-/mattpocock-skills:to-spec
-/mattpocock-skills:to-tickets
-/mattpocock-skills:implement-spec
 nenhuma leva neste workspace: os tickets aparecem quando o to-tickets publica`,
   "15a prompt visto da execucao · desktop": `Grill  18s
 painel em módulos com e2e golden  grill · concluído
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━━━
-Prompt  [ Clear ]  [ Executar ]  [ Grill na tela ]
-rode /macrex-skills:faz leva Painel em módulos
-/mattpocock-skills:to-spec
-/mattpocock-skills:to-tickets
-/mattpocock-skills:implement-spec
 nenhuma leva neste workspace: os tickets aparecem quando o to-tickets publica`,
   "16 grill concluido resumo · terminal": `Grill  18s
 painel em módulos com e2e golden  grill · concluído
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━
 Prompt  [ Clear ]  [ Executar ]  [ Grill na tela ]
 rode /macrex-skills:faz leva Painel em módulos
@@ -307,12 +297,12 @@ nenhuma fase em curso
 ✓ grill 18s  · spec  · tickets  · implement  · revisão  · correções  · qualidade
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  sem leva
-[ Changes ]  sem leva
+[ Git ]  sem leva
 [ Uso ]  sem leva
 [ Limpar painel ]`,
   "16 grill concluido resumo · desktop": `Grill  18s
 painel em módulos com e2e golden  grill · concluído
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━
 Prompt  [ Clear ]  [ Executar ]  [ Grill na tela ]
 rode /macrex-skills:faz leva Painel em módulos
@@ -324,12 +314,12 @@ nenhuma fase em curso
 ✓ grill 18s  · spec  · tickets  · implement  · revisão  · correções  · qualidade
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  sem leva
-[ Changes ]  sem leva
+[ Git ]  sem leva
 [ Uso ]  sem leva
 [ Limpar painel ]`,
   "17 grill depois do clear · terminal": `Grill  18s
 painel em módulos com e2e golden  grill · concluído
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━
 Prompt  [ Clear ]  [ Executar ]  [ Grill na tela ]
 rode /macrex-skills:faz leva Painel em módulos
@@ -341,12 +331,12 @@ nenhuma fase em curso
 ✓ grill 18s  · spec  · tickets  · implement  · revisão  · correções  · qualidade
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  sem leva
-[ Changes ]  sem leva
+[ Git ]  sem leva
 [ Uso ]  sem leva
 [ Limpar painel ]`,
   "17 grill depois do clear · desktop": `Grill  18s
 painel em módulos com e2e golden  grill · concluído
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━
 Prompt  [ Clear ]  [ Executar ]  [ Grill na tela ]
 rode /macrex-skills:faz leva Painel em módulos
@@ -358,31 +348,31 @@ nenhuma fase em curso
 ✓ grill 18s  · spec  · tickets  · implement  · revisão  · correções  · qualidade
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  sem leva
-[ Changes ]  sem leva
+[ Git ]  sem leva
 [ Uso ]  sem leva
 [ Limpar painel ]`,
   "20 leva spec resumo · terminal": `Leva  9s
 Painel em módulos  spec · em curso
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━
 Fases
 fase 2 de 7 · spec há 9s
 ✓ grill 18s  ◐ spec 9s  · tickets  · implement  · revisão  · correções  · qualidade
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  0/0 tickets verdes
-[ Changes ]  0 arquivos alterados
+[ Git ]  0 arquivos alterados
 [ Uso ]  sem custo medido
 [ Limpar painel ]`,
   "20 leva spec resumo · desktop": `Leva  9s
 Painel em módulos  spec · em curso
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━
 Fases
 fase 2 de 7 · spec há 9s
 ✓ grill 18s  ◐ spec 9s  · tickets  · implement  · revisão  · correções  · qualidade
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  0/0 tickets verdes
-[ Changes ]  0 arquivos alterados
+[ Git ]  0 arquivos alterados
 [ Uso ]  sem custo medido
 [ Limpar painel ]`,
   "21 faixa leva spec · terminal": `Leva · to-spec · 9s  [ Abrir painel ]
@@ -393,7 +383,7 @@ outro mod`,
   "22 spinner leva spec · desktop": `Sauteing · to-spec…`,
   "23 leva implement agentes sem saida · terminal": `Leva · inline  10m34s
 Painel em módulos  implement · em curso
-[ Resumo ]  [ Grill ]  [ Execução 1/3 ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 1/3 ]  [ Git ]  [ Uso ]
 ━━━━━━
 sonnet-testes sem saída há 10 min · mais 1  [ Parar ]
 Fases
@@ -401,12 +391,12 @@ fase 4 de 7 · implement há 10m19s
 ✓ grill 18s  ✓ spec 9s  ✓ tickets 6s !  ◐ implement 10m19s  · revisão  · correções  · qualidade
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  1/3 tickets verdes ■■■ · 02 em curso · 3 agentes vivos
-[ Changes ]  0 arquivos alterados
+[ Git ]  0 arquivos alterados
 [ Uso ]  sem custo medido
 [ Limpar painel ]`,
   "23 leva implement agentes sem saida · desktop": `Leva · inline  10m34s
 Painel em módulos  implement · em curso
-[ Resumo ]  [ Grill ]  [ Execução 1/3 ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 1/3 ]  [ Git ]  [ Uso ]
 ━━━━━━
 sonnet-testes sem saída há 10 min · mais 1  [ Parar ]
 Fases
@@ -414,12 +404,12 @@ fase 4 de 7 · implement há 10m19s
 ✓ grill 18s  ✓ spec 9s  ✓ tickets 6s !  ◐ implement 10m19s  · revisão  · correções  · qualidade
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  1/3 tickets verdes ■■■ · 02 em curso · 3 agentes vivos
-[ Changes ]  0 arquivos alterados
+[ Git ]  0 arquivos alterados
 [ Uso ]  sem custo medido
 [ Limpar painel ]`,
   "23a execucao agentes vivos · terminal": `Leva · inline  10m34s
 Painel em módulos  implement · em curso
-[ Resumo ]  [ Grill ]  [ Execução 1/3 ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 1/3 ]  [ Git ]  [ Uso ]
 ━━━━━━━━━━━━
 sonnet-testes sem saída há 10 min · mais 1  [ Parar ]
 1 de 3 tickets verdes
@@ -439,7 +429,7 @@ haiku-time                                     haiku  rodando     10m01s
 opus-implement-01                           opus-5-5  concluído    1m35s`,
   "23a execucao agentes vivos · desktop": `Leva · inline  10m34s
 Painel em módulos  implement · em curso
-[ Resumo ]  [ Grill ]  [ Execução 1/3 ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 1/3 ]  [ Git ]  [ Uso ]
 ━━━━━━━━━━━━
 sonnet-testes sem saída há 10 min · mais 1  [ Parar ]
 1 de 3 tickets verdes
@@ -465,7 +455,7 @@ sonnet-testes sem saída há 10 min · haiku-time sem saída há 10 min
 outro mod`,
   "25 leva portao vermelho · terminal": `Leva · inline  10m37s
 Painel em módulos  implement · em curso
-[ Resumo ]  [ Grill ]  [ Execução 1/3 ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 1/3 ]  [ Git ]  [ Uso ]
 ━━━━━━
 ticket 02 com portão vermelho
 Fases
@@ -473,12 +463,12 @@ fase 4 de 7 · implement há 10m22s
 ✓ grill 18s  ✓ spec 9s  ✓ tickets 6s !  ◐ implement 10m22s  · revisão  · correções  · qualidade
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  1/3 tickets verdes ■■■ · 2 agentes vivos
-[ Changes ]  0 arquivos alterados
+[ Git ]  0 arquivos alterados
 [ Uso ]  sem custo medido
 [ Limpar painel ]`,
   "25 leva portao vermelho · desktop": `Leva · inline  10m37s
 Painel em módulos  implement · em curso
-[ Resumo ]  [ Grill ]  [ Execução 1/3 ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 1/3 ]  [ Git ]  [ Uso ]
 ━━━━━━
 ticket 02 com portão vermelho
 Fases
@@ -486,7 +476,7 @@ fase 4 de 7 · implement há 10m22s
 ✓ grill 18s  ✓ spec 9s  ✓ tickets 6s !  ◐ implement 10m22s  · revisão  · correções  · qualidade
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  1/3 tickets verdes ■■■ · 2 agentes vivos
-[ Changes ]  0 arquivos alterados
+[ Git ]  0 arquivos alterados
 [ Uso ]  sem custo medido
 [ Limpar painel ]`,
   "26 faixa portao vermelho · terminal": `Leva · implement · ticket 2/3 · 10m37s  [ Abrir painel ]
@@ -515,55 +505,55 @@ sonnet-revisor aguardando
 outro mod`,
   "31 leva qualidade resumo · terminal": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
 ━━━━━━
 Fases
 fase 7 de 7 · qualidade há 5s
 ✓ grill 18s  ✓ spec 9s  ✓ tickets 6s !  ✓ implement 10m36s  ✓ revisão 9s !  ✓ correções 5s  ◐ qualidade 5s
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
-[ Changes ]  0 arquivos alterados
+[ Git ]  0 arquivos alterados
 [ Uso ]  US$ 1,40 · 324,7k tokens · 92% em cache · 5 h 92% · contexto 45%
 [ Limpar painel ]`,
   "31 leva qualidade resumo · desktop": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
 ━━━━━━
 Fases
 fase 7 de 7 · qualidade há 5s
 ✓ grill 18s  ✓ spec 9s  ✓ tickets 6s !  ✓ implement 10m36s  ✓ revisão 9s !  ✓ correções 5s  ◐ qualidade 5s
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
-[ Changes ]  0 arquivos alterados
+[ Git ]  0 arquivos alterados
 [ Uso ]  US$ 1,40 · 324,7k tokens · 92% em cache · 5 h 92% · contexto 45%
 [ Limpar painel ]`,
   "32 leva qualidade resumo estreito · terminal": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
 ━━━━━━
 Fases
 fase 7 de 7 · qualidade há 5s
 ✓ grill 18s  ✓ spec 9s  ✓ tickets 6s !  ✓ implement 10m36s  ✓ revisão 9s !  ✓ correções 5s  ◐ qualidade 5s
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
-[ Changes ]  0 arquivos alterados
+[ Git ]  0 arquivos alterados
 [ Uso ]  US$ 1,40 · 324,7k tokens · 92% em cache · 5 h 92% · contexto 45%
 [ Limpar painel ]`,
   "32 leva qualidade resumo estreito · desktop": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
 ━━━━━━
 Fases
 fase 7 de 7 · qualidade há 5s
 ✓ grill 18s  ✓ spec 9s  ✓ tickets 6s !  ✓ implement 10m36s  ✓ revisão 9s !  ✓ correções 5s  ◐ qualidade 5s
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
-[ Changes ]  0 arquivos alterados
+[ Git ]  0 arquivos alterados
 [ Uso ]  US$ 1,40 · 324,7k tokens · 92% em cache · 5 h 92% · contexto 45%
 [ Limpar painel ]`,
   "33 execucao · terminal": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
 ━━━━━━━━━━━━
 3 de 3 tickets verdes
 Tickets
@@ -588,7 +578,7 @@ Testes                                                 112/112 ✓      3s
 Build                                                 em curso ◐      2s`,
   "33 execucao · desktop": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
 ━━━━━━━━━━━━
 3 de 3 tickets verdes
 Tickets
@@ -613,7 +603,7 @@ Testes                                                 112/112 ✓      3s
 Build                                                 em curso ◐      2s`,
   "33a execucao ticket aberto · terminal": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
 ━━━━━━━━━━━━
 3 de 3 tickets verdes
 Tickets
@@ -639,7 +629,7 @@ Testes                                                 112/112 ✓      3s
 Build                                                 em curso ◐      2s`,
   "33a execucao ticket aberto · desktop": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
 ━━━━━━━━━━━━
 3 de 3 tickets verdes
 Tickets
@@ -665,7 +655,7 @@ Testes                                                 112/112 ✓      3s
 Build                                                 em curso ◐      2s`,
   "34 uso · terminal": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
 ━━━
 Tokens desde o início da leva                                     324,7k
                                                    299,2k em cache · 92%
@@ -681,7 +671,7 @@ sonnet-testes                                        sonnet-5-5    46,2k
 sonnet-revisor                                       sonnet-5-5     5,1k`,
   "34 uso · desktop": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
 ━━━
 Tokens desde o início da leva                                     324,7k
                                                    299,2k em cache · 92%
@@ -718,8 +708,8 @@ outro mod`,
   "38 linha do marco · desktop": `◆ marco portao · ticket 01 · verde`,
   "40 codigo · terminal": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 4 ]  [ Uso ]
-━━━━━━━━━
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 4 ]  [ Uso ]
+━━━━━
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  4 alterados de 7 arquivos  +5 -2
 [ ✓ Só alterados ]
@@ -732,8 +722,8 @@ painel  4 alterados de 7 arquivos  +5 -2
     [ › README.md ]  +2 -1  M`,
   "40 codigo · desktop": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 4 ]  [ Uso ]
-━━━━━━━━━
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 4 ]  [ Uso ]
+━━━━━
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  4 alterados de 7 arquivos  +5 -2
 [ ✓ Só alterados ]
@@ -746,8 +736,8 @@ painel  4 alterados de 7 arquivos  +5 -2
     [ › README.md ]  +2 -1  M`,
   "40a codigo arvore inteira · terminal": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 4 ]  [ Uso ]
-━━━━━━━━━
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 4 ]  [ Uso ]
+━━━━━
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  4 alterados de 7 arquivos  +5 -2
 [ Só alterados ]
@@ -761,8 +751,8 @@ painel  4 alterados de 7 arquivos  +5 -2
     velho.txt`,
   "40a codigo arvore inteira · desktop": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 4 ]  [ Uso ]
-━━━━━━━━━
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 4 ]  [ Uso ]
+━━━━━
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  4 alterados de 7 arquivos  +5 -2
 [ Só alterados ]
@@ -776,8 +766,8 @@ painel  4 alterados de 7 arquivos  +5 -2
     velho.txt`,
   "40b codigo diff do novo · terminal": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 4 ]  [ Uso ]
-━━━━━━━━━
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 4 ]  [ Uso ]
+━━━━━
 docs/novo.md  +2 -0  [ Copiar diff ]  [ Descartar ]
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  4 alterados de 7 arquivos  +5 -2
@@ -794,8 +784,8 @@ painel  4 alterados de 7 arquivos  +5 -2
     [ › README.md ]  +2 -1  M`,
   "40b codigo diff do novo · desktop": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 4 ]  [ Uso ]
-━━━━━━━━━
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 4 ]  [ Uso ]
+━━━━━
 docs/novo.md  +2 -0  [ Copiar diff ]  [ Descartar ]
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  4 alterados de 7 arquivos  +5 -2
@@ -812,8 +802,8 @@ painel  4 alterados de 7 arquivos  +5 -2
     [ › README.md ]  +2 -1  M`,
   "41 codigo diffs abertos · terminal": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 4 ]  [ Uso ]
-━━━━━━━━━
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 4 ]  [ Uso ]
+━━━━━
 README.md  +2 -1  [ Copiar diff ]  [ Descartar ]
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  4 alterados de 7 arquivos  +5 -2
@@ -832,8 +822,8 @@ painel  4 alterados de 7 arquivos  +5 -2
 +mais uma`,
   "41 codigo diffs abertos · desktop": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 4 ]  [ Uso ]
-━━━━━━━━━
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 4 ]  [ Uso ]
+━━━━━
 README.md  +2 -1  [ Copiar diff ]  [ Descartar ]
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  4 alterados de 7 arquivos  +5 -2
@@ -852,8 +842,8 @@ painel  4 alterados de 7 arquivos  +5 -2
 +mais uma`,
   "42 codigo diff descartado · terminal": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 3 ]  [ Uso ]
-━━━━━━━━━
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 3 ]  [ Uso ]
+━━━━━
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  3 alterados de 7 arquivos  +3 -1
 [ ✓ Só alterados ]
@@ -865,8 +855,8 @@ painel  3 alterados de 7 arquivos  +3 -1
       [ › register.js ]  +1 -1  M`,
   "42 codigo diff descartado · desktop": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 3 ]  [ Uso ]
-━━━━━━━━━
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 3 ]  [ Uso ]
+━━━━━
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  3 alterados de 7 arquivos  +3 -1
 [ ✓ Só alterados ]
@@ -878,8 +868,8 @@ painel  3 alterados de 7 arquivos  +3 -1
       [ › register.js ]  +1 -1  M`,
   "44 codigo pastas abertas · terminal": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 3 ]  [ Uso ]
-━━━━━━━━━
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 3 ]  [ Uso ]
+━━━━━
 hooks/register.js  +1 -1  [ Copiar diff ]  [ Descartar ]
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  3 alterados de 7 arquivos  +3 -1
@@ -896,8 +886,8 @@ painel  3 alterados de 7 arquivos  +3 -1
 +const b = 3`,
   "44 codigo pastas abertas · desktop": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 3 ]  [ Uso ]
-━━━━━━━━━
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 3 ]  [ Uso ]
+━━━━━
 hooks/register.js  +1 -1  [ Copiar diff ]  [ Descartar ]
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  3 alterados de 7 arquivos  +3 -1
@@ -914,8 +904,8 @@ painel  3 alterados de 7 arquivos  +3 -1
 +const b = 3`,
   "45 codigo filtro · terminal": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 3 ]  [ Uso ]
-━━━━━━━━━
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 3 ]  [ Uso ]
+━━━━━
 hooks/register.js  +1 -1  [ Copiar diff ]  [ Descartar ]
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  3 alterados de 7 arquivos  +3 -1
@@ -927,8 +917,8 @@ painel  3 alterados de 7 arquivos  +3 -1
 +const b = 3`,
   "45 codigo filtro · desktop": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 3 ]  [ Uso ]
-━━━━━━━━━
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 3 ]  [ Uso ]
+━━━━━
 hooks/register.js  +1 -1  [ Copiar diff ]  [ Descartar ]
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  3 alterados de 7 arquivos  +3 -1
@@ -940,23 +930,23 @@ painel  3 alterados de 7 arquivos  +3 -1
 +const b = 3`,
   "46 codigo filtro vazio · terminal": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 3 ]  [ Uso ]
-━━━━━━━━━
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 3 ]  [ Uso ]
+━━━━━
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  3 alterados de 7 arquivos  +3 -1
 [ ✓ Só alterados ]
 nenhum caminho casa com o filtro`,
   "46 codigo filtro vazio · desktop": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 3 ]  [ Uso ]
-━━━━━━━━━
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 3 ]  [ Uso ]
+━━━━━
 a leva em curso comita sozinha no fechamento: escolher, commitar e trocar de branch voltam quando ela fechar
 painel  3 alterados de 7 arquivos  +3 -1
 [ ✓ Só alterados ]
 nenhum caminho casa com o filtro`,
   "47 grill durante a leva · terminal": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 3 ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 3 ]  [ Uso ]
 ━━━━━
 painel em módulos com e2e golden  [ Histórico ]  [ Grill na tela ]
 concluído · 18s · 4 de 4 respondidas
@@ -978,7 +968,7 @@ Entendimento
 Painel em módulos`,
   "47 grill durante a leva · desktop": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 3 ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 3 ]  [ Uso ]
 ━━━━━
 painel em módulos com e2e golden  [ Histórico ]  [ Grill na tela ]
 concluído · 18s · 4 de 4 respondidas
@@ -1000,7 +990,7 @@ Entendimento
 Painel em módulos`,
   "50 leva fechada · terminal": `Leva · inline  11m10s
 Painel em módulos  leva fechada
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 3 ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 3 ]  [ Uso ]
 ━━━━━━
 leva fechada, falta o /cpv
 Fases
@@ -1008,7 +998,7 @@ leva fechada
 ✓ grill 18s  ✓ spec 9s !  ✓ tickets 6s !  ✓ implement 10m36s !  ✓ revisão 9s !  ✓ correções 5s  ✓ qualidade 5s
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
-[ Changes ]  3 arquivos alterados +3 -1 · de 7 no projeto
+[ Git ]  3 arquivos alterados +3 -1 · de 7 no projeto
 [ Uso ]  US$ 2,00 · 324,7k tokens · 92% em cache · 5 h 92% · contexto 45%
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
@@ -1016,7 +1006,7 @@ Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos
 [ Limpar painel ]`,
   "50 leva fechada · desktop": `Leva · inline  11m10s
 Painel em módulos  leva fechada
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 3 ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 3 ]  [ Uso ]
 ━━━━━━
 leva fechada, falta o /cpv
 Fases
@@ -1024,7 +1014,7 @@ leva fechada
 ✓ grill 18s  ✓ spec 9s !  ✓ tickets 6s !  ✓ implement 10m36s !  ✓ revisão 9s !  ✓ correções 5s  ✓ qualidade 5s
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
-[ Changes ]  3 arquivos alterados +3 -1 · de 7 no projeto
+[ Git ]  3 arquivos alterados +3 -1 · de 7 no projeto
 [ Uso ]  US$ 2,00 · 324,7k tokens · 92% em cache · 5 h 92% · contexto 45%
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
@@ -1036,14 +1026,14 @@ Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos
   "52 spinner leva fechada · desktop": `Sauteing…`,
   "53 leva fechada cpv rodou · terminal": `Leva · inline  11m10s
 Painel em módulos  leva fechada · /cpv rodou
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 3 ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 3 ]  [ Uso ]
 ━━━━━━
 Fases
 leva fechada
 ✓ grill 18s  ✓ spec 9s !  ✓ tickets 6s !  ✓ implement 10m36s !  ✓ revisão 9s !  ✓ correções 5s  ✓ qualidade 5s
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
-[ Changes ]  3 arquivos alterados +3 -1 · de 7 no projeto
+[ Git ]  3 arquivos alterados +3 -1 · de 7 no projeto
 [ Uso ]  US$ 2,00 · 324,7k tokens · 92% em cache · 5 h 92% · contexto 45%
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
@@ -1051,14 +1041,14 @@ Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos
 [ Limpar painel ]`,
   "53 leva fechada cpv rodou · desktop": `Leva · inline  11m10s
 Painel em módulos  leva fechada · /cpv rodou
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 3 ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 3 ]  [ Uso ]
 ━━━━━━
 Fases
 leva fechada
 ✓ grill 18s  ✓ spec 9s !  ✓ tickets 6s !  ✓ implement 10m36s !  ✓ revisão 9s !  ✓ correções 5s  ✓ qualidade 5s
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
-[ Changes ]  3 arquivos alterados +3 -1 · de 7 no projeto
+[ Git ]  3 arquivos alterados +3 -1 · de 7 no projeto
 [ Uso ]  US$ 2,00 · 324,7k tokens · 92% em cache · 5 h 92% · contexto 45%
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
@@ -1066,7 +1056,7 @@ Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos
 [ Limpar painel ]`,
   "54 uso leva fechada · terminal": `Leva · inline  11m10s
 Painel em módulos  leva fechada · /cpv rodou
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 3 ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 3 ]  [ Uso ]
 ━━━
 Tokens desde o início da leva                                     324,7k
                                                    299,2k em cache · 92%
@@ -1082,7 +1072,7 @@ sonnet-testes                                        sonnet-5-5    46,2k
 sonnet-revisor                                       sonnet-5-5     5,1k`,
   "54 uso leva fechada · desktop": `Leva · inline  11m10s
 Painel em módulos  leva fechada · /cpv rodou
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes 3 ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git 3 ]  [ Uso ]
 ━━━
 Tokens desde o início da leva                                     324,7k
                                                    299,2k em cache · 92%
@@ -1098,7 +1088,7 @@ sonnet-testes                                        sonnet-5-5    46,2k
 sonnet-revisor                                       sonnet-5-5     5,1k`,
   "70 uso depois do clear · terminal": `Leva · inline  11m10s
 Painel em módulos  leva fechada · /cpv rodou
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
 ━━━
 Tokens desde o início da leva                                     324,7k
                                                    299,2k em cache · 92%
@@ -1113,7 +1103,7 @@ sonnet-testes                                        sonnet-5-5    46,2k
 sonnet-revisor                                       sonnet-5-5     5,1k`,
   "70 uso depois do clear · desktop": `Leva · inline  11m10s
 Painel em módulos  leva fechada · /cpv rodou
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
 ━━━
 Tokens desde o início da leva                                     324,7k
                                                    299,2k em cache · 92%
@@ -1128,51 +1118,54 @@ sonnet-testes                                        sonnet-5-5    46,2k
 sonnet-revisor                                       sonnet-5-5     5,1k`,
   "71 changes depois do clear · terminal": `Leva · inline  11m10s
 Painel em módulos  leva fechada · /cpv rodou
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
-━━━━━━━
-escolha o que vai no commit
-[ Alterações 2 ]  [ Histórico ]  [ Árvore ]  [ Worktrees 0 ]
-[ main ▾ ]
-[ Fetch ]  [ Pull ]  [ Push ]  [ Nova branch ]
-Vão no commit 0  +0 -0
-nada escolhido ainda: ponha um arquivo de fora
-Fora do commit 2  +0 -0  [ Pôr todos ]
-[ Pôr ]  [ › velho.txt ]  antes da sessão  +0 -0  N
-[ Pôr ]  [ › docs/novo.md ]  antes da sessão  +0 -0  N`,
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
+━━━
+⎇ main
+[ Commit 2 ]  [ Pull ]  [ Push ]  [ Fetch ]  [ Branch ]  [ Merge ]
+[ Histórico ]  [ Arquivos 2 ]  [ Files ]  [ Worktrees 0 ]
+[ ⎇ Branches 0 ▾ ]  [ ◆ Tags 0 ▾ ]  [ ☁ Remotos 0 ▾ ]
+[ Todas as branches ]
+nenhum commit ainda`,
   "71 changes depois do clear · desktop": `Leva · inline  11m10s
 Painel em módulos  leva fechada · /cpv rodou
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
-━━━━━━━
-escolha o que vai no commit
-[ Alterações 2 ]  [ Histórico ]  [ Árvore ]  [ Worktrees 0 ]
-[ main ▾ ]
-[ Fetch ]  [ Pull ]  [ Push ]  [ Nova branch ]
-Vão no commit 0  +0 -0
-nada escolhido ainda: ponha um arquivo de fora
-Fora do commit 2  +0 -0  [ Pôr todos ]
-[ Pôr ]  [ › velho.txt ]  antes da sessão  +0 -0  N
-[ Pôr ]  [ › docs/novo.md ]  antes da sessão  +0 -0  N`,
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
+━━━
+⎇ main
+[ Commit 2 ]  [ Pull ]  [ Push ]  [ Fetch ]  [ Branch ]  [ Merge ]
+[ Histórico ]  [ Arquivos 2 ]  [ Files ]  [ Worktrees 0 ]
+[ ⎇ Branches 0 ▾ ]  [ ◆ Tags 0 ▾ ]  [ ☁ Remotos 0 ▾ ]
+[ Todas as branches ]
+nenhum commit ainda`,
   "71b arvore depois do clear · terminal": `Leva · inline  11m10s
 Painel em módulos  leva fechada · /cpv rodou
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
-━━━━━━━
-[ Alterações 2 ]  [ Histórico ]  [ Árvore ]  [ Worktrees 0 ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
+━━━
+⎇ main
+[ Commit 2 ]  [ Pull ]  [ Push ]  [ Fetch ]  [ Branch ]  [ Merge ]
+[ Histórico ]  [ Arquivos 2 ]  [ Files ]  [ Worktrees 0 ]
+[ ⎇ Branches 0 ▾ ]  [ ◆ Tags 0 ▾ ]  [ ☁ Remotos 0 ▾ ]
 painel  0 alterados de 7 arquivos  +0 -0
 [ ✓ Só alterados ]
 nenhum arquivo alterado nesta sessão`,
   "71b arvore depois do clear · desktop": `Leva · inline  11m10s
 Painel em módulos  leva fechada · /cpv rodou
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
-━━━━━━━
-[ Alterações 2 ]  [ Histórico ]  [ Árvore ]  [ Worktrees 0 ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
+━━━
+⎇ main
+[ Commit 2 ]  [ Pull ]  [ Push ]  [ Fetch ]  [ Branch ]  [ Merge ]
+[ Histórico ]  [ Arquivos 2 ]  [ Files ]  [ Worktrees 0 ]
+[ ⎇ Branches 0 ▾ ]  [ ◆ Tags 0 ▾ ]  [ ☁ Remotos 0 ▾ ]
 painel  0 alterados de 7 arquivos  +0 -0
 [ ✓ Só alterados ]
 nenhum arquivo alterado nesta sessão`,
   "71a codigo arvore inteira depois do clear · terminal": `Leva · inline  11m10s
 Painel em módulos  leva fechada · /cpv rodou
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
-━━━━━━━
-[ Alterações 2 ]  [ Histórico ]  [ Árvore ]  [ Worktrees 0 ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
+━━━
+⎇ main
+[ Commit 2 ]  [ Pull ]  [ Push ]  [ Fetch ]  [ Branch ]  [ Merge ]
+[ Histórico ]  [ Arquivos 2 ]  [ Files ]  [ Worktrees 0 ]
+[ ⎇ Branches 0 ▾ ]  [ ◆ Tags 0 ▾ ]  [ ☁ Remotos 0 ▾ ]
 painel  0 alterados de 7 arquivos  +0 -0
 [ Só alterados ]
 [   ▾ assets/ ]
@@ -1187,9 +1180,12 @@ painel  0 alterados de 7 arquivos  +0 -0
     velho.txt`,
   "71a codigo arvore inteira depois do clear · desktop": `Leva · inline  11m10s
 Painel em módulos  leva fechada · /cpv rodou
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
-━━━━━━━
-[ Alterações 2 ]  [ Histórico ]  [ Árvore ]  [ Worktrees 0 ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
+━━━
+⎇ main
+[ Commit 2 ]  [ Pull ]  [ Push ]  [ Fetch ]  [ Branch ]  [ Merge ]
+[ Histórico ]  [ Arquivos 2 ]  [ Files ]  [ Worktrees 0 ]
+[ ⎇ Branches 0 ▾ ]  [ ◆ Tags 0 ▾ ]  [ ☁ Remotos 0 ▾ ]
 painel  0 alterados de 7 arquivos  +0 -0
 [ Só alterados ]
 [   ▾ assets/ ]
@@ -1204,14 +1200,14 @@ painel  0 alterados de 7 arquivos  +0 -0
     velho.txt`,
   "72 resumo depois do clear · terminal": `Leva · inline  11m10s
 Painel em módulos  leva fechada · /cpv rodou
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
 ━━━━━━
 Fases
 leva fechada
 ✓ grill 18s  ✓ spec 9s !  ✓ tickets 6s !  ✓ implement 10m36s !  ✓ revisão 9s !  ✓ correções 5s  ✓ qualidade 5s
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
-[ Changes ]  0 arquivos alterados · de 7 no projeto
+[ Git ]  0 arquivos alterados · de 7 no projeto
 [ Uso ]  US$ 2,00 · 324,7k tokens · 92% em cache
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
@@ -1219,14 +1215,14 @@ Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos
 [ Limpar painel ]`,
   "72 resumo depois do clear · desktop": `Leva · inline  11m10s
 Painel em módulos  leva fechada · /cpv rodou
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
 ━━━━━━
 Fases
 leva fechada
 ✓ grill 18s  ✓ spec 9s !  ✓ tickets 6s !  ✓ implement 10m36s !  ✓ revisão 9s !  ✓ correções 5s  ✓ qualidade 5s
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
-[ Changes ]  0 arquivos alterados · de 7 no projeto
+[ Git ]  0 arquivos alterados · de 7 no projeto
 [ Uso ]  US$ 2,00 · 324,7k tokens · 92% em cache
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
@@ -1234,7 +1230,7 @@ Leva anterior · total 30m00s · US$ 0,80 · sub-agents · 1/2 verdes · reparos
 [ Limpar painel ]`,
   "80 limpo · terminal": `Sessão
 painel
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━
 T U D O   Q U I E T O   P O R   A Q U I
           Z
@@ -1245,7 +1241,7 @@ T U D O   Q U I E T O   P O R   A Q U I
   ▘▘ ▝▝    `,
   "80 limpo · desktop": `Sessão
 painel
-[ Resumo ]  [ Grill ]  [ Execução ]  [ Changes ]  [ Uso ]
+[ Resumo ]  [ Grill ]  [ Execução ]  [ Git ]  [ Uso ]
 ━━━━━━
 T U D O   Q U I E T O   P O R   A Q U I
           Z
