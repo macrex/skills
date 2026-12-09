@@ -544,7 +544,10 @@ const aVista = async ($: EngineInterface, ctx: Contexto) => Boolean(ctx.herdr?.v
 async function refazer($: EngineInterface, ctx: Contexto, aba: Aba) {
   if (aba !== 'codigo' && !(await aVista($, ctx))) return
   await atualizarCodigo($)
-  await lerArvore($)
+  // a arvore do projeto (um git ls-files a cada refazer) so serve a leva em curso, que trava a aba Git
+  // nela: a Files esta desativada (ver o vistaDe em visao.ts); para voltar, leia-a sempre
+  const leva = await read($, LEVA)
+  if (leva && !leva.fechada) await lerArvore($)
   await lerGit($)
 }
 
@@ -758,9 +761,23 @@ async function noChanges($: EngineInterface, ctx: Contexto, key: string, texto?:
       const r = await $.ui.copy({ text: arg, surface: press?.surface }).catch(() => ({ isCopied: false }))
       return $.ui.toast(r.isCopied ? 'Caminho copiado' : `Não deu para copiar ${arg}`)
     }
+    // a worktree com alteracoes por commitar sai com o --force, e o dialogo diz quantas se perdem
     case 'wt-remover': {
-      const resposta = await $.ui.ask(`Remover a worktree ${arg}? A pasta sai do disco; o branch dela fica.`, ['Remover', 'Manter']).catch(() => '')
-      if (resposta === 'Remover' && (await refazerDepois(['worktree', 'remove', arg], `Não deu para remover ${arg}`))) $.ui.toast('Worktree removida')
+      const sujos = g.worktrees?.find(w => w.caminho === arg)?.sujos ?? 0
+      const perde = sujos > 0 ? ` As ${sujos} ${sujos === 1 ? 'alteração por commitar' : 'alterações por commitar'} dela se perdem; a pasta sai do disco e o branch dela fica.` : ' A pasta sai do disco; o branch dela fica.'
+      const resposta = await $.ui.ask(`Remover a worktree ${arg}?${perde}`, ['Remover', 'Manter']).catch(() => '')
+      if (resposta === 'Remover' && (await refazerDepois(['worktree', 'remove', ...(sujos > 0 ? ['--force'] : []), arg], `Não deu para remover ${arg}`))) $.ui.toast('Worktree removida')
+      return
+    }
+    // o Checkout de uma worktree traz o branch dela: o git nao deixa o mesmo branch em duas worktrees,
+    // entao ela sai do disco (o branch fica) e a da sessao faz o checkout dele
+    case 'wt-checkout': {
+      const branch = g.worktrees?.find(w => w.caminho === arg)?.branch
+      if (!branch) return
+      const aqui = nomeDa(g.raiz)
+      const resposta = await $.ui.ask(`Trazer ${branch} para ${aqui}? A worktree ${arg} sai do disco (o branch fica), e ${aqui} faz o checkout dele.`, ['Trazer', 'Manter']).catch(() => '')
+      if (resposta !== 'Trazer' || !(await rodar(['worktree', 'remove', arg], `Não deu para remover ${arg}`))) return
+      await naBarra('checkout', ['switch', branch], 'Checkout feito', `${branch} é a branch atual agora`, `Não deu para fazer o checkout de ${branch}`)
       return
     }
     case 'wt-prune':

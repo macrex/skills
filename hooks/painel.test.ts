@@ -130,6 +130,9 @@ async function naArvore(ui: { press: (p: { key: string }) => Promise<unknown>; f
 }
 
 const TICKETS = [{ id: '01', titulo: 'Mod do painel' }, { id: '02', titulo: 'Ferramenta faz_marco' }]
+// A Files (a arvore fora da leva) esta desativada, a pedido do usuario: os testes dela nao rodam, mas
+// seguem conferidos pelo tsc. Para religa-los com ela: const testeDaFiles = test
+const testeDaFiles = (..._: Parameters<typeof test>) => {}
 
 describe('painel da leva', () => {
   test('o marco tickets reenviado no meio da leva, com tickets novos, guarda o estado e o tempo dos que ja andaram', async ($, on) => {
@@ -4418,7 +4421,7 @@ describe('painel da leva', () => {
     expect(avisos()).toBe(2)
   })
 
-  test('a aba Codigo abre mostrando o que a sessao mudou desde o inicio: o topo com o repositorio, alterados de total e as linhas, o So alterados ligado e um diff aberto por vez, embaixo do arquivo', async ($, on) => {
+  testeDaFiles('a aba Codigo abre mostrando o que a sessao mudou desde o inicio: o topo com o repositorio, alterados de total e as linhas, o So alterados ligado e um diff aberto por vez, embaixo do arquivo', async ($, on) => {
     const { sessao } = mundo($, on)
     // o git do repositorio: o velho.txt ja estava solto no inicio e fica fora dos alterados
     const git = {
@@ -4547,7 +4550,7 @@ describe('painel da leva', () => {
   const marcasDe = async (ui: { findAll: (m: object) => Promise<{ text: string; props: Record<string, unknown> }[]> }) =>
     (await ui.findAll({ type: 'Text', text: /^[NM✓]$/ })).map(m => [m.text, m.props.color])
 
-  test('a aba Codigo mostra a arvore do projeto e abre e fecha as pastas; o arquivo sem mudanca e so texto, o novo leva a marca N e o alterado a M', async ($, on) => {
+  testeDaFiles('a aba Codigo mostra a arvore do projeto e abre e fecha as pastas; o arquivo sem mudanca e so texto, o novo leva a marca N e o alterado a M', async ($, on) => {
     const { sessao } = mundo($, on)
     const { git } = repo(on)
     await sessao()
@@ -4587,7 +4590,7 @@ describe('painel da leva', () => {
     expect(await ui.find({ text: /register\.js/ })).toBeUndefined()
   })
 
-  test('o arquivo alterado leva a marca M em amarelo e o novo a N em verde, a direita; a pasta fechada com algum deles leva o ponto', async ($, on) => {
+  testeDaFiles('o arquivo alterado leva a marca M em amarelo e o novo a N em verde, a direita; a pasta fechada com algum deles leva o ponto', async ($, on) => {
     const { sessao } = mundo($, on)
     const { git } = repo(on)
     git.mudados = ['hooks/register.js']
@@ -4606,7 +4609,7 @@ describe('painel da leva', () => {
     expect(await corDe(ui, /painel\.test\.ts$/)).toBe(COR.igual)
   })
 
-  test('no So alterados, as pastas vem abertas, e o clique nelas fecha e abre de novo; a fechada leva o ponto, e a arvore inteira guarda as suas', async ($, on) => {
+  testeDaFiles('no So alterados, as pastas vem abertas, e o clique nelas fecha e abre de novo; a fechada leva o ponto, e a arvore inteira guarda as suas', async ($, on) => {
     const { sessao } = mundo($, on)
     const { git } = repo(on)
     git.mudados = ['hooks/register.js']
@@ -4624,7 +4627,7 @@ describe('painel da leva', () => {
     expect(await quadro(ui)).toMatch(/\n\[ Só alterados \]\n\[ {3}▸ hooks\/ \] {2}•\n/)
   })
 
-  test('o clique no nome do arquivo alterado abre embaixo o diff dele, e a barra de acao fala dele; as linhas e a marca N ou M ficam a direita; abrir outro fecha o anterior; o arquivo sem mudanca nao abre nada', async ($, on) => {
+  testeDaFiles('o clique no nome do arquivo alterado abre embaixo o diff dele, e a barra de acao fala dele; as linhas e a marca N ou M ficam a direita; abrir outro fecha o anterior; o arquivo sem mudanca nao abre nada', async ($, on) => {
     const { sessao } = mundo($, on)
     const { git } = repo(on)
     git.mudados = ['hooks/register.js']
@@ -4672,7 +4675,7 @@ describe('painel da leva', () => {
     expect(await ui.find({ type: 'Button', text: /Copiar diff|Descartar/ })).toBeUndefined()
   })
 
-  test('na raiz da arvore, o nome do arquivo com diff alinha com o do irmao sem diff', async ($, on) => {
+  testeDaFiles('na raiz da arvore, o nome do arquivo com diff alinha com o do irmao sem diff', async ($, on) => {
     const { sessao } = mundo($, on)
     const { git } = repo(on)
     git.mudados = ['README.md']
@@ -4687,7 +4690,7 @@ describe('painel da leva', () => {
     expect(await ui.find({ type: 'Text', text: /^ {2}$/ })).toBeDefined()
   })
 
-  test('o arquivo com o diff aberto tem o Copiar diff e o Descartar na barra de acao, so na aba Codigo; o Descartar confirma e volta o arquivo a base da sessao', async ($, on) => {
+  testeDaFiles('o arquivo com o diff aberto tem o Copiar diff e o Descartar na barra de acao, so na aba Codigo; o Descartar confirma e volta o arquivo a base da sessao', async ($, on) => {
     const { sessao, toasts } = mundo($, on)
     const { git } = repo(on)
     git.mudados = ['hooks/register.js']
@@ -4797,7 +4800,7 @@ describe('painel da leva', () => {
     expect(await ui.find({ type: 'Button', text: /^Git 1$/ })).toBeDefined()
   })
 
-  test('o Copiar diff de um arquivo CRLF leva o patch cru, com o \\r que o git apply pede; o diff desenhado segue sem ele', async ($, on) => {
+  testeDaFiles('o Copiar diff de um arquivo CRLF leva o patch cru, com o \\r que o git apply pede; o diff desenhado segue sem ele', async ($, on) => {
     const { sessao } = mundo($, on)
     const { git } = repo(on)
     git.rastreados = [...git.rastreados, 'win.txt']
@@ -4814,7 +4817,7 @@ describe('painel da leva', () => {
     expect(copias).toEqual([git.diff])
   })
 
-  test('o arquivo binario alterado abre sem diff de texto, com o aviso no lugar dele', async ($, on) => {
+  testeDaFiles('o arquivo binario alterado abre sem diff de texto, com o aviso no lugar dele', async ($, on) => {
     const { sessao } = mundo($, on)
     const { git } = repo(on)
     git.rastreados = [...git.rastreados, 'logo.png']
@@ -4828,7 +4831,7 @@ describe('painel da leva', () => {
     expect(await ui.find({ type: 'Code' })).toBeUndefined()
   })
 
-  test('o arquivo que a sessao apagou saiu do projeto, mas tem diff: o So alterados e a arvore inteira o listam, e o diff dele abre', async ($, on) => {
+  testeDaFiles('o arquivo que a sessao apagou saiu do projeto, mas tem diff: o So alterados e a arvore inteira o listam, e o diff dele abre', async ($, on) => {
     const { sessao } = mundo($, on)
     const { git } = repo(on)
     git.apagados = ['README.md']
@@ -4845,7 +4848,7 @@ describe('painel da leva', () => {
     expect(await quadro(ui)).toMatch(/\na {2}1 alterado de 4 arquivos {2}\+0 -1\n[\s\S]*\n {4}\[ ⌄ README\.md \] {2}\+0 -1 {2}M\n@@ -1,1 \+0,0 @@\n-a\n {4}velho\.txt$/)
   })
 
-  test('o filtro da aba Codigo casa trecho do caminho sem diferenciar maiusculas e, vazio, volta a arvore', async ($, on) => {
+  testeDaFiles('o filtro da aba Codigo casa trecho do caminho sem diferenciar maiusculas e, vazio, volta a arvore', async ($, on) => {
     const { sessao } = mundo($, on)
     const { git } = repo(on)
     git.mudados = ['hooks/register.js']
@@ -4868,13 +4871,13 @@ describe('painel da leva', () => {
     expect(await quadro(ui)).toBe(arvore)
   })
 
-  test('a aba Codigo fora de um repositorio git diz que nao ha com o que comparar, sem o topo, o filtro nem a arvore', async ($, on) => {
+  testeDaFiles('a aba Codigo fora de um repositorio git diz que nao ha com o que comparar, sem o topo, o filtro nem a arvore', async ($, on) => {
     const { sessao } = mundo($, on)
     on('process.run', () => ({ value: { exitCode: 128, stdout: '', stderr: 'fatal: not a git repository', isStdoutTruncated: false, isStderrTruncated: false } }))
     await sessao()
     const ui = await $.ui.mount(PANE)
     await naArvore(ui)
-    expect(await quadro(ui)).toMatch(/\n━+\n\[ Histórico \] {2}\[ Arquivos \] {2}\[ Files \] {2}\[ Worktrees 0 \]\na sessão não está num repositório git, ou o git não rodou: não há com o que comparar$/)
+    expect(await quadro(ui)).toMatch(/\n━+\n\[ History \] {2}\[ File Status \] {2}\[ Files \] {2}\[ Worktrees 0 \]\na sessão não está num repositório git, ou o git não rodou: não há com o que comparar$/)
     expect(await ui.find({ type: 'Input' })).toBeUndefined()
   })
 
@@ -4888,7 +4891,7 @@ describe('painel da leva', () => {
     expect(await ui.find({ type: 'Text', text: /o git não rodou/ })).toBeDefined()
   })
 
-  test('o /clear guarda a aba Codigo com as pastas abertas', async ($, on) => {
+  testeDaFiles('o /clear guarda a aba Codigo com as pastas abertas', async ($, on) => {
     const novaSessao = estadoPorSessao(on)
     const { sessao, clear } = mundo($, on)
     repo(on)
@@ -4972,13 +4975,13 @@ describe('painel da leva', () => {
     await ui.press({ key: 'aba:codigo' })
     let q = await quadro(ui)
     // de inicio, o Historico; o selo do Commit conta os por commitar e o do Push os por enviar
-    expect(q).toMatch(/\n⎇ main {2}origin\/main {2}↑1 ↓0\n\[ Commit 3 \] {2}\[ Pull \] {2}\[ Push 1 \] {2}\[ Fetch \] {2}\[ Branch \] {2}\[ Merge \]\n\[ Histórico ↑1 \] {2}\[ Arquivos 3 \] {2}\[ Files \] {2}\[ Worktrees 0 \]\n\[ ⎇ Branches 2 ▾ \] {2}\[ ◆ Tags 1 ▾ \] {2}\[ ☁ Remotos 1 ▾ \]\n/)
+    expect(q).toMatch(/\n⎇ main {2}origin\/main {2}↑1 ↓0\n\[ Commit 3 \] {2}\[ Pull \] {2}\[ Push 1 \] {2}\[ Fetch \] {2}\[ Branch \] {2}\[ Merge \]\n\[ History ↑1 \] {2}\[ File Status 3 \] {2}\[ Worktrees 0 \]\n\[ ⎇ Branches 2 ▾ \] {2}\[ ◆ Tags 1 ▾ \] {2}\[ ☁ Remotes 1 ▾ \]\n/)
     await ui.press({ key: 'changes:ir-commit' })
     await ui.redraw()
     q = await quadro(ui)
     expect(q).toMatch(/\n━+\n\[ Escrever com IA \] {2}\[ \(squash\) Emendar o último commit \] {2}\[ Push logo em seguida para origin\/main \] {2}escreva a mensagem do commit\n/)
-    expect(q).toMatch(/\nNo commit 1 {2}\+3 -1 {2}\[ Tirar todos \]\n\[ Tirar \] {2}\[ › hooks\/a\.ts \] {2}\+3 -1 {2}M {2}\[ Descartar \]\n/)
-    expect(q).toMatch(/\nFora do commit 2 {2}\+7 -0 {2}\[ Pôr todos \]\n\[ Pôr \] {2}\[ › README\.md \] {2}\+2 -0 {2}M {2}\[ Descartar \]\n\[ Pôr \] {2}\[ › novo\.md \] {2}\+5 -0 {2}N {2}\[ Descartar \]$/)
+    expect(q).toMatch(/\nNo commit 1 {2}\+3 -1 {2}\[ Remove all \]\n\[ Tirar \] {2}\[ › hooks\/a\.ts \] {2}\+3 -1 {2}M {2}\[ Descartar \]\n/)
+    expect(q).toMatch(/\nFora do commit 2 {2}\+7 -0 {2}\[ Add all \]\n\[ Pôr \] {2}\[ › README\.md \] {2}\+2 -0 {2}M {2}\[ Descartar \]\n\[ Pôr \] {2}\[ › novo\.md \] {2}\+5 -0 {2}N {2}\[ Descartar \]$/)
     expect(await ui.find({ type: 'Input', key: 'changes:mensagem' })).toBeDefined()
   })
 
@@ -4990,29 +4993,38 @@ describe('painel da leva', () => {
     g.sujos['D:/ws/a/.claude/worktrees/t1'] = ['x.ts', 'y.ts']
     let copiado = ''
     on('ui.copy', ($, e) => { copiado = e.text; return { value: { isCopied: true } } })
-    on('tool.call', { tool: 'AskUserQuestion' }, ($, e) => ({ result: { questions: e.questions, answers: { [e.questions[0].question]: 'Remover' } } }) as never)
+    const perguntas: string[] = []
+    on('tool.call', { tool: 'AskUserQuestion' }, ($, e) => { perguntas.push(e.questions[0].question); return { result: { questions: e.questions, answers: { [e.questions[0].question]: e.questions[0].question.startsWith('Trazer') ? 'Trazer' : 'Remover' } } } as never })
     await sessao()
     const ui = await $.ui.mount(PANE)
     await ui.press({ key: 'aba:codigo' })
     await ui.redraw()
-    expect(await quadro(ui)).toMatch(/\n\[ Histórico ↑1 \] {2}\[ Arquivos 3 \] {2}\[ Files \] {2}\[ Worktrees 3 \]\n/)
+    expect(await quadro(ui)).toMatch(/\n\[ History ↑1 \] {2}\[ File Status 3 \] {2}\[ Worktrees 3 \]\n/)
 
     await ui.press({ key: 'changes:vista:worktrees' })
     await ui.redraw()
     const q = await quadro(ui)
     expect(q).toMatch(/\n4 worktrees deste repositório\n✓ principal {2}main {2}3 alterados\nD:\/ws\/a\n\[ Copiar caminho \]\n/)
-    expect(q).toMatch(/\nt1 {2}leva\/t1 {2}2 alterados\nD:\/ws\/a\/\.claude\/worktrees\/t1\n\[ Copiar caminho \]\n/)
-    expect(q).toMatch(/\nt2 {2}leva\/t2 {2}limpa\nD:\/ws\/a\/\.claude\/worktrees\/t2\n\[ Copiar caminho \] {2}\[ Remover \]\n/)
+    expect(q).toMatch(/\nt1 {2}leva\/t1 {2}2 alterados\nD:\/ws\/a\/\.claude\/worktrees\/t1\n\[ Copiar caminho \] {2}\[ Remover \]\n/)
+    expect(q).toMatch(/\nt2 {2}leva\/t2 {2}limpa\nD:\/ws\/a\/\.claude\/worktrees\/t2\n\[ Copiar caminho \] {2}\[ Checkout de leva\/t2 \] {2}\[ Remover \]\n/)
     expect(q).toMatch(/\nt0 {2}HEAD destacado {2}a pasta saiu do disco\nD:\/ws\/a\/\.claude\/worktrees\/t0\n\[ Copiar caminho \] {2}\[ Limpar registro \]/)
     // nas Worktrees, a barra nao pede commit
     expect(await ui.find({ type: 'Input', key: 'changes:mensagem' })).toBeUndefined()
 
     await ui.press({ key: 'changes:wt-copiar:D:/ws/a/.claude/worktrees/t1' })
     await ui.press({ key: 'changes:wt-remover:D:/ws/a/.claude/worktrees/t2' })
+    // a com alteracoes sai com o --force, e o dialogo diz quantas se perdem
+    await ui.press({ key: 'changes:wt-remover:D:/ws/a/.claude/worktrees/t1' })
     await ui.press({ key: 'changes:wt-prune' })
     expect(copiado).toBe('D:/ws/a/.claude/worktrees/t1')
-    expect(g.rodados).toEqual(['worktree remove D:/ws/a/.claude/worktrees/t2', 'worktree prune'])
-    expect(toasts).toEqual(['Caminho copiado', 'Worktree removida', 'Registro das worktrees sumidas limpo'])
+    expect(g.rodados).toEqual(['worktree remove D:/ws/a/.claude/worktrees/t2', 'worktree remove --force D:/ws/a/.claude/worktrees/t1', 'worktree prune'])
+    expect(perguntas[1]).toBe('Remover a worktree D:/ws/a/.claude/worktrees/t1? As 2 alterações por commitar dela se perdem; a pasta sai do disco e o branch dela fica.')
+    expect(toasts).toEqual(['Caminho copiado', 'Worktree removida', 'Worktree removida', 'Registro das worktrees sumidas limpo'])
+    // o Checkout traz o branch da worktree: ela sai do disco e a da sessao faz o checkout dele
+    await ui.press({ key: 'changes:wt-checkout:D:/ws/a/.claude/worktrees/t2' })
+    expect(perguntas.at(-1)).toBe('Trazer leva/t2 para a? A worktree D:/ws/a/.claude/worktrees/t2 sai do disco (o branch fica), e a faz o checkout dele.')
+    expect(g.rodados.slice(-2)).toEqual(['worktree remove D:/ws/a/.claude/worktrees/t2', 'switch leva/t2'])
+    expect(await quadro(ui)).toMatch(/\nCheckout feito\nleva\/t2 é a branch atual agora\n/)
   })
 
   test('a aba Git roda o git na raiz: por e tirar do commit, a mensagem pela IA, o Commit, o (squash) Emendar e o Push logo em seguida, o Descartar e o Desfazer', async ($, on) => {
@@ -5203,7 +5215,7 @@ describe('painel da leva', () => {
   // o diff do register.js com uma linha trocada
   const REGISTER =['diff --git a/hooks/register.js b/hooks/register.js', '--- a/hooks/register.js', '+++ b/hooks/register.js', '@@ -10,1 +10,1 @@', '-const b = 2', '+const b = 3', ''].join('\n')
 
-  test('sem escolha, o So alterados liga sozinho quando a sessao muda um arquivo; a escolha do usuario e da sessao e atravessa o /clear e o /resume, com o diff aberto', async ($, on) => {
+  testeDaFiles('sem escolha, o So alterados liga sozinho quando a sessao muda um arquivo; a escolha do usuario e da sessao e atravessa o /clear e o /resume, com o diff aberto', async ($, on) => {
     const novaSessao = estadoPorSessao(on)
     const { sessao, clear } = mundo($, on)
     const { git } = repo(on)
@@ -5253,7 +5265,7 @@ describe('painel da leva', () => {
     expect(await quadro(ui)).toMatch(/\na {2}0 alterados de 5 arquivos {2}\+0 -0\n\[ ✓ Só alterados \]\nnenhum arquivo alterado nesta sessão$/)
   })
 
-  test('o /clear depois do commit tira a base de novo: a aba Codigo volta limpa', async ($, on) => {
+  testeDaFiles('o /clear depois do commit tira a base de novo: a aba Codigo volta limpa', async ($, on) => {
     const novaSessao = estadoPorSessao(on)
     const { sessao, clear } = mundo($, on)
     // antes do commit, a base abc123 e o register.js mudado; depois, o tree limpo no HEAD def456
@@ -5300,7 +5312,7 @@ describe('painel da leva', () => {
     expect(await quadro(ui)).toMatch(/\n\[ ✓ Só alterados \]\nnenhum arquivo alterado nesta sessão$/)
   })
 
-  test('o commit sem /clear: o arquivo que a sessao mudou e ja commitou leva a marca ✓ verde no lugar do M, o topo conta os commitados e o selo da aba conta so o que falta commitar', async ($, on) => {
+  testeDaFiles('o commit sem /clear: o arquivo que a sessao mudou e ja commitou leva a marca ✓ verde no lugar do M, o topo conta os commitados e o selo da aba conta so o que falta commitar', async ($, on) => {
     const { sessao } = mundo($, on)
     // a sessao comeca no HEAD aaa111 com o register.js por commitar; o commit leva o HEAD a bbb222 e limpa o status
     let commitado = false

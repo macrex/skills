@@ -126,7 +126,7 @@ export function abaChanges(p: Primitivas, c: Changes, acoes: Acoes) {
       { flexDirection: 'column', marginTop: 1 },
       h(Box, { columnGap: 2, flexWrap: 'wrap' }, h(Text, { color: w.atual ? VERDE : TEXTO, bold: true }, `${w.atual ? '✓ ' : ''}${w.nome}`), apagado(w.branch), w.estado && h(Text, { color: w.sumida ? VERMELHO : w.estado === 'limpa' ? APAGADO : AMARELO }, w.estado)),
       apagado(w.caminho),
-      h(Box, { columnGap: 2, flexWrap: 'wrap' }, doChanges(w.copiar), w.remover && doChanges(w.remover), w.limpar && doChanges(w.limpar)),
+      h(Box, { columnGap: 2, flexWrap: 'wrap' }, doChanges(w.copiar), w.checkout && doChanges(w.checkout), w.remover && doChanges(w.remover), w.limpar && doChanges(w.limpar)),
     )
   const worktrees = c.vista === 'worktrees' && c.worktrees.length > 0 ? [cartao(`${c.worktrees.length} ${c.worktrees.length === 1 ? 'worktree' : 'worktrees'} deste repositório`, ...c.worktrees.map(worktree))] : []
   return tela(barra, vistasDe(c.vistas), refs, ...lista, ...secoes, c.commit && doDetalhe(c.commit), ...worktrees, c.vazio && cartao(null, apagado(c.vazio)))

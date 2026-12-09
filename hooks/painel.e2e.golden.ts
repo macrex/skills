@@ -1122,8 +1122,8 @@ Painel em módulos  leva fechada · /cpv rodou
 ━━━
 ⎇ main
 [ Commit 2 ]  [ Pull ]  [ Push ]  [ Fetch ]  [ Branch ]  [ Merge ]
-[ Histórico ]  [ Arquivos 2 ]  [ Files ]  [ Worktrees 0 ]
-[ ⎇ Branches 0 ▾ ]  [ ◆ Tags 0 ▾ ]  [ ☁ Remotos 0 ▾ ]
+[ History ]  [ File Status 2 ]  [ Worktrees 0 ]
+[ ⎇ Branches 0 ▾ ]  [ ◆ Tags 0 ▾ ]  [ ☁ Remotes 0 ▾ ]
 [ Todas as branches ]
 nenhum commit ainda`,
   "71 changes depois do clear · desktop": `Leva · inline  11m10s
@@ -1132,72 +1132,10 @@ Painel em módulos  leva fechada · /cpv rodou
 ━━━
 ⎇ main
 [ Commit 2 ]  [ Pull ]  [ Push ]  [ Fetch ]  [ Branch ]  [ Merge ]
-[ Histórico ]  [ Arquivos 2 ]  [ Files ]  [ Worktrees 0 ]
-[ ⎇ Branches 0 ▾ ]  [ ◆ Tags 0 ▾ ]  [ ☁ Remotos 0 ▾ ]
+[ History ]  [ File Status 2 ]  [ Worktrees 0 ]
+[ ⎇ Branches 0 ▾ ]  [ ◆ Tags 0 ▾ ]  [ ☁ Remotes 0 ▾ ]
 [ Todas as branches ]
 nenhum commit ainda`,
-  "71b arvore depois do clear · terminal": `Leva · inline  11m10s
-Painel em módulos  leva fechada · /cpv rodou
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
-━━━
-⎇ main
-[ Commit 2 ]  [ Pull ]  [ Push ]  [ Fetch ]  [ Branch ]  [ Merge ]
-[ Histórico ]  [ Arquivos 2 ]  [ Files ]  [ Worktrees 0 ]
-[ ⎇ Branches 0 ▾ ]  [ ◆ Tags 0 ▾ ]  [ ☁ Remotos 0 ▾ ]
-painel  0 alterados de 7 arquivos  +0 -0
-[ ✓ Só alterados ]
-nenhum arquivo alterado nesta sessão`,
-  "71b arvore depois do clear · desktop": `Leva · inline  11m10s
-Painel em módulos  leva fechada · /cpv rodou
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
-━━━
-⎇ main
-[ Commit 2 ]  [ Pull ]  [ Push ]  [ Fetch ]  [ Branch ]  [ Merge ]
-[ Histórico ]  [ Arquivos 2 ]  [ Files ]  [ Worktrees 0 ]
-[ ⎇ Branches 0 ▾ ]  [ ◆ Tags 0 ▾ ]  [ ☁ Remotos 0 ▾ ]
-painel  0 alterados de 7 arquivos  +0 -0
-[ ✓ Só alterados ]
-nenhum arquivo alterado nesta sessão`,
-  "71a codigo arvore inteira depois do clear · terminal": `Leva · inline  11m10s
-Painel em módulos  leva fechada · /cpv rodou
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
-━━━
-⎇ main
-[ Commit 2 ]  [ Pull ]  [ Push ]  [ Fetch ]  [ Branch ]  [ Merge ]
-[ Histórico ]  [ Arquivos 2 ]  [ Files ]  [ Worktrees 0 ]
-[ ⎇ Branches 0 ▾ ]  [ ◆ Tags 0 ▾ ]  [ ☁ Remotos 0 ▾ ]
-painel  0 alterados de 7 arquivos  +0 -0
-[ Só alterados ]
-[   ▾ assets/ ]
-      logo.png
-[   ▾ docs/ ]
-      novo.md
-[   ▾ hooks/ ]
-      painel.test.ts
-      register.js
-[   ▸ skills/ ]
-    README.md
-    velho.txt`,
-  "71a codigo arvore inteira depois do clear · desktop": `Leva · inline  11m10s
-Painel em módulos  leva fechada · /cpv rodou
-[ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
-━━━
-⎇ main
-[ Commit 2 ]  [ Pull ]  [ Push ]  [ Fetch ]  [ Branch ]  [ Merge ]
-[ Histórico ]  [ Arquivos 2 ]  [ Files ]  [ Worktrees 0 ]
-[ ⎇ Branches 0 ▾ ]  [ ◆ Tags 0 ▾ ]  [ ☁ Remotos 0 ▾ ]
-painel  0 alterados de 7 arquivos  +0 -0
-[ Só alterados ]
-[   ▾ assets/ ]
-      logo.png
-[   ▾ docs/ ]
-      novo.md
-[   ▾ hooks/ ]
-      painel.test.ts
-      register.js
-[   ▸ skills/ ]
-    README.md
-    velho.txt`,
   "72 resumo depois do clear · terminal": `Leva · inline  11m10s
 Painel em módulos  leva fechada · /cpv rodou
 [ Resumo ]  [ Grill ]  [ Execução 3/3 ]  [ Git ]  [ Uso ]
@@ -1207,7 +1145,7 @@ leva fechada
 ✓ grill 18s  ✓ spec 9s !  ✓ tickets 6s !  ✓ implement 10m36s !  ✓ revisão 9s !  ✓ correções 5s  ✓ qualidade 5s
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
-[ Git ]  0 arquivos alterados · de 7 no projeto
+[ Git ]  0 arquivos alterados
 [ Uso ]  US$ 2,00 · 324,7k tokens · 92% em cache
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet
@@ -1222,7 +1160,7 @@ leva fechada
 ✓ grill 18s  ✓ spec 9s !  ✓ tickets 6s !  ✓ implement 10m36s !  ✓ revisão 9s !  ✓ correções 5s  ✓ qualidade 5s
 [ Grill ]  4/4 respondidas · concluído em 18s
 [ Execução ]  3/3 tickets verdes ■■■
-[ Git ]  0 arquivos alterados · de 7 no projeto
+[ Git ]  0 arquivos alterados
 [ Uso ]  US$ 2,00 · 324,7k tokens · 92% em cache
 Histórico
 Painel em módulos · total 11m10s · US$ 2,00 · inline · 3/3 verdes · reparos 1 · claude-opus-5-5 · claude-sonnet-5-5 · haiku · sonnet

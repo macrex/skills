@@ -584,15 +584,16 @@ describe('painel da leva, de ponta a ponta', () => {
     // 7. O /clear depois do /cpv: a aba, o uso e os agentes voltam; o diff recomeca na base nova
     await clear()
     await pane('70 uso depois do clear')
-    // a leva fechada destrava o Changes: ele abre nas Alteracoes, e a Arvore guarda o diff da sessao
+    // a leva fechada destrava a aba Git: ela abre no Historico
     await apertar('aba:codigo')
     await pane('71 changes depois do clear')
-    await apertar('changes:vista:arvore')
-    await pane('71b arvore depois do clear')
-    // o So alterados ligado a mao atravessou o /clear; desligado, a arvore inteira volta com as
-    // pastas abertas de antes
-    await apertar('arvore:alterados')
-    await pane('71a codigo arvore inteira depois do clear')
+    // a Files esta desativada, a pedido do usuario (ver o vistaDe em visao.ts); com ela de volta, voltam
+    // os dois quadros dela: o So alterados ligado a mao atravessou o /clear, e desligado, a arvore
+    // inteira volta com as pastas abertas de antes
+    // await apertar('changes:vista:arvore')
+    // await pane('71b arvore depois do clear')
+    // await apertar('arvore:alterados')
+    // await pane('71a codigo arvore inteira depois do clear')
     await apertar('aba:resumo')
     await pane('72 resumo depois do clear')
 

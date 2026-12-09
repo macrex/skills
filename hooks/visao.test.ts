@@ -101,8 +101,9 @@ describe('visao do painel', () => {
     const aguardando = { ...grill, fora: undefined, documento: undefined, linha: undefined, perguntas: [{ id: 'p', tema: 'T', pergunta: 'Q?' }] }
     const alerta = { permissao: { ferramenta: 'Bash' } }
     const tipo = (e: Partial<EntradaDaVisao>) => visao(com({ agentes: quietos, leva: fechada, ...e })).barra?.tipo
-    expect(tipo({ aba: 'codigo', vistaChanges: 'arvore', aberto: 'hooks/painel/estado.ts', grill: prompt, ...alerta })).toBe('diff')
-    expect(tipo({ aba: 'codigo', vistaChanges: 'arvore', grill: prompt, ...alerta })).toBe('alerta')
+    // o diff aberto na arvore, que so a leva em curso mostra (a Files esta desativada)
+    expect(tipo({ aba: 'codigo', leva, aberto: 'hooks/painel/estado.ts', grill: prompt, ...alerta })).toBe('diff')
+    expect(tipo({ aba: 'codigo', leva, grill: prompt, ...alerta })).toBe('alerta')
     expect(tipo({ grill: prompt, ...alerta })).toBe('prompt')
     expect(tipo({ grill: aguardando, ...alerta })).toBe('grill')
     expect(tipo({ ...alerta })).toBe('alerta')
@@ -507,9 +508,8 @@ describe('visao do painel', () => {
     expect(v.abas.find(a => a.id === 'codigo')).toEqual({ id: 'codigo', nome: 'Git', key: 'aba:codigo', selo: '6' })
     const c = v.corpo as Changes
     expect(c.vistas).toEqual([
-      { key: 'changes:vista:historico', rotulo: 'Histórico', ligada: false, selo: '↑2' },
-      { key: 'changes:vista:arquivos', rotulo: 'Arquivos', ligada: true, selo: '6' },
-      { key: 'changes:vista:arvore', rotulo: 'Files', ligada: false },
+      { key: 'changes:vista:historico', rotulo: 'History', ligada: false, selo: '↑2' },
+      { key: 'changes:vista:arquivos', rotulo: 'File Status', ligada: true, selo: '6' },
       // sempre, com as worktrees alem da principal: 0 sem nenhuma
       { key: 'changes:vista:worktrees', rotulo: 'Worktrees', ligada: false, selo: '0' },
     ])
@@ -526,7 +526,7 @@ describe('visao do painel', () => {
     expect(c.branch!.grupos).toEqual([
       { key: 'changes:grupo:branches', rotulo: '⎇ Branches', n: 3, aberto: false },
       { key: 'changes:grupo:tags', rotulo: '◆ Tags', n: 2, aberto: false },
-      { key: 'changes:grupo:remotos', rotulo: '☁ Remotos', n: 3, aberto: false },
+      { key: 'changes:grupo:remotos', rotulo: '☁ Remotes', n: 3, aberto: false },
     ])
     expect(c.commits).toEqual([])
     expect(c.secoes.map(s => [s.titulo, s.n, s.mais, s.menos, s.todos?.key])).toEqual([
@@ -552,12 +552,17 @@ describe('visao do painel', () => {
     const v = visao(e)
     const c = v.corpo as Changes
     expect(c.vistas.at(-1)).toEqual({ key: 'changes:vista:worktrees', rotulo: 'Worktrees', ligada: true, selo: '3' })
-    expect(c.worktrees.map(w => [w.nome, w.estado, w.atual, Boolean(w.remover), Boolean(w.limpar)])).toEqual([
-      ['principal', 'limpa', false, false, false],
-      ['leva-t1', '2 alterados', true, false, false],
-      ['leva-t2', 'limpa', false, true, false],
-      ['leva-t0', 'a pasta saiu do disco', false, false, true],
+    // o Checkout so na limpa com branch; o Remover em toda que nao e a principal, a da sessao nem a sumida
+    expect(c.worktrees.map(w => [w.nome, w.estado, w.atual, w.checkout?.rotulo, Boolean(w.remover), Boolean(w.limpar)])).toEqual([
+      ['principal', 'limpa', false, undefined, false, false],
+      ['leva-t1', '2 alterados', true, undefined, false, false],
+      ['leva-t2', 'limpa', false, 'Checkout de leva/t2-changes', true, false],
+      ['leva-t0', 'a pasta saiu do disco', false, undefined, false, true],
     ])
+    expect(c.worktrees[2]!.checkout?.key).toBe('changes:wt-checkout:D:/ws/skills-publico/.claude/worktrees/leva-t2')
+    // a com alteracoes que nao e a da sessao tambem se remove, e nao faz checkout
+    const suja = (visao({ ...e, git: { ...e.git!, worktrees: e.git!.worktrees!.map(w => (w.branch === 'leva/t2-changes' ? { ...w, sujos: 3 } : w)) } }).corpo as Changes).worktrees[2]!
+    expect([Boolean(suja.remover), suja.checkout]).toEqual([true, undefined])
     expect(v.barra?.tipo).not.toBe('commit')
     // so com a principal, a vista segue com 0
     expect((visao({ ...e, vistaChanges: 'alteracoes', git: { ...e.git!, worktrees: e.git!.worktrees!.slice(0, 1) } }).corpo as Changes).vistas.at(-1)).toMatchObject({ rotulo: 'Worktrees', selo: '0' })
@@ -638,8 +643,6 @@ describe('visao do painel', () => {
     expect(conflito.refs.map(r => r.nome)).toEqual(['origin/grill-tela-historico', 'origin/image-preview-linux', 'origin/main'])
     const rodando = (visao(EXEMPLOS['changes-commit']!).corpo as Changes).branch!.ferramentas.find(f => f.key === 'changes:pull')
     expect(rodando).toEqual({ key: 'changes:pull', rotulo: 'Pull…', rodando: true })
-    // a Files leva o topo do Git
-    expect((visao(EXEMPLOS['changes-files']!).corpo as Codigo).branch?.ferramentas).toHaveLength(6)
   })
 
   // as pontas de cada linha do SVG: o comeco num no, no fim de outra linha ou no alto; o fim num no, no
@@ -737,8 +740,9 @@ describe('visao do painel', () => {
     // o selo da aba conta o diff da sessao, com ou sem leva
     expect(visao(e).abas.find(a => a.id === 'codigo')?.selo).toBe(String(e.codigo.length))
     expect(visao({ ...e, leva: { ...e.leva!, fechada: true } }).corpo?.tipo).toBe('changes')
-    // fora da leva, a Arvore e uma vista: com a troca de vista em cima
-    expect((visao({ ...EXEMPLOS.changes!, vistaChanges: 'arvore' }).corpo as Codigo).vistas?.find(v => v.ligada)?.key).toBe('changes:vista:arvore')
+    // fora da leva, a Files esta desativada: a guardada nela cai no Historico, e ela nao e uma das vistas
+    const semFiles = visao({ ...EXEMPLOS.changes!, vistaChanges: 'arvore' }).corpo as Changes
+    expect([semFiles.vista, semFiles.vistas.map(v => v.rotulo)]).toEqual(['historico', ['History', 'File Status', 'Worktrees']])
   })
 
   test('o grill no painel: a rodada aberta entra no corpo da aba Grill, uma questao por vez, com o rascunho e a barra dela; fora da aba, a barra avisa do grill aguardando', async () => {

@@ -301,8 +301,8 @@ export const EXEMPLOS: Record<string, EntradaDaVisao> = {
   'changes-conflito': { ...semLeva, refsGrupo: 'remotos', git: { ...git, arquivos: [...git.arquivos, { caminho: CONFLITO.arquivos[0]!, lado: 'fora', marca: 'U', mais: 12, menos: 3 }] }, gitAviso: { tipo: 'erro', titulo: 'Merge com conflito', texto: `CONFLITO em ${CONFLITO.arquivos[0]}\nResolva o conflito no arquivo e faça o commit, ou desfaça com git merge --abort.`, conflito: CONFLITO } },
   // o pedido do Resolver com IA ja enviado ao agente, com a escolha do merge aberta
   'changes-ia': { ...semLeva, vistaChanges: 'historico', mergeAberto: true, gitAviso: { tipo: 'erro', titulo: 'Merge com conflito', texto: `CONFLITO em ${CONFLITO.arquivos[0]}`, conflito: CONFLITO, enviado: pedidoDoConflito('skills-publico', CONFLITO) } },
-  // a Files, com o topo do Git
-  'changes-files': { ...semLeva, vistaChanges: 'arvore' },
+  // a Files, com o topo do Git: desativada, a pedido do usuario (ver o vistaDe em visao.ts)
+  // 'changes-files': { ...semLeva, vistaChanges: 'arvore' },
   // o Historico com um commit aberto, o diff de um arquivo dele aberto, o Pull rodando e o grupo Tags aberto
   'changes-commit': {
     ...semLeva,

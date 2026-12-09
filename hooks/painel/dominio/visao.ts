@@ -366,8 +366,9 @@ export type ArquivoDoChanges = {
 }
 export type SecaoDoChanges = { titulo: string; lado: GitArquivo['lado']; n: number; mais: number; menos: number; todos?: Acao & { key: 'changes:por-todos' | 'changes:tirar-todos' }; vazio?: string; arquivos: ArquivoDoChanges[] }
 // uma worktree na vista Worktrees: o nome (principal, ou o da pasta), o branch, o estado (limpa, 3
-// alterados, a pasta sumida), o Copiar caminho e, so na limpa que nao e a principal nem a da sessao, o
-// Remover; a sumida traz o Limpar registro, o git worktree prune
+// alterados, a pasta sumida) e o Copiar caminho; na que nao e a principal, a da sessao nem a sumida, o
+// Remover e, so na limpa com branch, o Checkout, que traz o branch dela para a da sessao; a sumida traz
+// o Limpar registro, o git worktree prune
 export type WorktreeDaVisao = {
   nome: string
   caminho: string
@@ -376,6 +377,7 @@ export type WorktreeDaVisao = {
   atual: boolean
   sumida: boolean
   copiar: Acao & { key: `changes:wt-copiar:${string}` }
+  checkout?: Acao & { key: `changes:wt-checkout:${string}` }
   remover?: Acao & { key: `changes:wt-remover:${string}` }
   limpar?: Acao & { key: 'changes:wt-prune' }
 }
@@ -487,7 +489,9 @@ function contraPrevisto(previsao: number, real: number) {
 }
 const naAba = (aba: string): Aba => (aba in ABAS ? (aba as Aba) : 'resumo')
 // a vista guardada de antes das abas da aba Git: a alteracoes cai nos Arquivos, a commits no Historico
-const vistaDe = (v: EntradaDaVisao['vistaChanges']): VistaDoChanges => (v === 'alteracoes' ? 'arquivos' : v === 'commits' ? 'historico' : v)
+// A Files (a arvore) esta desativada, a pedido do usuario: a guardada nela cai no Historico. Para
+// voltar, tire o arvore daqui, descomente a Files em vistas() e leia a arvore sempre no refazer (nucleo.ts)
+const vistaDe = (v: EntradaDaVisao['vistaChanges']): VistaDoChanges => (v === 'alteracoes' ? 'arquivos' : v === 'commits' || v === 'arvore' ? 'historico' : v)
 // o commit do HEAD: o que o %D marca; sem a marca (o log de antes do grafo), o primeiro
 const headDe = (git: Git) => git.commits.find(c => c.head) ?? (git.commits.some(c => c.refs) ? undefined : git.commits[0])
 // os tokens de todos os loops: o total, os em cache (o lido e o escrito, como a coluna cache da aba Uso)
@@ -1007,9 +1011,9 @@ function vistas(e: EntradaDaVisao): VistaDaBarra[] {
   const git = e.git && !e.git.semGit ? e.git : null
   const v = (id: VistaDoChanges, rotulo: string, selo?: string | false | null): VistaDaBarra => ({ key: `changes:vista:${id}`, rotulo, ligada: vistaDe(e.vistaChanges) === id, ...(selo && { selo }) })
   return [
-    v('historico', 'Histórico', git?.upstream && git.frente > 0 && `↑${git.frente}`),
-    v('arquivos', 'Arquivos', git && git.arquivos.length > 0 && String(caminhosDo(git).length)),
-    v('arvore', 'Files'),
+    v('historico', 'History', git?.upstream && git.frente > 0 && `↑${git.frente}`),
+    v('arquivos', 'File Status', git && git.arquivos.length > 0 && String(caminhosDo(git).length)),
+    // v('arvore', 'Files'), a Files desativada: ver o vistaDe
     // as worktrees alem da principal, 0 sem nenhuma
     v('worktrees', 'Worktrees', String((git?.worktrees ?? []).filter(w => !w.principal).length)),
   ]
@@ -1074,7 +1078,7 @@ function topoDoGit(e: EntradaDaVisao, git: Git): TopoDoGit {
         cancelar: { key: 'changes:merge', rotulo: 'Cancelar' },
       },
     }),
-    grupos: [grupo('branches', '⎇ Branches', git.branches.length), grupo('tags', '◆ Tags', tags.length), grupo('remotos', '☁ Remotos', remotos.length)],
+    grupos: [grupo('branches', '⎇ Branches', git.branches.length), grupo('tags', '◆ Tags', tags.length), grupo('remotos', '☁ Remotes', remotos.length)],
     refs,
   }
 }
@@ -1166,7 +1170,8 @@ function changes(e: EntradaDaVisao, vista: Changes['vista']): Changes {
     atual: w.atual,
     sumida: Boolean(w.sumida),
     copiar: { key: `changes:wt-copiar:${w.caminho}`, rotulo: 'Copiar caminho' },
-    ...(!w.principal && !w.atual && w.sujos === 0 && { remover: { key: `changes:wt-remover:${w.caminho}` as const, rotulo: 'Remover' } }),
+    ...(!w.principal && !w.atual && !w.sumida && w.sujos === 0 && w.branch && { checkout: { key: `changes:wt-checkout:${w.caminho}` as const, rotulo: `Checkout de ${w.branch}` } }),
+    ...(!w.principal && !w.atual && !w.sumida && w.sujos != null && { remover: { key: `changes:wt-remover:${w.caminho}` as const, rotulo: 'Remover' } }),
     ...(w.sumida && { limpar: { key: 'changes:wt-prune' as const, rotulo: 'Limpar registro' } }),
   })) : []
   const vazio =
@@ -1179,7 +1184,7 @@ function changes(e: EntradaDaVisao, vista: Changes['vista']): Changes {
     ...sem,
     repositorio: nomeDa(git.raiz),
     branch: topoDoGit(e, git),
-    secoes: vista === 'arquivos' && git.arquivos.length > 0 ? [secao('No commit', 'dentro', { key: 'changes:tirar-todos', rotulo: 'Tirar todos' }, 'nada escolhido ainda: ponha um arquivo de fora'), secao('Fora do commit', 'fora', { key: 'changes:por-todos', rotulo: 'Pôr todos' }, 'nada ficou de fora')] : [],
+    secoes: vista === 'arquivos' && git.arquivos.length > 0 ? [secao('No commit', 'dentro', { key: 'changes:tirar-todos', rotulo: 'Remove all' }, 'nada escolhido ainda: ponha um arquivo de fora'), secao('Fora do commit', 'fora', { key: 'changes:por-todos', rotulo: 'Add all' }, 'nada ficou de fora')] : [],
     ...(vista === 'historico' && {
       filtros: { todas: { key: 'changes:todas' as const, rotulo: 'Todas as branches', ligado: e.commitsTodas }, busca: { key: 'changes:busca' as const, valor: e.commitsBusca, placeholder: 'buscar na mensagem, no autor ou no hash', dono: '' } },
     }),
