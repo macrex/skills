@@ -4,6 +4,7 @@ import { describe, expect, test } from 'claude-code/testing'
 import { visao } from './painel/dominio/visao.ts'
 import type { Changes, Codigo, EntradaDaVisao, Execucao, Resumo, GrillDaVisao, Uso } from './painel/dominio/visao.ts'
 import { pedacos } from './painel/dominio/diff.ts'
+import { grafoEmSvg } from './painel/dominio/grafo.ts'
 import { EXEMPLOS } from './visao.exemplos.ts'
 
 const base = EXEMPLOS.resumo!
@@ -638,6 +639,29 @@ describe('visao do painel', () => {
     expect(rodando).toEqual({ key: 'changes:pull', rotulo: 'Pull…', rodando: true })
     // a Files leva o topo do Git
     expect((visao(EXEMPLOS['changes-files']!).corpo as Codigo).branch?.ferramentas).toHaveLength(6)
+  })
+
+  // as pontas de cada linha do SVG: o comeco num no, no fim de outra linha ou no alto; o fim num no, no
+  // comeco de outra linha ou na borda de baixo
+  const pontasSoltas = (svg: string, linhas: number) => {
+    const nos = [...svg.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)"/g)].map(m => `${m[1]},${m[2]}`)
+    const tracos = [...svg.matchAll(/<path d="M([\d.]+) ([\d.]+)(?:V([\d.]+)|C[\d. ]+ ([\d.]+) ([\d.]+))"/g)].map(m => ({ a: `${m[1]},${m[2]}`, b: m[3] ? `${m[1]},${m[3]}` : `${m[4]},${m[5]}` }))
+    const y = (p: string) => Number(p.split(',')[1])
+    return tracos.flatMap((t, i) => [
+      ...(!nos.includes(t.a) && !tracos.some((o, j) => j !== i && o.b === t.a) && y(t.a) !== 14 ? [`comeca no vazio em ${t.a}`] : []),
+      ...(!nos.includes(t.b) && !tracos.some((o, j) => j !== i && o.a === t.b) && y(t.b) !== linhas * 28 ? [`termina no vazio em ${t.b}`] : []),
+    ])
+  }
+
+  test('o grafo em SVG nao tem linha que nasce ou acaba no vazio: o merge de um pai que ja tem raia aberta desenha a curva do no e mantem a raia reta', async () => {
+    // a ponta X espera C; o merge A junta B e C, e C ja tem raia (a de X)
+    const k = (inteiro: string, pais: string[]) => ({ inteiro, pais })
+    const commits = [k('x', ['c']), k('a', ['b', 'c']), k('b', ['c']), k('c', [])]
+    const g = grafoEmSvg(commits)!
+    expect(pontasSoltas(g.svg, commits.length)).toEqual([])
+    // a raia de X segue reta da linha de X ate C, e a curva do merge sai de A
+    expect(g.svg).toContain('M10 14V42')
+    expect(g.svg).toContain('M24 42C24 56 10 56 10 70')
   })
 
   test('o Historico: o grafo com os refs, o autor e o por enviar; a busca filtra; a vista guardada de antes cai nele', async () => {
