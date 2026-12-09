@@ -4977,8 +4977,8 @@ describe('painel da leva', () => {
     await ui.redraw()
     q = await quadro(ui)
     expect(q).toMatch(/\n━+\n\[ Escrever com IA \] {2}\[ \(squash\) Emendar o último commit \] {2}\[ Push logo em seguida para origin\/main \] {2}escreva a mensagem do commit\n/)
-    expect(q).toMatch(/\nNo commit 1 {2}\+3 -1 {2}\[ Tirar todos \]\n\[ Tirar \] {2}\[ › hooks\/a\.ts \] {2}\+3 -1 {2}M\n/)
-    expect(q).toMatch(/\nFora do commit 2 {2}\+7 -0 {2}\[ Pôr todos \]\n\[ Pôr \] {2}\[ › README\.md \] {2}\+2 -0 {2}M\n\[ Pôr \] {2}\[ › novo\.md \] {2}\+5 -0 {2}N$/)
+    expect(q).toMatch(/\nNo commit 1 {2}\+3 -1 {2}\[ Tirar todos \]\n\[ Tirar \] {2}\[ › hooks\/a\.ts \] {2}\+3 -1 {2}M {2}\[ Descartar \]\n/)
+    expect(q).toMatch(/\nFora do commit 2 {2}\+7 -0 {2}\[ Pôr todos \]\n\[ Pôr \] {2}\[ › README\.md \] {2}\+2 -0 {2}M {2}\[ Descartar \]\n\[ Pôr \] {2}\[ › novo\.md \] {2}\+5 -0 {2}N {2}\[ Descartar \]$/)
     expect(await ui.find({ type: 'Input', key: 'changes:mensagem' })).toBeDefined()
   })
 
@@ -5022,7 +5022,8 @@ describe('painel da leva', () => {
     let resposta = '"Ajusta o a.ts"'
     on('model.complete', ($, e) => { pedidos.push(e); return { value: { isAnswered: true, text: resposta, usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } } as never })
     let escolha = 'Manter'
-    on('tool.call', { tool: 'AskUserQuestion' }, ($, e) => ({ result: { questions: e.questions, answers: { [e.questions[0].question]: escolha } } }) as never)
+    const perguntas: string[] = []
+    on('tool.call', { tool: 'AskUserQuestion' }, ($, e) => { perguntas.push(e.questions[0].question); return { result: { questions: e.questions, answers: { [e.questions[0].question]: escolha } } } as never })
     await sessao()
     const ui = await $.ui.mount(PANE)
     await ui.press({ key: 'aba:codigo' })
@@ -5065,15 +5066,25 @@ describe('painel da leva', () => {
     await ui.press({ key: 'changes:commit' })
     expect(g.rodados.at(-1)).toBe('commit --amend --no-edit')
 
-    // o diff do de fora abre embaixo dele, com o Descartar, que confirma e volta o arquivo ao index
+    // o diff do de fora abre embaixo dele
     await ui.press({ key: 'changes:abrir:fora:README.md' })
     expect((await ui.find({ type: 'Code' }))?.props.source).toBe('@@ -1,1 +1,2 @@\n a\n+b')
+    await ui.press({ key: 'changes:abrir:fora:README.md' })
+    // o Descartar em cada arquivo, sem abrir o diff: confirma antes; o de fora volta ao index, o novo de
+    // fora sai do disco, e o de dentro volta ao ultimo commit, dentro e fora do commit
     const antes = g.rodados.length
-    await ui.press({ key: 'changes:descartar:README.md' })
+    await ui.press({ key: 'changes:descartar:fora:README.md' })
     expect(g.rodados.length).toBe(antes)
     escolha = 'Descartar'
-    await ui.press({ key: 'changes:descartar:README.md' })
-    expect(g.rodados.at(-1)).toBe('restore --worktree -- README.md')
+    await ui.press({ key: 'changes:descartar:fora:README.md' })
+    await ui.press({ key: 'changes:descartar:fora:novo.md' })
+    await ui.press({ key: 'changes:descartar:dentro:hooks/a.ts' })
+    expect(g.rodados.slice(-3)).toEqual(['restore --worktree -- README.md', 'clean -f -- novo.md', 'restore --source=HEAD --staged --worktree -- hooks/a.ts'])
+    expect(perguntas.slice(-3)).toEqual([
+      'Descartar o que está fora do commit em README.md?',
+      'Descartar o que está fora do commit em novo.md? O arquivo novo sai do disco.',
+      'Descartar hooks/a.ts? Ele volta ao último commit, dentro e fora do commit.',
+    ])
 
     // o Historico: o grafo, com os refs e o por enviar em laranja; aberto o commit enviado, o detalhe, sem o Desfazer, e os arquivos
     await ui.press({ key: 'changes:vista:historico' })

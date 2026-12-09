@@ -341,8 +341,9 @@ export type Codigo = {
 // as abas da aba Git: Historico (com os commits por enviar), Arquivos (com os arquivos por commitar),
 // Files (a Arvore) e Worktrees (com o numero das que nao sao a principal)
 export type VistaDaBarra = Acao & { key: `changes:vista:${VistaDoChanges}`; ligada: boolean; selo?: string }
-// um arquivo de um lado do commit: a caixa (Por, no de fora; Tirar, no de dentro) e o nome, que abre o
-// diff embaixo dele, um por vez; o aberto traz o diff em pedacos, o Copiar diff e, no de fora, o Descartar
+// um arquivo de um lado do commit: a caixa (Por, no de fora; Tirar, no de dentro), o nome, que abre o
+// diff embaixo dele, um por vez, e o Descartar, que desfaz a mudanca dele naquele lado sem abrir o diff;
+// o aberto traz o diff em pedacos e o Copiar diff
 export type ArquivoDoChanges = {
   caminho: string
   lado: GitArquivo['lado']
@@ -361,7 +362,7 @@ export type ArquivoDoChanges = {
   diffCortado?: string
   semDiff?: string
   copiar?: Acao & { key: `changes:copiar:${string}` }
-  descartar?: Acao & { key: `changes:descartar:${string}` }
+  descartar: Acao & { key: `changes:descartar:${GitArquivo['lado']}:${string}` }
 }
 export type SecaoDoChanges = { titulo: string; lado: GitArquivo['lado']; n: number; mais: number; menos: number; todos?: Acao & { key: 'changes:por-todos' | 'changes:tirar-todos' }; vazio?: string; arquivos: ArquivoDoChanges[] }
 // uma worktree na vista Worktrees: o nome (principal, ou o da pasta), o branch, o estado (limpa, 3
@@ -1100,13 +1101,13 @@ function changes(e: EntradaDaVisao, vista: Changes['vista']): Changes {
       menos: a.menos,
       caixa: a.lado === 'dentro' ? { key: `changes:tirar:${a.caminho}`, rotulo: 'Tirar' } : { key: `changes:por:${a.caminho}`, rotulo: 'Pôr' },
       key: `changes:abrir:${a.lado}:${a.caminho}`,
+      descartar: { key: `changes:descartar:${a.lado}:${a.caminho}`, rotulo: 'Descartar' },
       ...(deAntes.has(a.caminho) && { antes: true }),
       aberto: Boolean(doAberto),
       ...(doAberto && {
         ...doAberto,
         ...(doAberto.diff.length === 0 && { semDiff: a.binario ? 'binário, sem diff de texto' : 'sem diff de texto' }),
         copiar: { key: `changes:copiar:${a.lado}:${a.caminho}` as const, rotulo: 'Copiar diff' },
-        ...(a.lado === 'fora' && { descartar: { key: `changes:descartar:${a.caminho}` as const, rotulo: 'Descartar' } }),
       }),
     }
   }

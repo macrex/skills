@@ -534,11 +534,12 @@ describe('visao do painel', () => {
       ['Fora do commit', 4, 93, 3, 'changes:por-todos'],
     ])
     const [visaoTs] = c.secoes[0]!.arquivos
-    expect(visaoTs).toEqual({ caminho: 'hooks/painel/dominio/visao.ts', lado: 'dentro', dir: 'hooks/painel/dominio/', nome: 'visao.ts', marca: 'M', mais: 41, menos: 12, caixa: { key: 'changes:tirar:hooks/painel/dominio/visao.ts', rotulo: 'Tirar' }, key: 'changes:abrir:dentro:hooks/painel/dominio/visao.ts', aberto: false })
+    // o Descartar em todo arquivo, dos dois lados, sem abrir o diff
+    expect(visaoTs).toEqual({ caminho: 'hooks/painel/dominio/visao.ts', lado: 'dentro', dir: 'hooks/painel/dominio/', nome: 'visao.ts', marca: 'M', mais: 41, menos: 12, caixa: { key: 'changes:tirar:hooks/painel/dominio/visao.ts', rotulo: 'Tirar' }, key: 'changes:abrir:dentro:hooks/painel/dominio/visao.ts', aberto: false, descartar: { key: 'changes:descartar:dentro:hooks/painel/dominio/visao.ts', rotulo: 'Descartar' } })
     const fora = c.secoes[1]!.arquivos
     expect(fora.find(a => a.nome === 'GLOSSARY.md')).toMatchObject({ antes: true, caixa: { rotulo: 'Pôr' } })
     const nucleo = fora.find(a => a.nome === 'nucleo.ts')!
-    expect(nucleo).toMatchObject({ aberto: true, copiar: { key: 'changes:copiar:fora:hooks/painel/features/nucleo.ts' }, descartar: { key: 'changes:descartar:hooks/painel/features/nucleo.ts', rotulo: 'Descartar' } })
+    expect(nucleo).toMatchObject({ aberto: true, copiar: { key: 'changes:copiar:fora:hooks/painel/features/nucleo.ts' }, descartar: { key: 'changes:descartar:fora:hooks/painel/features/nucleo.ts', rotulo: 'Descartar' } })
     expect(nucleo.diff).toEqual(pedacos(e.abertoGit!.diff))
     // o mesmo arquivo aberto do outro lado nao abre este
     expect((visao({ ...e, abertoGit: { ...e.abertoGit!, lado: 'dentro' } }).corpo as Changes).secoes[1]!.arquivos.some(a => a.aberto)).toBe(false)

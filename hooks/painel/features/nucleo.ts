@@ -709,12 +709,19 @@ async function noChanges($: EngineInterface, ctx: Contexto, key: string, texto?:
       if (!r.isCopied) $.ui.toast(`Não deu para copiar o diff de ${ladoECaminho(arg)[1]}`)
       return
     }
+    // o Descartar de um lado do commit: o de fora volta ao index (o novo sai do disco); o de dentro volta
+    // ao ultimo commit, dentro e fora do commit (o novo sai do index e do disco)
     case 'descartar': {
+      const [lado, caminho] = ladoECaminho(arg)
+      const arquivo = g.arquivos.find(a => a.lado === lado && a.caminho === caminho)
+      if (!arquivo) return
+      const novo = arquivo.marca === 'N'
+      const pergunta = `${lado === 'fora' ? `Descartar o que está fora do commit em ${caminho}?` : `Descartar ${caminho}? Ele volta ao último commit, dentro e fora do commit.`}${novo ? ' O arquivo novo sai do disco.' : ''}`
       // o dialogo dispensado rejeita: e o mesmo que manter
-      const resposta = await $.ui.ask(`Descartar o que está fora do commit em ${arg}?`, ['Descartar', 'Manter']).catch(() => '')
+      const resposta = await $.ui.ask(pergunta, ['Descartar', 'Manter']).catch(() => '')
       if (resposta !== 'Descartar') return
-      const solto = g.arquivos.some(a => a.lado === 'fora' && a.caminho === arg && a.marca === 'N')
-      return refazerDepois(solto ? ['clean', '-f', '--', arg] : ['restore', '--worktree', '--', arg], `Não deu para descartar ${arg}`)
+      const args = lado === 'fora' ? (novo ? ['clean', '-f', '--', caminho] : ['restore', '--worktree', '--', caminho]) : novo ? ['rm', '-f', '-q', '--', caminho] : ['restore', '--source=HEAD', '--staged', '--worktree', '--', caminho]
+      return refazerDepois(args, `Não deu para descartar ${caminho}`)
     }
     case 'mensagem':
       if (texto == null || texto === (await read($, MENSAGEM))) return

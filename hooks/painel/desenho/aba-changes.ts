@@ -7,7 +7,7 @@
 // (laranja o por enviar); aberto um commit, o detalhe dele, com o Copiar hash, o Desfazer do HEAD por
 // enviar e os arquivos, cada um abrindo o diff. Nos Arquivos, um cartao por lado do commit: cada
 // arquivo com a caixa (Por ou Tirar), o nome que abre o diff embaixo dele, as linhas e a marca; o
-// aberto traz o Copiar diff e, no de fora, o Descartar. Nas Worktrees, um bloco por worktree, com o
+// aberto traz o Copiar diff; cada um tem o Descartar. Nas Worktrees, um bloco por worktree, com o
 // Copiar caminho, o Remover e o Limpar registro. A mensagem e o Commit ficam na barra de acao
 import { TEXTO, APAGADO, VERDE, VERMELHO, AMARELO, LARANJA, AZUL } from '../dominio/vocabulario.ts'
 import type { Acao, ArquivoDoChanges, ArquivoDoCommit, Changes, DetalheDoCommit, LinhaDoCommit, RefDoGit, TopoDoGit, WorktreeDaVisao } from '../dominio/visao.ts'
@@ -55,13 +55,14 @@ export function abaChanges(p: Primitivas, c: Changes, acoes: Acoes) {
       a.antes && apagado('antes da sessão'),
       linhas(a.mais, a.menos),
       h(Text, { color: COR_DA_MARCA[a.marca], bold: true }, a.marca),
+      doChanges(a.descartar),
     )
     if (!a.aberto) return linha
     return h(
       Box,
       { flexDirection: 'column' },
       linha,
-      h(Box, { columnGap: 2 }, a.copiar && doChanges(a.copiar), a.descartar && doChanges(a.descartar)),
+      a.copiar && doChanges(a.copiar),
       ...diffDe(a.caminho, a.diff ?? []),
       a.diffCortado && apagado(a.diffCortado),
       a.semDiff && apagado(`  ${a.semDiff}`),
