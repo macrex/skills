@@ -154,19 +154,28 @@ def checar_versoes(plugin):
         if antes is not None and os.path.exists(os.path.join(RAIZ, rel)) and versao(antes) == versao(ler(rel)):
             falha(f"skills/{pasta}: mudou desde {base[:12]} sem subir a '# Versao: {versao(antes)}' do SKILL.md")
     rel = ".claude-plugin/plugin.json"
-    try:
-        antes = json.loads(git("show", f"{base}:{rel}") or "{}").get("version", "")
-    except ValueError:
-        antes = ""
-    agora = str((plugin or {}).get("version", ""))
-    if not all(re.fullmatch(r"\d+\.\d+\.\d+", v) for v in (antes, agora)):
+
+    def versao_em(rev):
+        try:
+            return json.loads(git("show", f"{rev}:{rel}") or "{}").get("version", "")
+        except ValueError:
+            return ""
+
+    # o push traz varios commits e cada um pode subir a versao: o salto se confere passo a passo, nao
+    # da ponta de antes do push a de agora (1.24.3 para 1.25.0 e 1.25.1 no mesmo push quebrava a CI)
+    commits = (git("rev-list", "--reverse", f"{base}..HEAD", "--", rel) or "").split()
+    passos = [versao_em(base)] + [versao_em(c) for c in commits] + [str((plugin or {}).get("version", ""))]
+    if not all(re.fullmatch(r"\d+\.\d+\.\d+", v) for v in passos):
         return
+    antes, agora = passos[0], passos[-1]
     M, m, p = map(int, antes.split("."))
     if antes == agora:
         if any(not c.startswith(SO_DO_REPO) for c in mudados):
             falha(f"{rel}: o plugin mudou desde {base[:12]} e segue na {antes}; suba para {M}.{m}.{p + 1} ou {M}.{m + 1}.0")
-    elif agora not in (f"{M}.{m}.{p + 1}", f"{M}.{m + 1}.0", f"{M + 1}.0.0"):
-        falha(f"{rel}: de {antes} para {agora}; a leva sobe a patch ({M}.{m}.{p + 1}) ou a minor ({M}.{m + 1}.0), e a major ({M + 1}.0.0) so com autorizacao do usuario")
+    for de, para in zip(passos, passos[1:]):
+        M, m, p = map(int, de.split("."))
+        if para != de and para not in (f"{M}.{m}.{p + 1}", f"{M}.{m + 1}.0", f"{M + 1}.0.0"):
+            falha(f"{rel}: de {de} para {para}; a leva sobe a patch ({M}.{m}.{p + 1}) ou a minor ({M}.{m + 1}.0), e a major ({M + 1}.0.0) so com autorizacao do usuario")
 
 
 def checar_camadas():
