@@ -566,8 +566,9 @@ async function lerGit($: EngineInterface) {
       git($, topo, ['diff', '--cached', '--numstat', '-z', '--no-renames']),
       git($, topo, ['diff', '--numstat', '-z', '--no-renames']),
       git($, topo, ['for-each-ref', '--format=%(refname:short)%00%(HEAD)%00%(upstream:track,nobracket)%00%(committerdate:unix)', 'refs/heads']),
-      // o grafo do branch atual ou, com o Todas as branches, dos locais, dos remotos e das tags
-      status.semHead ? '' : git($, topo, ['log', '--graph', '-n', '40', ...((await read($, COMMITS_TODAS)) ? ['--branches', '--remotes', '--tags'] : []), '--format=%x00%h%x00%H%x00%ct%x00%an%x00%D%x00%P%x00%s']),
+      // o grafo do branch atual com o upstream, que traz o que o Fetch baixou (o upstream apagado no
+      // remoto cai no --ignore-missing) ou, com o Todas as branches, dos locais, dos remotos e das tags
+      status.semHead ? '' : git($, topo, ['log', '--graph', '-n', '40', '--format=%x00%h%x00%H%x00%ct%x00%an%x00%D%x00%P%x00%s', ...((await read($, COMMITS_TODAS)) ? ['--branches', '--remotes', '--tags'] : ['--ignore-missing', 'HEAD', ...(status.upstream ? ['@{u}'] : [])])]),
       status.upstream ? git($, topo, ['rev-list', '@{u}..HEAD']) : null,
       Promise.all(soltos.map(s => git($, topo, ['diff', '--no-index', '--numstat', '--', '/dev/null', s.caminho], 1))),
       git($, topo, ['worktree', 'list', '--porcelain', '-z']),

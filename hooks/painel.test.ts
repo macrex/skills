@@ -4927,6 +4927,8 @@ describe('painel da leva', () => {
       sujos: {} as Record<string, string[]>,
       // os arquivos em conflito do git diff --diff-filter=U
       conflito: '',
+      // os git log --graph pedidos, sem o -c
+      logs: [] as string[],
     }
     const HEAD = 'a'.repeat(40)
     on('process.run', ($, e) => {
@@ -4949,6 +4951,7 @@ describe('painel da leva', () => {
       if (/for-each-ref .*refs\/tags/.test(a)) return ok('1.0.0\n')
       if (/for-each-ref .*refs\/remotes/.test(a)) return ok('origin\norigin/main\n')
       if (/for-each-ref/.test(a)) return ok('main\x00*\x00ahead 1\x001700000000\noutra\x00 \x00behind 4\x001700000000\n')
+      if (/log --graph/.test(a)) g.logs.push(a.replace('git -c core.quotePath=false ', ''))
       if (/log --graph/.test(a)) return ok(`*\x00abc1234\x00${HEAD}\x001700000000\x00Guilherme\x00HEAD -> main\x00${'d'.repeat(40)}\x00Commit por enviar\n|/\n* \x00def5678\x00${'d'.repeat(40)}\x001690000000\x00Outra Pessoa\x00origin/main, tag: 1.0.0\x00\x00Commit enviado\n`)
       // o git show do commit aberto: o -s, o --name-status, o --numstat e o diff de um arquivo
       if (/show -s .*abc1234/.test(a)) return ok(`${HEAD}\x00${'d'.repeat(40)}\x00Guilherme <g@x>\x001700000000\x00Commit por enviar\n`)
@@ -5112,10 +5115,14 @@ describe('painel da leva', () => {
     expect(await ui.find({ type: 'Code' })).toBeUndefined()
     await ui.press({ key: 'changes:copiar-hash' })
     expect(toasts.at(-1)).toMatch(/^(Hash copiado|Não deu para copiar o hash)$/)
+    // sem o Todas as branches, o grafo do HEAD e do upstream, que traz o que o Fetch baixou; o upstream
+    // apagado no remoto fica de fora pelo --ignore-missing
+    expect(g.logs.at(-1)).toMatch(/ --ignore-missing HEAD @\{u\}$/)
     // o Todas as branches pede o log dos locais, dos remotos e das tags
     await ui.press({ key: 'changes:todas' })
     await ui.redraw()
     expect(await quadro(ui)).toContain('[ ✓ Todas as branches ]')
+    expect(g.logs.at(-1)).toMatch(/ --branches --remotes --tags$/)
 
     // o Desfazer, no commit do HEAD por enviar, volta as mudancas para dentro do commit, com a mensagem dele na barra dos Arquivos
     await ui.press({ key: 'changes:ver:abc1234' })
