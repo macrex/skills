@@ -17,7 +17,7 @@ argument-hint: [migrar|migrar tudo]
 
 # obsidian-docs — documentação de projetos no Obsidian
 
-# Versao: 15.10
+# Versao: 15.11
 
 Todo acesso ao vault é pelo MCP `vault-docs`, que aplica as convenções. Você decide
 **o quê** documentar e escreve o conteúdo; ele cuida do **como**. **NUNCA** Read/Grep/Glob/Write/Edit
@@ -60,7 +60,8 @@ graphify, que é opcional.
   `## Consequências`; `analise`: `## Achados`, `## Recomendação`; tickets, `arquitetura`, `mapa` e anexos ficam
   de fora. Toda nota linka por `[[nome da nota]]` (só o nome) as relacionadas
   que existem: a spec que originou o bug, a evolução que o resolveu, a nota anterior — o grafo
-  nasce daí.
+  nasce daí. Tabela leva uma linha em branco acima (colada ao parágrafo, o Obsidian a mostra como
+  texto), e o wikilink com apelido dentro dela escapa a barra: `[[nome da nota\|apelido]]`.
 - `arquivos`: caminhos tocados pela leva (`git diff --name-only`). Sempre em evolução, bug e spec
   de mudança, no projeto que usa graphify: sem o grafo, ele só devolve `grafo indisponivel`.
 - **Ticket** de um artefato (quebra de spec/plano em tarefas, inclusive por `to-tickets`):

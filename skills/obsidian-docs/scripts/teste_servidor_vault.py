@@ -561,6 +561,27 @@ def testes_reorganizar():
         recusa(f"dividir recusa {args}", erro, sv.dividir_nota, **args)
 
 
+def testes_obsidian():
+    """O que a sintaxe do Obsidian pede: pipe escapado em tabela, tag com letra e a base do vault."""
+    base = le("Notas.base") if existe("Notas.base") else ""
+    confere("type: kanban" in base and 'tipo != "hub"' in base,
+            "Notas.base nasce na raiz do vault com a primeira gravacao, com a tabela e o kanban")
+    with open(os.path.join(sv.VAULT, "Notas.base"), "w", encoding="utf-8") as f:
+        f.write("minha\n")
+    sv.salvar_nota("obs", "analise", "Alvo", "corpo", resumo="r", data="2026-03-01",
+                   descricao_projeto="Sintaxe do Obsidian", tags=["2026", "v2"])
+    confere(le("Notas.base") == "minha\n", "Notas.base existente nao e regravada")
+    confere("\ntags: [v2]\n" in le("obs/Analises/2026-03-01 Alvo.md"),
+            "tag so de numeros, que o Obsidian nao aceita, fica fora do frontmatter")
+    saida = sv.salvar_nota("obs", "analise", "Com tabela", "| a | b |\n|---|---|\n"
+                           "| [[2026-03-01 Alvo\\|apelido]] | x |", resumo="r", data="2026-03-02")
+    confere("Wikilinks sem nota" not in saida, "link com o pipe escapado da tabela nao conta como quebrado")
+    confere("Com tabela" in sv.conexoes("2026-03-01 Alvo"), "link com o pipe escapado entra nos backlinks")
+    sv.renomear_nota("2026-03-01 Alvo", "Alvo novo")
+    confere("[[2026-03-01 Alvo novo\\|apelido]]" in le("obs/Analises/2026-03-02 Com tabela.md"),
+            "renomear troca o link com o pipe escapado")
+
+
 def testes_git():
     vault = sv.VAULT
     subprocess.run(["git", "-C", vault, "init", "-q", "-b", "main"], check=True)
@@ -639,6 +660,7 @@ def main():
         testes_validar()   # antes do cache, que apaga uma nota linkada e criaria outro E4
         testes_reorganizar()
         testes_cache()
+        testes_obsidian()
         shutil.rmtree(sv.VAULT)
         os.makedirs(sv.VAULT)
         sv._CACHE.clear()  # mesmo caminho, vault novo: o cache da fase 1 nao vale

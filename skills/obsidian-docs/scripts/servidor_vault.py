@@ -42,7 +42,8 @@ PROTOCOLOS = {"2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"}
 PROTOCOLO_PADRAO = "2025-06-18"
 IGNORAR = {".obsidian", ".scripts", ".git"}
 # [[alvo]] e [[alvo|texto]]; blocos e trechos de codigo nao contam como link
-WIKILINK_RE = re.compile(r"\[\[([^\]\[|#]+)")
+# o alvo acaba tambem no `\`: dentro de tabela o Obsidian pede `[[nota\|apelido]]`
+WIKILINK_RE = re.compile(r"\[\[([^\]\[|#\\]+)")
 CODEBLOCK_RE = re.compile(r"```.*?```", re.S)
 INLINECODE_RE = re.compile(r"`[^`\n]+`")
 DATA_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -850,13 +851,14 @@ def escrever(caminho, texto):
 
 
 def lista_tags(tags):
-    """kebab-case sem acento, como a skill pede: `Cobrança Recorrente` -> cobranca-recorrente."""
+    """kebab-case sem acento, como a skill pede: `Cobrança Recorrente` -> cobranca-recorrente.
+    A tag so de numeros fica de fora: o Obsidian exige um caractere nao numerico."""
     if isinstance(tags, str):
         tags = tags.split(",")
     saida = []
     for t in tags or []:
         t = re.sub(r"[\s_]+", "-", normalizar(nome_seguro(t))).strip("-")
-        if t and t not in saida:
+        if t and not t.isdigit() and t not in saida:
             saida.append(t)
     return saida
 
@@ -963,6 +965,50 @@ def sincronizar(mensagem, caminhos=None):
         return f"commit local; pull --rebase falhou: {saida[-300:]}"
     rc, saida = git("push")
     return "commit + push ok" if rc == 0 else f"commit local; push falhou: {saida[-300:]}"
+
+
+# A vista do vault para quem o abre no Obsidian (Bases): le o frontmatter que toda nota ja
+# tem, entao o servidor nao a mantem. O kanban pede Obsidian 1.14+.
+BASE_DO_VAULT = """filters:
+  and:
+    - file.hasProperty("tipo")
+    - 'tipo != "hub"'
+views:
+  - type: table
+    name: "Por projeto"
+    groupBy:
+      property: projeto
+      direction: ASC
+    sort:
+      - property: data
+        direction: DESC
+    order:
+      - file.name
+      - tipo
+      - status
+      - data
+  - type: kanban
+    name: "Por status"
+    groupBy:
+      property: status
+      direction: ASC
+    groupOrder:
+      - rascunho
+      - ativo
+      - resolvido
+      - obsoleto
+    order:
+      - file.name
+      - projeto
+      - tipo
+"""
+
+
+def garantir_base():
+    """Existente sempre ganha: as vistas se ajustam no Obsidian, e o servidor nao as regrava."""
+    caminho = os.path.join(VAULT, "Notas.base")
+    if not os.path.exists(caminho):
+        escrever(caminho, BASE_DO_VAULT)
 
 
 def garantir_home():
@@ -1147,6 +1193,7 @@ def salvar_nota(projeto="", tipo="", titulo="", corpo="", resumo="", status="ati
             raise ErroUso(f"spec de origem nao existe no projeto {projeto}: {artefato}. "
                           "Grave-a antes dos tickets (salvar_nota).")
     hub_novo = garantir_hub(projeto, descricao_projeto, repo)
+    garantir_base()
     aviso = None
     if arquivos:
         lista = arquivos.split(",") if isinstance(arquivos, str) else list(arquivos)
@@ -1304,9 +1351,9 @@ def sincronizar_lote(mensagem=""):
 # ---------- reorganizar: renomear e dividir ----------
 
 def substituir_links(texto, antigo, novo):
-    """[[antigo]], [[antigo|x]], [[antigo#y]] e [[Pasta/antigo]] viram novo, fora de
-    blocos de codigo. (texto, quantos)."""
-    padrao = re.compile(r"(\[\[(?:[^\]\[|#]*/)?)" + re.escape(antigo) + r"(?=[\]|#])")
+    """[[antigo]], [[antigo|x]], [[antigo\\|x]], [[antigo#y]] e [[Pasta/antigo]] viram novo,
+    fora de blocos de codigo. (texto, quantos)."""
+    padrao = re.compile(r"(\[\[(?:[^\]\[|#]*/)?)" + re.escape(antigo) + r"(?=[\]|#\\])")
     partes, total, pos = [], 0, 0
     for m in CODEBLOCK_RE.finditer(texto):
         trecho_, k = padrao.subn(lambda mm: mm.group(1) + novo, texto[pos:m.start()])
@@ -1993,7 +2040,8 @@ FERRAMENTAS = [
          "status": {"type": "string",
                     "description": "rascunho | ativo (padrao) | resolvido | obsoleto"},
          "tags": {"type": "array", "items": {"type": "string"},
-                  "description": "1-3, kebab-case sem acento (opcional)."},
+                  "description": "1-3, kebab-case sem acento (opcional). Tag so de numeros "
+                                 "e descartada: o Obsidian nao a aceita."},
          "data": {"type": "string",
                   "description": "YYYY-MM-DD (padrao: hoje; migracao: data do 1o commit)."},
          "artefato": {"type": "string",
