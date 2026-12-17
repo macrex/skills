@@ -131,6 +131,18 @@ describe('visao do painel', () => {
     expect(visao(com({ leva: { ...leva, fechada: true } })).cabecalho.fase).toEqual({ texto: 'leva fechada', estado: 'fechada' })
   })
 
+  test('o grill comecado depois da leva fechada tira a leva do painel: a Execucao, o selo e o Resumo ficam sem ela', async () => {
+    const fechada = { ...leva, fechada: true, fase: 'fechamento', fim: base.agora - 120000 }
+    const novo = { ...grill, fora: undefined, documento: undefined, fim: undefined, linha: undefined, inicio: base.agora - 60000 }
+    const v = visao(com({ aba: 'execucao', leva: fechada, grill: novo, agentes: quietos }))
+    expect(v.cabecalho).toMatchObject({ sobre: 'Grill', titulo: novo.pedido })
+    expect((v.corpo as Execucao).ondas).toEqual([])
+    expect(v.abas.find(a => a.id === 'execucao')?.selo).toBeUndefined()
+    expect(corpo<Resumo>(com({ leva: fechada, grill: novo, agentes: quietos })).execucao).toMatchObject({ vazio: true, rotulo: 'sem leva' })
+    // o grill de antes da leva segue com ela
+    expect((visao(com({ aba: 'execucao', leva: fechada, agentes: quietos })).corpo as Execucao).ondas.length).toBeGreaterThan(0)
+  })
+
   test('o cabecalho da leva fechada diz se o /cpv ja rodou; sem ele, quem avisa que falta e a barra', async () => {
     const fechada = { ...leva, fechada: true, fase: 'fechamento', fim: base.agora }
     const semCpv = visao(com({ leva: fechada, agentes: quietos }))

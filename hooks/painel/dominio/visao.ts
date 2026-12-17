@@ -505,7 +505,10 @@ function tokensDoUso(uso: Record<string, UsoDoLoop>): TokensDoUso | undefined {
   return { total: tokens(tudo), cache: tokens(cache), parteCache: porcento(tudo ? Math.round((cache / tudo) * 100) : 0) }
 }
 
-export function visao(e: EntradaDaVisao): Visao {
+export function visao(entrada: EntradaDaVisao): Visao {
+  // a leva fechada antes do grill em curso e a de antes: o painel fala do grill, sem os tickets dela
+  const deAntes = entrada.leva?.fechada && naTela(entrada.grill) && entrada.leva.inicio! < entrada.grill!.inicio!
+  const e = deAntes ? { ...entrada, leva: null } : entrada
   const { leva } = e
   // o grill na tela: o que o inicio da leva nao tirou; sem leva, o ultimo
   const grill = leva ? naTela(e.grill) : e.grill
