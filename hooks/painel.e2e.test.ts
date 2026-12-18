@@ -507,16 +507,10 @@ describe('painel da leva, de ponta a ponta', () => {
     }
     confere('35 compactacao', compactacoes.join('\n'))
 
-    // o Abrir painel da faixa, o /painel-macrex que fecha e abre, e a linha do marco na conversa
-    for (const surface of SURFACES) {
-      const ui = await $.ui.mount({ plugin: PLUGIN, component: 'AbovePrompt', surface, props: PROPS_DA_FAIXA } as never)
-      if (surface === 'terminal') await ui.press({ key: 'faixa:abrir' })
-      confere(`36 faixa com o pane aberto · ${surface}`, await quadro(ui))
-      await ui.unmount()
-    }
+    // o /painel-macrex que abre, fecha e abre, e a linha do marco na conversa
     const comando = async () => resultados.push(`painel-macrex: ${JSON.stringify(await $.command.run({ command: 'painel-macrex' } as never))}`)
     await comando()
-    await faixa('37 faixa com o pane fechado')
+    await comando()
     await comando()
     for (const surface of SURFACES) {
       const ui = await $.ui.mount({

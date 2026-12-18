@@ -80,7 +80,7 @@ sem Obsidian, pule o que fala de vault.
 - Pede o Claude Code 2.1.287 ou mais novo. O `/painel-macrex` é um mod: só aparece onde a Anthropic já
   liberou os mods, e sem eles o resto do plugin funciona igual.
 - No [herdr-app](https://herdr.dev), com o [painel-faz-herdr](https://github.com/macrex/painel-faz-herdr)
-  instalado, o `/painel-macrex` e o Abrir painel da faixa mostram o painel **Faz** na coluna da direita, ao
+  instalado, o `/painel-macrex` mostra o painel **Faz** na coluna da direita, ao
   lado de Files e Changes, no lugar do pane do terminal; o botão Faz da barra de abas o abre também. Lá, a
   partir da versão 1.23.0 do plugin, o painel tem desenho próprio de aplicativo, com as mesmas cinco abas: a fonte de interface do app, pílulas
   e barras de progresso, o cabeçalho e as abas parados no topo e a barra de ação parada no rodapé. Com um

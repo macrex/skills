@@ -5422,23 +5422,6 @@ describe('painel da leva', () => {
     expect(await quadro(ui)).toMatch(/\n\[ Git \] {2}1 arquivo alterado \+1 -0 · de 6 no projeto\n/)
   })
 
-  test('o Abrir painel da faixa tambem abre o pane com o bloco Codigo do Resumo e o selo ja contados', async ($, on) => {
-    const { sessao, marco } = mundo($, on)
-    const { git } = repo(on)
-    const abertos = comPane(on)
-    on('ui.render', { component: 'AbovePrompt' }, ($, e) => h($.ui.resolve(e).Box, {}))
-    git.mudados = ['hooks/register.js']
-    git.diff = REGISTER
-    await sessao()
-    await marco({ marco: 'inicio', documento: 'doc' })
-    const faixa = await $.ui.mount({ plugin: 'macrex-skills', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 }, view: {} } } as never)
-    await faixa.press({ key: 'faixa:abrir' })
-    expect([...abertos]).toEqual(['painel-macrex'])
-    const ui = await $.ui.mount(PANE)
-    expect(await ui.find({ type: 'Button', text: /^Git 1$/ })).toBeDefined()
-    expect(await quadro(ui)).toMatch(/\n\[ Git \] {2}1 arquivo alterado \+1 -1 · de 5 no projeto\n/)
-  })
-
   test('com o pane fechado e a aba Resumo, a ferramenta que muda arquivo nao roda git nenhum; com ele aberto, roda', async ($, on) => {
     const { relogio, sessao, marco } = mundo($, on)
     const rodados: string[] = []
@@ -5557,47 +5540,41 @@ describe('painel da leva', () => {
   })
 })
 
-// A leva viva fora do pane: a faixa acima do prompt, o sufixo do spinner e a linha do marco.
+// A leva viva fora do pane: o alerta na faixa acima do prompt, o sufixo do spinner e a linha do marco.
 const FAIXA = { plugin: 'macrex-skills', component: 'AbovePrompt', surface: 'terminal' } as const
 const PROPS_DA_FAIXA = { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 }, view: {} }
 
 describe('faixa da leva', () => {
-  test('no workflow a faixa conta os tickets que os agentes marcam de dentro dele, os paralelos juntos', async ($, on) => {
+  test('no workflow o spinner conta os tickets que os agentes marcam de dentro dele, os paralelos juntos', async ($, on) => {
     const { marco } = mundo($, on)
-    on('ui.panes', () => ({ value: [] }))
-    on('ui.render', { component: 'AbovePrompt' }, ($, e) => {
-      const { Text } = $.ui.resolve(e)
-      return h(Text, {}, 'outro mod')
-    })
+    on('ui.render', { component: 'Spinner' }, ($, e) => h($.ui.resolve(e).Text, {}, `${e.props.word}${e.props.suffix}`))
     await marco({ marco: 'inicio', documento: 'doc' })
     await marco({ marco: 'tickets', tickets: [...TICKETS, { id: '03', titulo: 'Tres' }, { id: '04', titulo: 'Quatro' }] })
     await marco({ marco: 'fase', fase: 'implement', modo: 'workflow' })
-    const ui = await $.ui.mount({ ...FAIXA, props: PROPS_DA_FAIXA } as never)
     const linha = async () => {
-      await ui.redraw(PROPS_DA_FAIXA as never)
-      return (await ui.find({ type: 'Text', text: /^Leva/ }))?.text
+      const ui = await $.ui.mount({ plugin: 'macrex-skills', component: 'Spinner', surface: 'terminal', props: { word: 'Leva', message: null, suffix: '…', mode: 'responding' } } as never)
+      const texto = (await ui.find({ type: 'Text', text: /^Leva/ }))?.text
+      await ui.unmount()
+      return texto
     }
     const doAgente = (agentId: string, input: Record<string, unknown>) => $.tool.call({ tool: MARCO, agentId, ...input } as never)
-    expect(await linha()).toMatch(/^Leva · implement · ticket 0\/4 · /)
+    expect(await linha()).toBe('Leva · implement · ticket 0/4…')
     await doAgente('a1', { marco: 'ticket', ticket: '01' })
-    expect(await linha()).toMatch(/^Leva · implement · ticket 1\/4 · /)
+    expect(await linha()).toBe('Leva · implement · ticket 1/4…')
     await doAgente('a1', { marco: 'portao', ticket: '01', portao: 'verde' })
-    // a onda seguinte roda dois juntos: a faixa diz os dois
+    // a onda seguinte roda dois juntos: o spinner diz os dois
     await doAgente('a2', { marco: 'ticket', ticket: '02' })
     await doAgente('a3', { marco: 'ticket', ticket: '03' })
-    expect(await linha()).toMatch(/^Leva · implement · tickets 2 e 3\/4 · /)
+    expect(await linha()).toBe('Leva · implement · tickets 2 e 3/4…')
     await doAgente('a2', { marco: 'portao', ticket: '02', portao: 'verde' })
-    expect(await linha()).toMatch(/^Leva · implement · ticket 3\/4 · /)
+    expect(await linha()).toBe('Leva · implement · ticket 3/4…')
     await doAgente('a3', { marco: 'portao', ticket: '03', portao: 'verde' })
-    expect(await linha()).toMatch(/^Leva · implement · ticket 3\/4 · /)
+    expect(await linha()).toBe('Leva · implement · ticket 3/4…')
   })
 
-  test('a faixa mostra a leva aberta numa linha com o Abrir painel, estreita da direita para a esquerda e some com survey, sem leva ou fechada', async ($, on) => {
+  test('a faixa nao mostra a leva aberta, so o que outro mod desenha nela', async ($, on) => {
     const { marco, relogio } = mundo($, on)
-    const abertos = new Set<string>()
-    on('ui.open', ($, e) => { abertos.add(e.id); return { value: { isPlaced: true } } })
-    on('ui.panes', () => ({ value: [...abertos].map(id => ({ id, title: id, isShown: true, isFocused: false, isPlaced: true })) }))
-    // o que outro mod desenha na faixa fica embaixo da linha da leva
+    on('ui.panes', () => ({ value: [] }))
     on('ui.render', { component: 'AbovePrompt' }, ($, e) => {
       const { Text } = $.ui.resolve(e)
       return h(Text, {}, 'outro mod')
@@ -5615,24 +5592,7 @@ describe('faixa da leva', () => {
     await marco({ marco: 'ticket', ticket: '02' })
     await relogio.advance(segundos(80))
     await ui.redraw(PROPS_DA_FAIXA as never)
-    // uma contagem so, a do ticket em curso: sem os verdes, que o painel mostra
-    expect(await quadro(ui)).toMatch(/^Leva · implement · ticket 2\/2 · 1m20s {2}\[ Abrir painel \]\noutro mod$/)
-
-    // estreita: sai o tempo, depois o ticket, depois a fase
-    const larg = (n: number) => ui.redraw({ ...PROPS_DA_FAIXA, bodyColumns: n } as never)
-    await larg(46)
-    expect((await ui.find({ type: 'Text', text: /^Leva/ }))?.text).toBe('Leva · implement · ticket 2/2')
-    await larg(40)
-    expect((await ui.find({ type: 'Text', text: /^Leva/ }))?.text).toBe('Leva · implement')
-    await larg(30)
-    expect((await ui.find({ type: 'Text', text: /^Leva/ }))?.text).toBe('Leva')
-
-    // o Abrir painel abre o pane e some
-    await larg(120)
-    await ui.press({ key: 'faixa:abrir' })
-    expect([...abertos]).toEqual(['painel-macrex'])
-    expect(await ui.find({ type: 'Button', text: /Abrir painel/ })).toBeUndefined()
-    expect(await ui.find({ type: 'Text', text: /^Leva · implement/ })).toBeDefined()
+    expect(await quadro(ui)).toBe('outro mod')
 
     await ui.redraw({ ...PROPS_DA_FAIXA, hasSurvey: true } as never)
     expect(await ui.find({ text: /^Leva/ })).toBeUndefined()
@@ -5663,8 +5623,7 @@ describe('faixa da leva', () => {
     const alerta = await linhaDoAlerta()
     expect(alerta?.text).toBe('ticket 01 com portão vermelho')
     expect(alerta?.props.color).toBe('#f7768e')
-    // a linha do alerta fica embaixo da linha da leva
-    expect(await quadro(ui)).toMatch(/^.*implement · ticket 1\/2.*\nticket 01 com portão vermelho\n?$/)
+    expect(await quadro(ui)).toMatch(/^ticket 01 com portão vermelho\n?$/)
     // o toast sai uma vez, nao a cada tique
     await relogio.advance(segundos(3))
     expect(alertas()).toEqual(['Alerta: ticket 01 com portão vermelho'])
@@ -5688,25 +5647,6 @@ describe('faixa da leva', () => {
     expect(await quadro(ui)).toBe('')
     expect(alertas()).toHaveLength(3)
     expect(await ui.find({ text: /Leva/ })).toBeUndefined()
-  })
-
-  test('durante o turno a faixa tira a linha da leva, que o spinner ja mostra, e guarda a do alerta', async ($, on) => {
-    const { marco } = mundo($, on)
-    on('ui.render', { component: 'AbovePrompt' }, ($, e) => h($.ui.resolve(e).Box, {}))
-    on('ui.panes', () => ({ value: [] }))
-    const ui = await $.ui.mount({ ...FAIXA, props: PROPS_DA_FAIXA } as never)
-    await marco({ marco: 'inicio', documento: 'doc' })
-    await marco({ marco: 'tickets', tickets: TICKETS })
-    await marco({ marco: 'fase', fase: 'implement' })
-    await marco({ marco: 'ticket', ticket: '01' })
-    await ui.redraw({ ...PROPS_DA_FAIXA, isWorking: true } as never)
-    expect(await quadro(ui)).toBe('')
-    await marco({ marco: 'portao', ticket: '01', portao: 'vermelho' })
-    await ui.redraw({ ...PROPS_DA_FAIXA, isWorking: true } as never)
-    expect(await quadro(ui)).toMatch(/^ticket 01 com portão vermelho\n?$/)
-    // parada, a linha da leva volta com o Abrir painel
-    await ui.redraw(PROPS_DA_FAIXA as never)
-    expect(await quadro(ui)).toMatch(/^Leva · implement · ticket 1\/2 · 0s {2}\[ Abrir painel \]\nticket 01 com portão vermelho/)
   })
 
   test('sem leva, o agente aguardando e o sem saida acendem o alerta na faixa e num toast, e somem com a causa; o Resumo segue no repouso', { timeoutMs: 30000 }, async ($, on) => {

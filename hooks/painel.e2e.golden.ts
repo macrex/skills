@@ -375,10 +375,8 @@ fase 2 de 7 · spec há 9s
 [ Git ]  0 arquivos alterados
 [ Uso ]  sem custo medido
 [ Limpar painel ]`,
-  "21 faixa leva spec · terminal": `Leva · to-spec · 9s  [ Abrir painel ]
-outro mod`,
-  "21 faixa leva spec · desktop": `Leva · to-spec · 9s  [ Abrir painel ]
-outro mod`,
+  "21 faixa leva spec · terminal": `outro mod`,
+  "21 faixa leva spec · desktop": `outro mod`,
   "22 spinner leva spec · terminal": `Sauteing · to-spec…`,
   "22 spinner leva spec · desktop": `Sauteing · to-spec…`,
   "23 leva implement agentes sem saida · terminal": `Leva · inline  10m34s
@@ -447,11 +445,9 @@ workflow tickets                                      rodando     10m01s
 haiku-time                                     haiku  rodando     10m01s
 [ Parar ]  sem saída há 10 min
 opus-implement-01                           opus-5-5  concluído    1m35s`,
-  "24 faixa alerta sem saida · terminal": `Leva · implement · ticket 2/3 · 10m34s  [ Abrir painel ]
-sonnet-testes sem saída há 10 min · haiku-time sem saída há 10 min
+  "24 faixa alerta sem saida · terminal": `sonnet-testes sem saída há 10 min · haiku-time sem saída há 10 min
 outro mod`,
-  "24 faixa alerta sem saida · desktop": `Leva · implement · ticket 2/3 · 10m34s  [ Abrir painel ]
-sonnet-testes sem saída há 10 min · haiku-time sem saída há 10 min
+  "24 faixa alerta sem saida · desktop": `sonnet-testes sem saída há 10 min · haiku-time sem saída há 10 min
 outro mod`,
   "25 leva portao vermelho · terminal": `Leva · inline  10m37s
 Painel em módulos  implement · em curso
@@ -479,11 +475,9 @@ fase 4 de 7 · implement há 10m22s
 [ Git ]  0 arquivos alterados
 [ Uso ]  sem custo medido
 [ Limpar painel ]`,
-  "26 faixa portao vermelho · terminal": `Leva · implement · ticket 2/3 · 10m37s  [ Abrir painel ]
-ticket 02 com portão vermelho
+  "26 faixa portao vermelho · terminal": `ticket 02 com portão vermelho
 outro mod`,
-  "26 faixa portao vermelho · desktop": `Leva · implement · ticket 2/3 · 10m37s  [ Abrir painel ]
-ticket 02 com portão vermelho
+  "26 faixa portao vermelho · desktop": `ticket 02 com portão vermelho
 outro mod`,
   "27 faixa portao vermelho no turno · terminal": `ticket 02 com portão vermelho
 outro mod`,
@@ -491,17 +485,13 @@ outro mod`,
 outro mod`,
   "28 spinner implement · terminal": `Sauteing · implement · ticket 2/3…`,
   "28 spinner implement · desktop": `Sauteing · implement · ticket 2/3…`,
-  "29 faixa permissao pendente · terminal": `Leva · implement · ticket 2/3 · 10m41s  [ Abrir painel ]
-permissão pendente: Bash
+  "29 faixa permissao pendente · terminal": `permissão pendente: Bash
 outro mod`,
-  "29 faixa permissao pendente · desktop": `Leva · implement · ticket 2/3 · 10m41s  [ Abrir painel ]
-permissão pendente: Bash
+  "29 faixa permissao pendente · desktop": `permissão pendente: Bash
 outro mod`,
-  "30 faixa agente aguardando · terminal": `Leva · code-review · ticket 3/3 · 10m52s  [ Abrir painel ]
-sonnet-revisor aguardando
+  "30 faixa agente aguardando · terminal": `sonnet-revisor aguardando
 outro mod`,
-  "30 faixa agente aguardando · desktop": `Leva · code-review · ticket 3/3 · 10m52s  [ Abrir painel ]
-sonnet-revisor aguardando
+  "30 faixa agente aguardando · desktop": `sonnet-revisor aguardando
 outro mod`,
   "31 leva qualidade resumo · terminal": `Leva · inline  11m10s
 Painel em módulos  qualidade · em curso
@@ -696,14 +686,6 @@ sujos: velho.txt
 03 Composition root: verde
 auto -> {}
 precompute -> {"skip":"leva aberta: o resumo leva o estado dela"}`,
-  "36 faixa com o pane aberto · terminal": `Leva · qualidade · ticket 3/3 · 11m10s
-outro mod`,
-  "36 faixa com o pane aberto · desktop": `Leva · qualidade · ticket 3/3 · 11m10s
-outro mod`,
-  "37 faixa com o pane fechado · terminal": `Leva · qualidade · ticket 3/3 · 11m10s  [ Abrir painel ]
-outro mod`,
-  "37 faixa com o pane fechado · desktop": `Leva · qualidade · ticket 3/3 · 11m10s  [ Abrir painel ]
-outro mod`,
   "38 linha do marco · terminal": `◆ marco portao · ticket 01 · verde`,
   "38 linha do marco · desktop": `◆ marco portao · ticket 01 · verde`,
   "40 codigo · terminal": `Leva · inline  11m10s
@@ -1230,6 +1212,7 @@ mcp__macrex-skills__faz_marco: {"result":"marco registrado; fase qualidade"}
 mcp__macrex-skills__faz_marco: {"result":"marco registrado; fase qualidade"}
 mcp__macrex-skills__faz_marco: {"deny":"ticket inexistente: 09"}
 mcp__macrex-skills__faz_marco: {"deny":"item repete o titulo do cartao (Qualidade): nomeie o passo, ex. Achados da revisao, Testes, Build"}
+painel-macrex: {"text":"Painel da leva aberto."}
 painel-macrex: {"text":"Painel da leva fechado."}
 painel-macrex: {"text":"Painel da leva aberto."}
 Edit: {"result":{}}

@@ -1801,14 +1801,6 @@ export function registrarPane(on: On, ctx: Contexto) {
     return { text: 'Painel da leva aberto.' }
   })
 
-  // o Abrir painel da faixa (fora-do-pane.ts) abre o pane sem passar pelo comando: depois dele, o
-  // mesmo refazer
-  on('ui.press', { element: 'faixa:abrir' }, async ($, e, next) => {
-    const r = await next(e)
-    await refazer($, ctx, await read($, ABA))
-    return r
-  })
-
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) =>
     // o tamanho do corpo do pane; o viewport e o da tela inteira, e centralizar por ele joga o
     // desenho para baixo, fora do pane baixo
