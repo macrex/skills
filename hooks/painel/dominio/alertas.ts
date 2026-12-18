@@ -19,6 +19,7 @@ export function alertas({ leva, agentes, permissao, agora }: { leva: Leva | null
   const lista: { chave: string; texto: string; vermelho?: boolean; agente?: LevaAgente }[] = []
   if (leva && !leva.fechada) {
     for (const t of leva.tickets) if (t.estado === 'vermelho') lista.push({ chave: `portao:${t.id}`, texto: `ticket ${t.id} com portão vermelho`, vermelho: true })
+    if (leva.pausaDesde != null) lista.push({ chave: `pausa:${leva.pausaDesde}`, texto: 'leva pausada pelo limite de uso: o tempo volta a contar no próximo turno' })
   }
   // a permissao pedida por um sub-agente e um alerta dele; a da sessao principal vem sem agentId
   const pediu = permissao?.agentId ? agentes.find(a => a.agentId === permissao.agentId) : undefined

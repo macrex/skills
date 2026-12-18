@@ -88,9 +88,19 @@ export function duracao(ms: number) {
 // a previsao, que vem em minutos inteiros
 export const prevista = (min: number) => (min < 60 ? `${min}m` : `${Math.floor(min / 60)}h${dois(min % 60)}m`)
 
-// o quanto de [inicio, fim] caiu em espera pelo usuario
-export const esperado = (inicio: number, fim: number, esperas: [number, number][] = []) =>
-  esperas.reduce((soma, [a, b]) => soma + Math.max(0, Math.min(b, fim) - Math.max(a, inicio)), 0)
+// o quanto de [inicio, fim] caiu em espera pelo usuario; as esperas sobrepostas (a pausa pelo limite
+// de uso e a sessao parada ate o usuario digitar) contam uma vez
+export const esperado = (inicio: number, fim: number, esperas: [number, number][] = []) => {
+  let soma = 0
+  let ate = -Infinity
+  for (const [a, b] of [...esperas].sort((x, y) => x[0] - y[0])) {
+    soma += Math.max(0, Math.min(b, fim) - Math.max(a, ate, inicio))
+    ate = Math.max(ate, b)
+  }
+  return soma
+}
+// as esperas da leva com a pausa pelo limite de uso, ainda aberta, ate agora
+export const esperasDe = (leva: Leva, agora: number): [number, number][] => [...(leva.esperas ?? []), ...(leva.pausaDesde == null ? [] : [[leva.pausaDesde, agora] as [number, number]])]
 // o tempo da maquina entre dois marcos, sem as esperas pelo usuario, ou undefined sem um deles
 export const daMaquina = (inicio: number | undefined, fim: number | undefined, esperas?: [number, number][]) =>
   inicio == null || fim == null ? undefined : fim - inicio - esperado(inicio, fim, esperas)

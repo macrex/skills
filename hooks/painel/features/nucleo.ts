@@ -1502,8 +1502,29 @@ export function registrarPermissaoETurno(on: On) {
     }
     return next(e)
   })
+  // o limite de uso parou a sessao com a leva aberta: ela fica pausada, e o proximo turno do laco
+  // principal (o usuario que volta, a sessao reaberta) fecha a pausa nas esperas, com ou sem
+  // sub-agente vivo, que o limite parou junto
+  on('classic.StopFailure', async ($, e, next) => {
+    const leva = await read($, LEVA)
+    if (e.error === 'rate_limit' && leva && !leva.fechada && leva.pausaDesde == null) {
+      const nova = { ...leva, pausaDesde: await $.clock.now() }
+      await $.store.set(chave(await $.session.root()), nova)
+      await update($, LEVA, () => nova)
+      await alertar($)
+    }
+    return next(e)
+  })
   on('turn.start', async ($, e, next) => {
     await update($, OCIOSO, () => null)
+    const leva = await read($, LEVA)
+    if (leva?.pausaDesde != null) {
+      const { pausaDesde, ...sem } = leva
+      const nova = { ...sem, esperas: [...(leva.esperas ?? []), [pausaDesde, await $.clock.now()] as [number, number]] }
+      await $.store.set(chave(await $.session.root()), nova)
+      await update($, LEVA, () => nova)
+      await alertar($)
+    }
     return next(e)
   })
 

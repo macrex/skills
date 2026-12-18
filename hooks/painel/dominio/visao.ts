@@ -10,7 +10,7 @@ import { haQuanto } from './git.ts'
 import { grafoEmSvg } from './grafo.ts'
 import { ABAS, TRILHO, FASES_COM_ITENS, DO_AGENTE } from './vocabulario.ts'
 import type { Aba, Tokens } from './vocabulario.ts'
-import { duracao, dolares, porcento, tokens, prevista, daMaquina, verdes, custoDoItem, tokensDoItem, custoDaFase, ateResetar, somar, total, nomeDa, modeloCurto } from './formato.ts'
+import { duracao, dolares, porcento, tokens, prevista, daMaquina, esperasDe, verdes, custoDoItem, tokensDoItem, custoDaFase, ateResetar, somar, total, nomeDa, modeloCurto } from './formato.ts'
 import { alertas, vivo, semSaida, textoSemSaida, keyDeParar } from './alertas.ts'
 import { semSkill, naTela, executadoPelaLeva } from './marcos.ts'
 import { linhasDaArvore } from './arvore.ts'
@@ -607,7 +607,7 @@ function tempoDaFase(leva: Leva, f: string, agora: number) {
 }
 // a previsao da leva: a porcentagem do previsto em destaque e, no texto, o tempo da maquina contra o previsto
 const previsaoDaLeva = (leva: Leva, agora: number) => {
-  const real = daMaquina(leva.inicio, leva.fim ?? agora, leva.esperas)
+  const real = daMaquina(leva.inicio, leva.fim ?? agora, esperasDe(leva, agora))
   if (leva.previsao == null || real == null) return undefined
   const { pct, tempo, ...medidor } = contraPrevisto(leva.previsao, real)
   return { destaque: `${pct} do previsto`, texto: tempo, ...medidor }
@@ -854,8 +854,9 @@ function execucao(e: EntradaDaVisao, _grill: Grill | null, daBarra: BarraDeAcao)
   // o tempo do ticket e do item e o da maquina, sem o que o item passou esperando, nem a espera aberta
   type ComTempo = { estado: string; inicioEm?: number; fimEm?: number; esperaMs?: number; esperaDesde?: number }
   const esperou = (t: ComTempo) => (t.esperaMs ?? 0) + (t.esperaDesde != null ? agora - t.esperaDesde : 0)
-  const realDe = (t: ComTempo) => (t.inicioEm != null && (t.fimEm != null || t.estado === 'em-curso') ? daMaquina(t.inicioEm, t.fimEm ?? agora, leva.esperas)! - esperou(t) : undefined)
-  const estadoDe = (t: ComTempo): EstadoDoPortao => (t.estado === 'em-curso' && t.esperaDesde != null ? 'aguardando' : (t.estado as EstadoDoPortao))
+  const realDe = (t: ComTempo) => (t.inicioEm != null && (t.fimEm != null || t.estado === 'em-curso') ? daMaquina(t.inicioEm, t.fimEm ?? agora, esperasDe(leva, agora))! - esperou(t) : undefined)
+  // o item em curso com a leva pausada pelo limite de uso tambem aguarda
+  const estadoDe = (t: ComTempo): EstadoDoPortao => (t.estado === 'em-curso' && (t.esperaDesde != null || leva.pausaDesde != null) ? 'aguardando' : (t.estado as EstadoDoPortao))
   const TEXTO_DO_ESTADO: Record<EstadoDoPortao, string> = { pendente: 'pendente', 'em-curso': 'em curso', aguardando: 'aguardando', verde: 'verde', vermelho: 'vermelho' }
   // o total de tokens com a unidade; o zero e de quem nenhuma resposta contada alcancou: sem medida
   const comTokens = (n: number | null | undefined) => (n ? { tokens: `${tokens(n)} tokens` } : {})

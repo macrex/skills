@@ -185,6 +185,36 @@ describe('painel da leva', () => {
     const r = await marco({ marco: 'fechamento' })
     expect(r.result).toContain(['| Ticket | Portão | Previsto | Real | Desvio |', '|---|---|---|---|---|', '| 01 Mod do painel | verde | 10m | 8m00s | -20% |', '| 02 Ferramenta faz_marco | pendente | 5m | — | — |', '| 03 Ticket novo | pendente | — | — | — |', '| Leva inteira | fechada | 1h30m | 9m00s | -90% |'].join('\n'))
   })
+  test('o limite de uso pausa a leva do StopFailure de rate_limit ate o turno seguinte: o ticket em curso aguarda com o tempo parado, e nem ele nem a leva contam a noite', async ($, on) => {
+    const store: Record<string, unknown> = {}
+    const { relogio, marco, sessao, toasts } = mundo($, on, store)
+    on('classic.StopFailure', () => ({}) as never)
+    on('turn.start', ($, e) => ({ turnId: e.turnId }))
+    on('turn.complete', () => ({ text: '' }))
+    on('prompt.submit', ($, e) => ({ text: e.text }))
+    await marco({ marco: 'inicio', documento: 'doc' })
+    await marco({ marco: 'tickets', tickets: TICKETS })
+    await marco({ marco: 'ticket', ticket: '01' })
+    await relogio.advance(segundos(15 * 60))
+    // 2h da manha: a janela de 5 h acaba no meio do ticket, e a sessao so volta 8 h depois
+    await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'error' } as never)
+    await $.classic.StopFailure({ error: 'rate_limit' } as never)
+    await relogio.advance(segundos(8 * 3600))
+    const ui = await $.ui.mount(PANE)
+    await ui.press({ key: 'aba:execucao' })
+    expect(await quadro(ui)).toMatch(/01 \] {2}Mod do painel {2,}aguardando ◌\n15m00s\n/)
+    expect(toasts.some(t => t.includes('limite de uso'))).toBe(true)
+    // a sessao reaberta volta no primeiro turno, que fecha a pausa; a espera da sessao parada ate o
+    // usuario digitar cobre a mesma noite, e as duas contam uma vez
+    await sessao()
+    await $.prompt.submit({ text: 'continua', origin: { kind: 'composer' } } as never)
+    await $.turn.start({ text: 'continua', turnId: 't2' } as never)
+    await marco({ marco: 'portao', ticket: '01', portao: 'verde' })
+    const r = await marco({ marco: 'fechamento' })
+    expect(r.result).toContain('| 01 Mod do painel | verde | — | 15m00s | — |')
+    expect(r.result).toContain('| Leva inteira | fechada | — | 15m00s | — |')
+  })
+
   test('a fase tickets devolve a calibracao do time.md; o fechamento grava nele a leva em tempo da maquina, sem a espera pelo usuario', async ($, on) => {
     const { relogio, marco } = mundo($, on)
     // o time.md do projeto, na ferramenta tempos do vault-docs; nada vai ao repositorio

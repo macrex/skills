@@ -70,6 +70,9 @@ export type Leva = {
   // os intervalos [inicio, fim] em que a leva esperou o usuario (permissao pendente, ou a sessao
   // parada ate ele digitar), que o tempo da maquina desconta
   esperas?: [number, number][]
+  // a sessao parada pelo limite de uso (o StopFailure de rate_limit) desde esta hora: uma espera
+  // aberta, que o proximo turno do laco principal fecha nas esperas
+  pausaDesde?: number
   // a entrada na fase fechamento ja gravou a leva no time.md do vault
   noTimeMd?: boolean
   tickets: LevaTicket[]
