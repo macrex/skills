@@ -17,7 +17,7 @@ argument-hint: [migrar|migrar tudo]
 
 # obsidian-docs — documentação de projetos no Obsidian
 
-# Versao: 15.11
+# Versao: 15.12
 
 Todo acesso ao vault é pelo MCP `vault-docs`, que aplica as convenções. Você decide
 **o quê** documentar e escreve o conteúdo; ele cuida do **como**. **NUNCA** Read/Grep/Glob/Write/Edit

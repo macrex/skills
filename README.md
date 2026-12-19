@@ -96,7 +96,7 @@ sem Obsidian, pule o que fala de vault.
   cai na página, e um toast diz por quê.
 - Depois de instalar ou atualizar, reinicie a sessão (`claude --continue` mantém a conversa); até lá
   vale a versão anterior.
-- No Windows o plugin chama `python3`: se só existe `python`, ponha um `python3` no PATH.
+- O servidor do vault sobe com o primeiro de `python3`, `python` e `py` que rode Python 3.9+; o atalho da Microsoft Store fica de fora.
 - Skills antigas em `~/.claude/skills` ganham do plugin: remova-as.
 - Opcional: `/plugin install image-preview@macrex` mostra a imagem de um `[Image #N]` colado ao passar
   o ponteiro sobre ele. É a cópia do mod Image Preview do

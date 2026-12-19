@@ -17,6 +17,7 @@ const CONFERENCIAS = [
   ['Painel da leva', 'claude plugin test .'],
   ['Servidor do vault (sintaxe)', 'python -m py_compile skills/obsidian-docs/scripts/servidor_vault.py skills/obsidian-docs/scripts/validar_vault.py'],
   ['Servidor do vault', 'python skills/obsidian-docs/scripts/teste_servidor_vault.py'],
+  ['Lancador do vault-docs', 'node skills/obsidian-docs/scripts/teste-vault-docs.js'],
   ['Extensao do Pi (vault-docs)', 'node --experimental-strip-types extensions/teste-vault-docs.mjs'],
   ['Descobridor do /cpv', 'node skills/cpv/scripts/teste-repos-da-leva.js'],
   ['Varredor de segredos do /cpv', 'node skills/cpv/scripts/teste-segredos.js'],

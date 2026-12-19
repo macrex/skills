@@ -88,7 +88,7 @@ function vaultConfigurado() {
 
 const SERVIDOR = path.join(__dirname, '..', 'skills', 'obsidian-docs', 'scripts', 'servidor_vault.py');
 const PRAZO_CONTEXTO = 8000; // o hook tem 10 s; o resto e do node e do REGRAS
-const PYTHONS = ['python3', 'python']; // a extensao do Pi usa a mesma ordem
+const PYTHONS = ['python3', 'python', 'py']; // a extensao do Pi e o lancador do MCP usam a mesma ordem; py: o python.org no Windows
 
 // O contexto_projeto da pasta, pelo `--contexto` do servidor do vault, embrulhado para ir
 // depois do REGRAS; '' sem vault, sem python, sem hub, com erro ou passado o prazo. O
