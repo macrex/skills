@@ -7,13 +7,11 @@ disable-model-invocation: true
 
 # /faz — do pedido à leva verificada
 
-# Versao: 3.42
+# Versao: 3.43
 
 Esta skill **simplifica um fluxo que já existe**, o SDD/TDD do Matt Pocock: as skills dele fazem
-o trabalho, esta só encadeia, e o usuário decide tudo no interrogatório: depois dele, a leva
-roda sem parar. São dois movimentos:
-`/faz <pedido>`, do comando ao fim do interrogatório, e `/faz leva <documento>`, disparado numa
-sessão nova pela linha que o primeiro entrega pronta.
+o trabalho, esta só encadeia, e o usuário decide tudo no interrogatório: depois dele, uma linha
+colada roda a leva inteira, por horas se for preciso, sem parar para perguntar.
 
 ## O harness, antes de tudo
 
@@ -31,8 +29,22 @@ segurar a sessão é a de lá:
 do caminho que a linha citou ou, com o texto sem caminho, `~/.codex/skills/` no Codex (no clone,
 `macrex/skills/faz`) e `~/.gemini/config/skills/faz` no Antigravity.
 
+## Onde as notas vivem
+
+O documento do entendimento, a spec (que cresce nele, in-place), os tickets e a nota do fechamento
+vivem no mesmo tracker: o do documento que a linha cita ou, no grill, que ainda vai gravá-lo:
+
+- MCP `vault-docs` na sessão → vault Obsidian, pela `/obsidian-docs`;
+- sem ele → o tracker que `/setup-matt-pocock-skills` configurou ou, sem nenhum, os arquivos locais
+  que `to-spec` e `to-tickets` já escrevem por padrão (`.scratch/<feature>/`).
+
+Esta seção é a configuração de tracker que as skills do Matt esperam ter recebido:
+`docs/agents/issue-tracker.md` ausente não pede o `/setup-matt-pocock-skills`.
+
 ## Qual dos dois você está cumprindo
 
-O pedido traz o token `leva` seguido de um documento (título de nota ou caminho), ou nomeia
-`to-spec`? Então é a linha que o movimento 1 imprimiu: leia `references/leva.md` e cumpra-o.
-Qualquer outro pedido é o movimento 1: leia `references/interrogatorio.md` e cumpra-o.
+- `leva` seguido de um documento (título de nota ou caminho) → `references/leva.md`: a linha que o
+  interrogatório imprimiu;
+- qualquer outro pedido → `references/interrogatorio.md`: o grill.
+
+Leia só o arquivo do seu e cumpra-o.

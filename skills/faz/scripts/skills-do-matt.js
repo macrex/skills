@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 'use strict';
-// Acha as seis skills do Matt Pocock que o /faz encadeia, nas raizes em que o
+// Acha as skills do Matt Pocock que o /faz encadeia, nas raizes em que o
 // harness corrente as carrega, e imprime por skill o caminho e o nome pelo qual o
 // harness a chama. Roda igual em win/mac/linux, sem dependencia.
 //
 //   node skills-do-matt.js [--json]
-//   node skills-do-matt.js --linha <documento>
+//   node skills-do-matt.js --linha <curta|inline|paralela> <documento>
 //
-// Com --linha imprime o prompt da leva pronto para colar.
+// Com --linha imprime o prompt da leva pronto para colar, com as reservadas que ela usa.
 //
-// Sai 1 quando falta alguma: e o portao do movimento 1.
+// Sai 1 quando falta alguma: e o portao do interrogatorio.
 //
 // Imprime tambem o nome pelo qual o harness chama a propria faz: instalada pelo
 // plugin do Claude Code ela vira `<plugin>:faz`, e a abertura da leva tem de digitar
@@ -25,7 +25,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const SKILLS = ['grilling', 'domain-modeling', 'to-spec', 'to-tickets', 'implement-spec', 'code-review'];
+const SKILLS = ['grilling', 'domain-modeling', 'prototype', 'to-spec', 'to-tickets', 'implement', 'implement-spec', 'tdd', 'code-review'];
+// as reservadas que a linha de cada leva autoriza: a curta e, na completa, a inline e a dos modos paralelos
+const AUTORIZA = { curta: ['implement'], inline: ['to-spec', 'to-tickets', 'implement'], paralela: ['to-spec', 'to-tickets', 'implement-spec'] };
 
 // Raizes por harness, na ordem em que ele mesmo resolve colisao (a primeira ganha),
 // com o prefixo que o nome da skill leva quando vem dali. `*` casa um nivel de pasta
@@ -124,21 +126,19 @@ function nomeDaFaz(pasta) {
 }
 
 // A linha da leva pronta, para o agente imprimir como sai: modelo preenchido por um agente fraco
-// troca a abertura e tira o prefixo dos nomes. So a abertura e as tres reservadas, que so o usuario
-// autoriza: o resto da leva (modos, modelos, revisao, correcoes, qualidade, sem commit) esta na
+// troca a abertura e tira o prefixo dos nomes. So a abertura e as reservadas, que so o usuario
+// autoriza: o resto da leva (modos, modelos, revisao, correcoes, qualidade, commit local) esta na
 // leva.md. Cada nome abre uma linha, para a quebra que o terminal faz na linha longa nunca o partir
 // na copia. So o Claude Code tem a abertura aqui; nos outros harnesses ela fica `<abertura>`, para
 // o agente trocar pela da referencia dele, e a condicao de fechamento vai no fim: o verificador do
 // /goal do Pi e do Codex so le o prompt. O Antigravity, sem /goal, a recebe junto: o localizador
 // nao o separa do Codex.
-function linhaDaLeva(harness, faz, nome, documento) {
+function linhaDaLeva(leva, harness, faz, nome, documento) {
   const claude = harness === 'claude-code';
   return [
     claude ? `rode /${faz} leva ${documento}` : '<abertura>',
-    `/${nome['to-spec']}`,
-    `/${nome['to-tickets']}`,
-    `/${nome['implement-spec']}`,
-    ...(claude ? [] : ['fechada quando a revisão, as correções e a qualidade passaram, sem commit.']),
+    ...AUTORIZA[leva].map((s) => `/${nome[s]}`),
+    ...(claude ? [] : ['fechada quando o commit local da leva saiu, ou o relatório final diz por que ele não saiu; sem push.']),
   ].join('\n');
 }
 
@@ -152,13 +152,13 @@ function main() {
   const faz = nomeDaFaz(pasta);
   const pedeLinha = process.argv.indexOf('--linha');
   if (pedeLinha > 0) {
-    const documento = process.argv[pedeLinha + 1];
-    if (!documento || faltam.length) {
-      process.stderr.write(faltam.length ? `faltam ${faltam.join(', ')}\n` : 'uso: --linha <documento>\n');
+    const [leva, documento] = process.argv.slice(pedeLinha + 1);
+    if (!Object.hasOwn(AUTORIZA, leva ?? '') || !documento || faltam.length) {
+      process.stderr.write(faltam.length ? `faltam ${faltam.join(', ')}\n` : `uso: --linha <${Object.keys(AUTORIZA).join('|')}> <documento>\n`);
       process.exit(1);
     }
     const nome = Object.fromEntries(skills.map((s) => [s.skill, s.nome]));
-    process.stdout.write(linhaDaLeva(harness, faz, nome, documento) + '\n');
+    process.stdout.write(linhaDaLeva(leva, harness, faz, nome, documento) + '\n');
     process.exit(0);
   }
   if (json) {

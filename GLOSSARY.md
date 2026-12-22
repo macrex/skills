@@ -7,11 +7,15 @@ O trabalho que um `/faz <pedido>` interroga e um `/faz leva <documento>` cumpre,
 _Evitar_: tarefa, feature, sprint
 
 **Prompt**:
-O texto que o `/faz <pedido>` imprime ao fim do grill para o usuário colar numa sessão nova: dispara o `/faz leva <documento>` e autoriza as skills reservadas ao usuário.
+O texto que o `/faz <pedido>` imprime ao fim do grill para o usuário colar, uma vez só: dispara o `/faz leva <documento>` e autoriza as skills reservadas ao usuário que a leva usa.
 _Evitar_: linha da leva, comando
 
+**Leva curta**:
+A leva de até três fatias rasas, implementada inline direto do documento do entendimento, sem spec nem tickets publicados; as outras são a leva completa.
+_Evitar_: leva rápida, leva simples
+
 **Fase da leva**:
-O ponto em que a leva está: grill, spec, tickets, implement, revisão, correções, qualidade, fechamento. No painel da leva, cada fase aparece pelo nome da skill que a cumpre (`to-spec`, `to-tickets`, `implement`, `code-review`), e o fechamento vira o aviso do `/cpv`.
+O ponto em que a leva está: grill, spec, tickets, implement, revisão, correções, qualidade, fechamento; a leva curta não tem spec nem tickets. No painel da leva, cada fase aparece pelo nome da skill que a cumpre (`to-spec`, `to-tickets`, `implement`, `code-review`), e o fechamento vira o aviso do `/cpv`.
 _Evitar_: passo (quando se fala do estado observado), etapa
 
 **Estado da leva**:
@@ -27,15 +31,15 @@ A verificação que decide se um ticket fechou: verde ou vermelho, com até dois
 _Evitar_: gate, check
 
 **Onda**:
-Os tickets cujos bloqueadores já fecharam, que rodam juntos, cada um na sua worktree, e entram no branch da leva pela conciliação antes da onda seguinte. Só o bloqueio entre tickets separa ondas; mexer no mesmo arquivo, não.
+Os tickets cujos bloqueadores já fecharam. Nos modos paralelos rodam juntos, cada um na sua worktree, e entram no branch da leva pela conciliação antes da onda seguinte; no inline rodam em série, na worktree da leva. Só o bloqueio entre tickets separa ondas; mexer no mesmo arquivo, não.
 _Evitar_: fronteira, lote
 
 **Branch da leva**:
-O branch local e temporário que acumula o que cada onda conciliou; nunca vai para a origem, e no fechamento vira um commit só no branch de onde a leva partiu.
+O branch local e temporário que acumula o que cada onda conciliou ou, no inline, o commit de cada ticket; nunca vai para a origem, e no fechamento vira um commit só no branch de onde a leva partiu.
 _Evitar_: branch de feature, branch de integração
 
 **Conciliação**:
-A fase automática ao fim de cada onda que junta os tickets dela no branch da leva, resolve os conflitos entre eles e verifica a soma.
+A fase automática ao fim de cada onda dos modos paralelos que junta os tickets dela no branch da leva, resolve os conflitos entre eles e verifica a soma.
 _Evitar_: integração, merge (sozinho)
 
 **Painel da leva**:

@@ -31,7 +31,7 @@ export type LevaTicket = {
   trechos?: [number, number | null][]
 }
 
-// Um item da implementacao (a Conciliacao), da revisao, das correcoes ou da qualidade (marco item).
+// Um item da implementacao (a Conciliacao ou, no inline, a Verificacao inteira), da revisao, das correcoes ou da qualidade (marco item).
 export type LevaItem = {
   fase: 'implement' | 'revisao' | 'correcoes' | 'qualidade'
   titulo: string

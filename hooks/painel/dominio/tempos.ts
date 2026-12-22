@@ -101,7 +101,8 @@ function registro(md: string) {
 const RECENTES = 5
 // o real acima de 3× ou abaixo de 1/3 da mediana do grupo e contaminado (a sessao parada, a espera que nao se mediu)
 const FORA = 3
-const CONCILIACAO = /^Conciliação \d+$/
+// no inline nao ha conciliacao: a verificacao inteira, uma vez no fim, ocupa o lugar dela
+const CONCILIACAO = /^(?:Conciliação \d+|Verificação inteira)$/
 
 const mediana = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b)
@@ -198,7 +199,7 @@ export function calibracao(md: string) {
     ...fases.map(g => {
       const [nome, modo] = doGrupo(g)
       const ls = grupos.get(g)!
-      return `| ${nome === 'conciliação' ? 'conciliação (por onda)' : nome.slice(5)} | ${modo} | ${ls.length} | ${tempo(mediana(ls.map(l => l.real)))} | ${custoMediano(ls)} |`
+      return `| ${nome === 'conciliação' ? (modo === 'inline' ? 'verificação inteira' : 'conciliação (por onda)') : nome.slice(5)} | ${modo} | ${ls.length} | ${tempo(mediana(ls.map(l => l.real)))} | ${custoMediano(ls)} |`
     }),
   ].join('\n')
 }
@@ -234,21 +235,23 @@ export function pelaBase(tickets: LevaTicket[], enviados: NonNullable<Marco['tic
   return { tickets: tickets.map(t => (novos.has(t.id) && t.previsao == null && daBase(t.id) != null ? { ...t, previsao: Math.max(1, Math.round(daBase(t.id)!)), fonte: 'mediana' as const } : t)) }
 }
 
-// A previsao da leva inteira pelas ondas, em minutos: cada onda dura o seu ticket mais longo (no
-// inline, a soma) mais a conciliacao dela no modo, e as outras fases a mediana delas no modo, ou em
-// outro modo sem amostra nele. A conciliacao nao vem de outro modo: a do sub-agents espera e junta
+// A previsao da leva inteira, em minutos: cada onda dura o seu ticket mais longo mais a conciliacao
+// dela no modo (no inline, a soma dos tickets mais uma verificacao inteira), e as outras fases (na
+// curta, sem spec nem tickets) a mediana delas no modo, ou em outro modo sem amostra nele. A conciliacao nao vem de outro modo: a do sub-agents espera e junta
 // worktrees paralelas e mediu 4× a do inline. Undefined sem a previsao e a onda de todo ticket.
-export function previsaoDaLeva(tickets: LevaTicket[], modo: string, med: Medianas) {
+export function previsaoDaLeva(tickets: LevaTicket[], modo: string, med: Medianas, curta = false) {
   if (!tickets.length || tickets.some(t => t.previsao == null || t.onda == null)) return undefined
   const outro = (nome: string) => med(nome, modo) ?? MODOS.map(m => med(nome, m)).find(v => v != null) ?? 0
   const ondas = [...new Set(tickets.map(t => t.onda!))]
   const daOnda = (o: number) => tickets.filter(t => t.onda === o).map(t => t.previsao!)
-  const implement = ondas.reduce((s, o) => s + (modo === 'inline' ? daOnda(o).reduce((a, b) => a + b, 0) : Math.max(...daOnda(o))) + (med('conciliação', modo) ?? 0), 0)
-  const fases = ['spec', 'tickets', 'revisao', 'correcoes', 'qualidade'].reduce((s, f) => s + outro(`fase ${f}`), 0)
+  const soma = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
+  const conciliacao = med('conciliação', modo) ?? 0
+  const implement = modo === 'inline' ? soma(tickets.map(t => t.previsao!)) + conciliacao : soma(ondas.map(o => Math.max(...daOnda(o)) + conciliacao))
+  const fases = [...(curta ? [] : ['spec', 'tickets']), 'revisao', 'correcoes', 'qualidade'].reduce((s, f) => s + outro(`fase ${f}`), 0)
   return Math.round(implement + fases)
 }
 
-// o que a entrada na fase tickets devolve ao agente, com a calibracao ou sem ela
+// o que a entrada na fase tickets, ou o inicio da leva curta, devolve ao agente, com a calibracao ou sem ela
 export const comCalibracao = (tabela: string) =>
   tabela
     ? `Calibracao deste projeto (${TIME_MD} do vault), para a previsao dos tickets em tempo da maquina ("A previsao de tempo", leva.md da /faz). De a cada ticket o perfil e a onda. A previsao do ticket cujo perfil tem mediana no modo da leva o painel da por ela: ${SO_COM_MOTIVO}; sem mediana no modo, mande a sua. A previsao da leva inteira o painel calcula pelas ondas:\n${tabela}`

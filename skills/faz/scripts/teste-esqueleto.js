@@ -5,8 +5,8 @@
 //   1. o bloco js compila como corpo de funcao assincrona, como a ferramenta Workflow o roda;
 //   2. tudo verde: uma conciliacao por onda, que pousa sem a rapida o branch que ja traz a ponta,
 //      resolve o conflito que sobra e guarda os parados; a excecao do pouso so na onda de um ticket;
-//      as notes e os arquivos dos entregues chegam ao prompt do ticket da onda seguinte, e o
-//      preambulo leva a ele a regra da versao;
+//      as notes e os arquivos dos bloqueadores chegam ao prompt do ticket da onda seguinte, os outros
+//      entregues so pelo numero, e o preambulo leva a ele a tdd e a regra da versao;
 //   3. o ticket que a conciliacao recusa para, com os que dependem dele;
 //   4. o ticket vermelho no portao chega a conciliacao como parado, com a worktree dele; o dependente
 //      para, e o independente segue na onda seguinte; o vermelho passa por dois reparos, nem mais;
@@ -68,7 +68,10 @@ async function rodar(tickets, { conciliacao, vermelhos = [], worktrees = true, s
   {
     const { ret, chamadas, prompts } = await rodar([T('01'), T('02'), T('03', ['01'])], { conciliacao: (lista) => ({ conciliados: lista }) });
     assert.strictEqual(ns(ret.entregues), '01,02,03');
-    assert.ok(prompts['03'].includes('notas 01') && prompts['03'].includes('Arquivos: f01'), 'as notes e os arquivos dos entregues chegam ao ticket da onda seguinte');
+    assert.ok(prompts['03'].includes('notas 01') && prompts['03'].includes('Arquivos: f01'), 'as notes e os arquivos do bloqueador chegam ao ticket da onda seguinte');
+    assert.ok(!prompts['03'].includes('notas 02') && prompts['03'].includes('sem que ele dependa: 02 (git log leva/<slug>)'), 'o entregue de que ele nao depende vai so pelo numero');
+    assert.ok(prompts['01'].includes('(nada de que ele dependa)') && !prompts['01'].includes('sem que ele dependa'), 'na primeira onda, nada entregue');
+    assert.ok(prompts['01'].includes('Invoque a skill <nome da tdd no localizador>'), 'o ticket se constroi pela tdd do Matt');
     assert.ok(prompts['03'].includes('versao do projeto'), 'o preambulo leva a regra da versao ao agente do ticket');
     assert.strictEqual(ret.parados.length, 0);
     assert.strictEqual(chamadas.length, 2, 'uma conciliacao por onda');
@@ -111,13 +114,14 @@ async function rodar(tickets, { conciliacao, vermelhos = [], worktrees = true, s
   }
 
   {
-    const { ret, chamadas } = await rodar([T('01'), T('02'), T('03')], { worktrees: false, vermelhos: ['02'], conciliacao: (lista) => ({ conciliados: lista }) });
+    const { ret, chamadas, prompts } = await rodar([T('01'), T('02'), T('03')], { worktrees: false, vermelhos: ['02'], conciliacao: (lista) => ({ conciliados: lista }) });
     assert.strictEqual(ns(ret.entregues), '01');
     assert.strictEqual(ns(ret.parados), '02');
     assert.deepStrictEqual(ret.pendentes, [{ n: '03', motivo: 'o workflow parou no ticket 02' }]);
     assert.strictEqual(ret.parou && ret.parou.ticket, '02');
     assert.strictEqual(ret.branch, '', 'sem worktrees nao ha branch da leva');
     assert.strictEqual(chamadas.length, 0, 'sem worktrees nao ha conciliacao');
+    assert.ok(prompts['02'].includes('notas 01'), 'sem worktrees nao ha git log: as notas de todos vao');
     console.log('ok 6: sem worktrees, o primeiro vermelho para a cadeia');
   }
 

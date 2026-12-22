@@ -11,8 +11,12 @@ type Erro = { erro: `${string} ${string}` }
 type Aplicado<T> = T & { erro?: undefined }
 
 export const novoId = (agora: number) => `${Number(agora).toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+// a skill da leva inline, no lugar da implement-spec
+export const INLINE = 'implement'
 // a skill da fase que esta sessao ainda nao invocou, ou undefined
-export const semSkill = (fase: string, skills: string[]) => (skills.includes(SKILL_DA_FASE[fase] as string) ? undefined : SKILL_DA_FASE[fase])
+export const semSkill = (fase: string, skills: string[]) => (skills.includes(SKILL_DA_FASE[fase] as string) || (fase === 'implement' && skills.includes(INLINE)) ? undefined : SKILL_DA_FASE[fase])
+// a leva curta comeca no implement, sem spec nem tickets
+export const ehCurta = (leva: Leva) => !leva.fases.includes('spec')
 // o documento do inicio ou do prompt sem o "até o fim" que fechava a abertura dos prompts antigos
 // (`leva <documento> até o fim.`): colado nele, o documento nao casa com o do grill, e a leva perde o tempo dele
 export const doInicio = (documento: string) => documento.replace(/\s+até o fim\.?\s*$/, '')
@@ -135,11 +139,13 @@ function aplicarSemHora(leva: Leva | null, m: Marco, agora: number, usd: number 
     if (m.sujos != null && !(Array.isArray(m.sujos) && m.sujos.every(s => typeof s === 'string'))) {
       return { erro: 'sujos exige uma lista de caminhos (o git status --porcelain de antes da leva)' }
     }
+    if (m.fase != null && m.fase !== 'implement') return { erro: `fase no inicio e so implement, a da leva curta; veio ${m.fase}` }
+    const primeira = m.fase ?? 'spec'
     // a retomada guarda tudo, inclusive os sujos do inicio original e o custo, que o carregar ja
     // rebaseou na sessao nova
     if (retoma(leva, m)) return leva!
     const sujos = m.sujos ?? []
-    return { documento: doInicio(m.documento), fase: 'spec', fases: ['spec'], entradas: { spec: agora }, ...(usd != null && { custoEntradas: { spec: usd } }), inicio: agora, tickets: [], sujos, fechada: false, custoInicio: usd }
+    return { documento: doInicio(m.documento), fase: primeira, fases: [primeira], entradas: { [primeira]: agora }, ...(usd != null && { custoEntradas: { [primeira]: usd } }), inicio: agora, tickets: [], sujos, fechada: false, custoInicio: usd }
   }
   if (!MARCOS.includes(m.marco)) return { erro: `marco desconhecido: ${m.marco}; use ${MARCOS.join(', ')}` }
   if (!leva) return { erro: 'nenhuma leva neste workspace: registre o marco inicio antes' }

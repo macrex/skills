@@ -12,7 +12,7 @@ import { ABAS, TRILHO, FASES_COM_ITENS, DO_AGENTE } from './vocabulario.ts'
 import type { Aba, Tokens } from './vocabulario.ts'
 import { duracao, dolares, porcento, tokens, prevista, daMaquina, esperasDe, verdes, custoDoItem, tokensDoItem, custoDaFase, ateResetar, somar, total, nomeDa, modeloCurto } from './formato.ts'
 import { alertas, vivo, semSaida, textoSemSaida, keyDeParar } from './alertas.ts'
-import { semSkill, naTela, executadoPelaLeva } from './marcos.ts'
+import { semSkill, ehCurta, naTela, executadoPelaLeva } from './marcos.ts'
 import { linhasDaArvore } from './arvore.ts'
 import { pedacos, ateOTeto } from './diff.ts'
 import { NAO_RESPOSTA, respDe, questaoAVista, adrMarcada, recomendada } from './grill-tela.ts'
@@ -617,7 +617,7 @@ function resumo(e: EntradaDaVisao, grill: Grill | null): Resumo {
   const { agora } = e
   // o grill na tela toma o Resumo: ele e a fase em curso, e os outros blocos ficam vazios
   const leva = grill ? null : e.leva
-  const fases = Object.keys(TRILHO)
+  const fases = Object.keys(TRILHO).filter(f => !leva || !ehCurta(leva) || !['spec', 'tickets'].includes(f))
   const doGrill = grill ?? (leva && e.grill?.documento === leva.documento ? e.grill : null)
   const lido = doGrill && contaDoGrill(doGrill, agora)
   const trilho: FaseDoTrilho[] = fases.map(f => {

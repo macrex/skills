@@ -7,10 +7,10 @@
 //      `~/.claude/skills` nao;
 //   3. em "outro" (Codex, Antigravity), `~/.codex/skills` conta, inclusive o clone do
 //      repositorio do Matt dentro dela, e a pasta global do Antigravity tambem;
-//   4. exit 1 enquanto falta alguma, 0 com as seis;
+//   4. exit 1 enquanto falta alguma, 0 com todas;
 //   5. o nome da propria faz leva o prefixo do plugin que a carrega, do cache ou de uma pasta local;
-//   6. --linha imprime o prompt da leva pronto, so com o documento, cada nome de skill abrindo uma
-//      linha; os modelos nao vao nela, e so no Claude Code ela pede que venham junto com os modos.
+//   6. --linha imprime pronto o prompt da leva, com as reservadas da curta, da inline ou da paralela, cada
+//      nome de skill abrindo uma linha; sem o tipo da leva ou o documento, exit 1.
 //
 //   node scripts/teste-skills-do-matt.js
 
@@ -68,7 +68,7 @@ assert.strictEqual(pi.por['code-review'].caminho, piCodeReview, 'pacote do pi in
 assert.strictEqual(pi.por['code-review'].nome, 'code-review', 'no Pi o nome nao leva prefixo');
 assert.strictEqual(pi.por['implement-spec'].caminho, agentsImplement);
 assert.strictEqual(pi.por.grilling.caminho, null, 'Pi nao le ~/.claude/skills');
-assert.deepStrictEqual(pi.faltam, ['grilling', 'domain-modeling', 'to-spec', 'to-tickets']);
+assert.deepStrictEqual(pi.faltam, ['grilling', 'domain-modeling', 'prototype', 'to-spec', 'to-tickets', 'implement', 'tdd']);
 
 const outro = roda({});
 assert.strictEqual(outro.harness, 'outro');
@@ -77,45 +77,33 @@ assert.strictEqual(outro.por['to-tickets'].caminho, codexClone, 'clone do Matt d
 assert.strictEqual(outro.por['to-spec'].caminho, agyToSpec, 'pasta global do Antigravity conta');
 assert.strictEqual(outro.por['domain-modeling'].caminho, null, 'Codex nao le o cache do plugin');
 
-for (const s of ['grilling', 'domain-modeling', 'code-review']) skill('.agents', 'skills', s);
+for (const s of ['grilling', 'domain-modeling', 'prototype', 'implement', 'tdd', 'code-review']) skill('.agents', 'skills', s);
 const completo = roda({});
-assert.strictEqual(completo.status, 0, 'com as seis, exit 0');
+assert.strictEqual(completo.status, 0, 'com todas, exit 0');
 assert.deepStrictEqual(completo.faltam, []);
 
-// --linha: o prompt pronto, so a abertura do Claude Code e os nomes das tres reservadas do localizador,
-// cada um sozinho numa linha; fora do Claude Code a abertura fica para o agente, e a condicao de
-// fechamento vai no fim, para o /goal
+// --linha: o prompt pronto, a abertura do Claude Code e os nomes das reservadas que a leva usa, cada um
+// sozinho numa linha; fora do Claude Code a abertura fica para o agente, e a condicao de fechamento vai
+// no fim, para o /goal
 skill('.agents', 'skills', 'to-tickets');
-const linha = (env) =>
-  spawnSync(process.execPath, [path.join(__dirname, 'skills-do-matt.js'), '--linha', 'Spec do CSV'], {
+const linha = (env, ...args) => {
+  const r = spawnSync(process.execPath, [path.join(__dirname, 'skills-do-matt.js'), '--linha', ...args], {
     cwd,
     encoding: 'utf8',
     env: { ...process.env, HOME: base, USERPROFILE: base, CLAUDECODE: '', PI_SESSION_ID: '', ...env },
   });
-const noClaude = linha({ CLAUDECODE: '1' });
-assert.strictEqual(noClaude.status, 0, noClaude.stderr);
-const linhas = noClaude.stdout.trimEnd().split('\n');
-assert.match(linhas[0], /^rode \/\S*faz leva Spec do CSV$/);
-assert.strictEqual(linhas.length, 4, noClaude.stdout);
-// o nome com o prefixo exato do plugin do Matt; o reservadas abaixo aceita qualquer prefixo
-assert.strictEqual(linhas[1], '/mattpocock-skills:to-spec');
-const reservadas = (l) => ['to-spec', 'to-tickets', 'implement-spec'].forEach((s, i) => assert.match(l[i], new RegExp(`^/\\S*${s}$`), s));
-reservadas(linhas.slice(1));
-assert.ok(!/code-review|modelo|até o fim/.test(noClaude.stdout), 'o resto esta na leva.md');
-const fora = linha({}).stdout.trimEnd().split('\n');
-reservadas(fora.slice(1));
-assert.strictEqual(fora[0], '<abertura>', 'fora do Claude Code a abertura fica para o agente');
-assert.strictEqual(fora[4], 'fechada quando a revisão, as correções e a qualidade passaram, sem commit.', 'a condicao de fechamento vai no fim');
-assert.strictEqual(fora.length, 5, fora.join('\n'));
-assert.strictEqual(spawnSync(process.execPath, [path.join(__dirname, 'skills-do-matt.js'), '--linha'], { cwd, encoding: 'utf8' }).status, 1, 'sem argumentos, exit 1');
-// os modelos que a linha antiga recebia depois do documento sobram sem quebrar nada
-const comSobra = spawnSync(process.execPath, [path.join(__dirname, 'skills-do-matt.js'), '--linha', 'Spec do CSV', 'opus', 'sonnet'], {
-  cwd,
-  encoding: 'utf8',
-  env: { ...process.env, HOME: base, USERPROFILE: base, CLAUDECODE: '1', PI_SESSION_ID: '' },
-});
-assert.strictEqual(comSobra.status, 0, comSobra.stderr);
-assert.strictEqual(comSobra.stdout, noClaude.stdout, 'argumentos a mais nao entram na linha');
+  return { status: r.status, linhas: r.stdout.trimEnd().split('\n') };
+};
+const DOC = 'Spec do CSV';
+const ABRE = `rode /macrex-skills:faz leva ${DOC}`;
+const noClaude = (leva) => linha({ CLAUDECODE: '1' }, leva, DOC);
+assert.deepStrictEqual(noClaude('curta'), { status: 0, linhas: [ABRE, '/implement'] });
+// o to-spec com o prefixo exato do plugin do Matt
+assert.deepStrictEqual(noClaude('inline').linhas, [ABRE, '/mattpocock-skills:to-spec', '/to-tickets', '/implement']);
+assert.deepStrictEqual(noClaude('paralela').linhas, [ABRE, '/mattpocock-skills:to-spec', '/to-tickets', '/implement-spec']);
+const FIM = 'fechada quando o commit local da leva saiu, ou o relatório final diz por que ele não saiu; sem push.';
+assert.deepStrictEqual(linha({}, 'inline', DOC).linhas, ['<abertura>', '/to-spec', '/to-tickets', '/implement', FIM], 'fora do Claude Code a abertura fica para o agente');
+for (const args of [[], [DOC], ['curta'], ['toString', DOC]]) assert.strictEqual(linha({ CLAUDECODE: '1' }, ...args).status, 1, `exit 1 com ${JSON.stringify(args)}`);
 
 // A faz copiada para `<raiz>/skills/faz`; com `comPlugin`, a raiz e a de um plugin.
 function fazEm(comPlugin, ...raiz) {

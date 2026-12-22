@@ -362,17 +362,17 @@ describe('painel da leva', () => {
     await marco({ marco: 'ticket', ticket: '01' })
     await custo(2.8, 6)
     await marco({ marco: 'portao', ticket: '01', portao: 'verde' })
-    await marco({ marco: 'item', item: 'Conciliação 1' })
+    await marco({ marco: 'item', item: 'Verificação inteira' })
     await custo(3, 1)
-    await marco({ marco: 'item', item: 'Conciliação 1', portao: 'verde', detalhe: '1/1' })
+    await marco({ marco: 'item', item: 'Verificação inteira', portao: 'verde' })
     await custo(3.5, 1)
     await marco({ marco: 'fase', fase: 'fechamento' })
     // as linhas de antes, no cabecalho atual, ficam todas, com o Custo sem dado
     for (const l of doCabecalhoAtual.slice(2)) expect(noVault).toContain(`${l} — |`)
     expect(noVault).toContain('| Data | Leva | Ticket | Perfil | Modo | Juntos | Reparos | Previsto | Real | Espera | Real/previsto | Fonte | Custo |')
-    // o ticket, a conciliacao, cada fase e a leva inteira, com o custo em dolares, como o painel o mostra
+    // o ticket, a verificacao inteira do inline, cada fase e a leva inteira, com o custo em dolares, como o painel o mostra
     expect(noVault).toMatch(/\| B \| 01 Dois \| unidade \| inline \| 1 \| — \| 5m \| 6m00s \| — \| 1,20× \| mediana \| US\$ 0,80 \|\n/)
-    expect(noVault).toMatch(/\| B \| Conciliação 1 \| — \| inline \| — \| — \| — \| 1m00s \| — \| — \| — \| US\$ 0,20 \|\n/)
+    expect(noVault).toMatch(/\| B \| Verificação inteira \| — \| inline \| — \| — \| — \| 1m00s \| — \| — \| — \| US\$ 0,20 \|\n/)
     expect(noVault).toMatch(/\| B \| fase spec \| — \| inline \| — \| — \| — \| 2m00s \| — \| — \| — \| US\$ 0,50 \|\n/)
     expect(noVault).toMatch(/\| B \| fase implement \| — \| inline \| — \| — \| — \| 8m00s \| — \| — \| — \| US\$ 1,50 \|\n/)
     expect(noVault).toMatch(/\| B \| Leva inteira \| — \| inline \| — \| — \| 7m \| 11m00s \| — \| 1,57× \| — \| US\$ 2,50 \|\n/)
@@ -381,9 +381,9 @@ describe('painel da leva', () => {
     expect(noVault).toContain('| unidade | inline | 2 | 1 | 5m30s | 5m00s a 6m00s | 0,85× | US$ 0,80 |')
     expect(noVault).toContain('| Fase | Modo | Levas | Real (mediana) | Custo (mediana) |')
     expect(noVault).toContain('| spec | inline | 2 | 2m00s | US$ 0,50 |')
-    expect(noVault).toContain('| conciliação (por onda) | inline | 1 | 1m00s | US$ 0,20 |')
+    expect(noVault).toContain('| verificação inteira | inline | 1 | 1m00s | US$ 0,20 |')
   })
-  test('a previsao da leva soma as ondas pelo ticket mais longo (no inline, pela soma), a conciliacao de cada onda e as outras fases', async () => {
+  test('a previsao da leva soma as ondas pelo ticket mais longo e a conciliacao de cada uma (no inline, os tickets e uma verificacao inteira), e as outras fases (na curta, sem spec nem tickets)', async () => {
     const base: Record<string, number> = { 'conciliação\tsub-agents': 5, 'fase revisao\tinline': 4 }
     const med = (nome: string, modo: string) => base[`${nome}\t${modo}`]
     const t = (id: string, onda: number, previsao: number) => ({ id, titulo: id, estado: 'pendente' as const, onda, previsao })
@@ -392,6 +392,11 @@ describe('painel da leva', () => {
     expect(previsaoDaLeva(tickets, 'sub-agents', med)).toBe(54)
     // no inline os tickets da onda somam; a conciliacao do sub-agents nao entra, so a revisao
     expect(previsaoDaLeva(tickets, 'inline', med)).toBe(64)
+    // com a verificacao inteira do inline medida, ela entra uma vez, e nao por onda
+    base['conciliação\tinline'] = 7
+    expect(previsaoDaLeva(tickets, 'inline', med)).toBe(71)
+    base['fase spec\tinline'] = 3
+    expect([previsaoDaLeva(tickets, 'inline', med), previsaoDaLeva(tickets, 'inline', med, true)]).toEqual([74, 71])
     expect(previsaoDaLeva([{ ...tickets[0]!, onda: undefined }], 'inline', med)).toBeUndefined()
   })
   test('o Juntos de cada ticket e o pico de tickets rodando no intervalo dele, ele incluso', async () => {
@@ -3299,6 +3304,19 @@ describe('painel da leva', () => {
     expect((await marco({ marco: 'fase', fase: 'revisao' })).result).toBe('marco registrado; fase revisao sem /code-review invocada')
     expect((await ui.find({ type: 'Text', text: /^. spec\b/ }))?.text).toMatch(/!/)
     expect((await ui.find({ type: 'Text', text: /^. revisão/ }))?.text).toMatch(/!/)
+  })
+
+  test('a leva curta comeca no implement, com a calibracao no inicio e a skill implement, e o trilho dela nao tem spec nem tickets', async ($, on) => {
+    const { marco } = mundo($, on)
+    on('tool.call', { tool: 'Skill' }, () => ({ result: 'ok' }) as never)
+    expect((await marco({ marco: 'inicio', documento: 'doc', fase: 'revisao' })).deny).toMatch(/fase no inicio e so implement/)
+    expect((await marco({ marco: 'inicio', documento: 'doc', fase: 'implement' })).result).toMatch(/^marco registrado; fase implement sem \/implement-spec invocada\nSem calibracao neste projeto/)
+    await $.tool.call({ tool: 'Skill', skill: 'mattpocock-skills:implement' } as never)
+    expect((await marco({ marco: 'fase', fase: 'implement', modo: 'inline', branch: 'leva/x' })).result).toBe('marco registrado; fase implement')
+    const ui = await $.ui.mount(PANE)
+    expect(await quadro(ui)).toMatch(/\nfase 2 de 5 · implement há 0s\n· grill {2}◐ implement 0s {2}· revisão {2}· correções {2}· qualidade\n/)
+    // a retomada numa sessao nova volta a ela
+    expect((await marco({ marco: 'inicio', documento: 'doc', fase: 'implement' })).result).toMatch(/^marco registrado; retomada na fase implement\n/)
   })
 
   test('na retomada numa sessao nova as skills invocadas recomecam vazias', async ($, on) => {

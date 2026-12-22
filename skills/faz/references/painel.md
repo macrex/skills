@@ -1,11 +1,12 @@
 # Os marcos da leva no painel (Claude Code)
 
-- `inicio`, logo depois das três reservadas, com o `documento` da linha (o que vem depois de `leva` na abertura) e os `sujos`;
-  a leva já entra na fase `spec`.
-- `fase` ao entrar em cada fase seguinte, a de `implement` com o `modo` (o da seção `## Execução` do documento,
-  `leva.md`) e o `branch` da leva (`leva/<slug>`), que o estado da leva guarda para a retomada.
-- `tickets` com a lista `{ id, titulo, perfil, onda }` e o `modo` da seção `## Execução` assim que
-  o `to-tickets` publicar. De novo, inteira e com os novos no fim, quando a leva ganhar tickets (os que já
+- `inicio`, logo depois das reservadas da linha, com o `documento` dela (o que vem depois de `leva` na abertura) e os `sujos`.
+  A leva completa entra na fase `spec`; a curta leva também `fase: "implement"` e começa nela.
+- `fase` ao entrar em cada fase seguinte. A de `implement` leva o `modo` e o `branch` da leva
+  (`leva/<slug>`), que o estado da leva guarda para a retomada; a curta a manda assim que cria o branch.
+- `tickets` com a lista `{ id, titulo, perfil, onda }` e o `modo` da seção `## Execução`, assim que o
+  `to-tickets` publicar ou, na curta, logo depois do `inicio`, com as fatias. De novo, inteira e com os
+  novos no fim, quando a leva ganhar tickets (os que já
   andaram guardam o portão, o tempo, a previsão, o perfil e a onda; nunca reenvie o `portao` deles); `ticket` com o campo
   `ticket`, o `id` dele, ao começar cada um; `portao` com o `ticket`, os `reparos` e os `testes` quando o executor
   os informou, e as `notas`. Nos modos workflow e sub-agents quem marca `ticket` e
@@ -15,8 +16,9 @@
   agentes. Quando a notificação do fim chegar, a sessão só acerta o que diverge do retorno:
   `portao` vermelho para os `parados` e os `pendentes`, e `ticket` e `portao` para o fechado que
   nenhum agente marcou.
-- `item` na conciliação de cada onda, na fase implement: `Conciliação <n>`, com o `<n>` da onda,
-  pelas chamadas do prompt `conciliar()` de `workflow-tickets.md`.
+- `item` na fase implement: nos modos paralelos, `Conciliação <n>`, com o `<n>` da onda, pelas chamadas
+  do prompt `conciliar()` de `workflow-tickets.md`; no inline, `Verificação inteira`, ao abri-la e, com o
+  `portao`, ao fechá-la.
 - `item` em cada passo da revisão, das correções e da qualidade: um por eixo da revisão
   (`Standards`, `Spec`) ao abrir o sub-agente e de novo, com `portao` e o número de achados em
   `detalhe`, quando o relatório chegar; nas correções, `Achados da revisão`, com a contagem de
@@ -31,11 +33,13 @@
 **Retomada:** resposta do `inicio` com `retomada na fase` traz a leva aberta do mesmo
 documento. Diga ao usuário em uma linha de onde retomou, pule as fases já passadas, comece o
 implement do primeiro ticket que não está verde, da ponta do `branch` da leva que a resposta
-devolve (as notas dos verdes semeiam `entregues`, no fim de `workflow-tickets.md`), e use no
+devolve (no workflow, as notas dos verdes semeiam `entregues`, no fim de `workflow-tickets.md`), e use no
 `code-review` os sujos gravados. Os modelos não ficam no estado da leva: com implement ou revisão
 pela frente, leia-os de novo na seção `## Execução` do documento (`leva.md`).
 
 **Conferência das skills:** resposta que traz `sem /<skill> invocada` quer dizer que esta
-sessão entrou na fase sem ter invocado a skill dela. O `code-review` você invoca na hora; uma
-reservada só se invoca no turno da linha, então diga ao usuário qual faltou e peça que cole o nome
-dela de novo.
+sessão entrou na fase sem ter invocado a skill dela. O `code-review` você invoca na hora. A
+reservada que a linha nomeia e que só agora se vê que faltou, com o turno da linha já passado, não para a
+leva: cumpra-a pelo `SKILL.md` dela (o caminho sai do localizador com `--json`), e o relatório final diz
+que ela não foi invocada. Na curta, `sem /to-spec` quer dizer que o `inicio` foi sem a `fase`: mande a
+`fase` `implement`.

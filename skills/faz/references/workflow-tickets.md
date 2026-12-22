@@ -1,16 +1,15 @@
 # Esqueleto do Workflow de implementação
 
-Vale quando o implement do `/faz` roda em **workflow** (só no Claude Code); o `PREAMBULO`
-abaixo é o dos três modos, e o prompt `conciliar()` é a conciliação dos três. O `/faz` já invocou
-a `implement-spec`; os agentes por ticket não a invocam de novo — o preâmbulo carrega o que ela
-pede, e o portão é quem cobra.
+Vale inteiro quando o implement do `/faz` roda em **workflow** (só no Claude Code); no sub-agents
+valem os prompts dele, o `PREAMBULO` e o `conciliar()`. O `/faz` já invocou a `implement-spec`; os
+agentes por ticket não a invocam de novo — o preâmbulo carrega o que ela pede, e o portão é quem cobra.
 
-Cinco coisas você preenche antes de rodar, e todas saem do projeto, não daqui: onde os tickets
+Seis coisas você preenche antes de rodar, e todas saem do projeto, não daqui: onde os tickets
 estão (o tracker que o `/faz` já escolheu), o `bloqueadoPor` de cada um, **os comandos de verificação do projeto** em três listas (a inteira, o
 portão do ticket e a rápida), a `RAIZ` com o `BRANCH` da leva e a pasta `LEVA_WT` da worktree
-dele, e uma dica por ticket que economize exploração ao agente. Ao adaptá-lo, o portão segue decidindo só por `testsPass` e
+dele, o nome da `tdd` que o localizador imprimiu, e uma dica por ticket que economize exploração ao agente. Ao adaptá-lo, o portão segue decidindo só por `testsPass` e
 `checksPass` (comparar prosa já parou uma cadeia verde), e as `notes` de cada ticket seguem
-alimentando os seguintes.
+alimentando os que dependem dele.
 
 ```js
 export const meta = {
@@ -44,6 +43,7 @@ const RAIZ = '<caminho absoluto do repositorio>'
 const BRANCH = 'leva/<slug>'
 const LEVA_WT = '<scratchpad da sessao>/leva-<slug>'
 const WORKTREES = true
+const TDD = '<nome da tdd no localizador>'
 
 // a falha que passa sozinha: uma repeticao, e o relato que o projeto usa para corrigi-la
 const INSTAVEL = 'Parte da verificacao que falha (um teste, uma parte do e2e) roda de novo sozinha UMA vez: verde sozinha, ela conta como verde e vai em notes como instavel, com o texto literal da falha e o que rodava junto; vermelha sozinha, e falha de verdade. Nunca mais de uma repeticao.'
@@ -60,7 +60,7 @@ const PREAMBULO = [
   'Voce implementa UM ticket. Leia-o no tracker, e leia a spec que ele referencia, antes de tocar no codigo.',
   `${GIT} Cirurgico: toda linha alterada rastreia ate o ticket.`,
   'Nao suba a versao do projeto: ela sobe uma vez, no fechamento da leva.',
-  'Teste antes, nos seams que a spec acordou. Servico externo e dublado, nunca chamado de verdade.',
+  `Invoque a skill ${TDD} e construa o ticket por ela, nos seams da spec, que ja estao acordados: nao os confirme com ninguem. Servico externo e dublado, nunca chamado de verdade.`,
   `Portao obrigatorio antes de responder, um comando por chamada: ${emLista(WORKTREES ? VERIFICACAO_TICKET : VERIFICACAO)}. So responda depois de ver a saida verde.`,
   WORKTREES ? `Do que leva minutos (${emLista(DE_FORA) || 'nada'}), rode so a parte que cobre o que voce mudou (a parte do e2e da tela que tocou), nunca o conjunto: ele roda na conciliacao, com a maquina livre.` : '',
   // o conflito com o que ja pousou e de quem escreveu a mudanca: o ticket chega a conciliacao com a ponta do branch da leva
@@ -132,9 +132,12 @@ const marcos = (t, reparos) => [
 ].join('\n')
 
 function prompt(t, onde) {
+  // as notas so dos bloqueadores dele: o resto esta no git log do branch de que ele parte; sem worktrees nao ha commit, e vao todas
+  const dele = (a) => !WORKTREES || t.bloqueadoPor.includes(a.n)
+  const outros = entregues.filter((a) => !dele(a)).map((a) => a.n).join(', ')
   // o entregue semeado na retomada so traz o n e as notes
-  const historico = entregues.map((a) => `Ticket ${a.ticket || a.n} — ${a.notes}${a.files ? `\nArquivos: ${a.files.join(', ')}` : ''}`).join('\n\n')
-  return `${PREAMBULO}\n${onde}\n${marcos(t, 0)}\n\nSEU TICKET: "${t.ticket}".\nDICA: ${t.dica}\n\nJA ENTREGUE PELOS ANTERIORES:\n${historico || '(nenhum)'}`
+  const historico = entregues.filter(dele).map((a) => `Ticket ${a.ticket || a.n} — ${a.notes}${a.files ? `\nArquivos: ${a.files.join(', ')}` : ''}`).join('\n\n')
+  return `${PREAMBULO}\n${onde}\n${marcos(t, 0)}\n\nSEU TICKET: "${t.ticket}".\nDICA: ${t.dica}\n\nJA ENTREGUE:\n${historico || '(nada de que ele dependa)'}${outros && `\nTambem ja no branch da leva, sem que ele dependa: ${outros} (git log ${BRANCH})`}`
 }
 
 function conciliar(onda, prontos, feitos) {
@@ -257,6 +260,7 @@ Ao fim de todo workflow, confira
 agente que morreu sem resultado, que você guarda como o `conciliar()` guarda os parados, nem dos
 que o `worktree remove --force` não tirou no Windows, que você remove. Workflow interrompido com
 ondas já conciliadas? O branch da leva guarda o que fechou: rode a verificação na ponta dele,
-remova as worktrees e os branches de ticket que sobraram, semeie `entregues` com as notas dos
+concilie nele, com o `conciliar()`, os tickets verdes que ficaram fora, remova as worktrees e os
+branches do que já está na ponta, semeie `entregues` com as notas dos
 tickets fechados (cada um com o seu `n`) e relance: as ondas recomeçam dos que faltam, da ponta do
 branch da leva.

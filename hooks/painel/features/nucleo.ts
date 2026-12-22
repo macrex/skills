@@ -11,7 +11,7 @@ import { FERRAMENTA, MARCOS, MARCOS_DO_GRILL, CANAIS_DO_GRILL, RONCO, FASES, POR
 import type { Aba, Marco } from '../dominio/vocabulario.ts'
 import { nomeDa, somar, porcento, custoDosTokens, tabelaDeTempos, prevista } from '../dominio/formato.ts'
 import { TIME_MD, calibracao, comCalibracao, comLeva, medianas, pelaBase, previsaoDaLeva } from '../dominio/tempos.ts'
-import { novoId, semSkill, retoma, doInicio, aplicar, aplicarNoGrill, naTela, executadoPelaLeva, agenteDeTicket, consultasDeTokens, comTokensMedidos, RESUMO_MAX, COMPLETO_MAX } from '../dominio/marcos.ts'
+import { novoId, INLINE, semSkill, ehCurta, retoma, doInicio, aplicar, aplicarNoGrill, naTela, executadoPelaLeva, agenteDeTicket, consultasDeTokens, comTokensMedidos, RESUMO_MAX, COMPLETO_MAX } from '../dominio/marcos.ts'
 import { vivo, idDeParar, keyDeParar, alertas } from '../dominio/alertas.ts'
 import { arquivosDoDiff } from '../dominio/diff.ts'
 import { semBarra } from '../dominio/arvore.ts'
@@ -1155,7 +1155,7 @@ export function registrarSessao(on: On, ctx: Contexto) {
           pedido: { type: 'string', maxLength: 60, description: 'grill: o pedido em poucas palavras' },
           canal: { type: 'string', enum: CANAIS_DO_GRILL, description: 'grill: so quando o usuario pediu, para este grill, o terminal (cli) ou o painel Faz do herdr-app (painel), no lugar do canal configurado' },
           linha: { type: 'string', maxLength: 4000, description: 'linha: a linha da leva que o /faz imprimiu ao fim do grill, inteira e com as mesmas quebras' },
-          fase: { type: 'string', enum: FASES },
+          fase: { type: 'string', enum: FASES, description: 'fase: a fase em que a leva entra; inicio: implement, so na leva curta' },
           modo: { type: 'string', enum: MODOS, description: 'fase implement e tickets: como o implement roda' },
           branch: { type: 'string', description: 'fase implement: o branch da leva, ex. leva/worktrees' },
           tickets: {
@@ -1175,7 +1175,7 @@ export function registrarSessao(on: On, ctx: Contexto) {
           },
           previsao: { type: 'integer', minimum: 1, description: 'tickets: a previsao da leva inteira, do inicio ao fechamento, em minutos do tempo da maquina, so sem o time.md do vault; com ele, o painel a calcula pelas ondas' },
           ticket: { type: 'string', description: 'ticket e portao: o id do ticket' },
-          item: { type: 'string', maxLength: 60, description: 'item: o nome do passo da revisao, das correcoes ou da qualidade, ou a Conciliacao do implement, nunca o da fase' },
+          item: { type: 'string', maxLength: 60, description: 'item: o nome do passo da revisao, das correcoes ou da qualidade, ou a Conciliacao ou a Verificacao inteira do implement, nunca o da fase' },
           detalhe: { type: 'string', maxLength: 60, description: 'item: o resultado curto, ex. 3 achados ou 16/16' },
           espera: { type: 'boolean', description: 'item: true para o relogio do item enquanto ele espera (a conciliacao esperando o ticket seguinte); o marco seguinte do item o retoma' },
           portao: { type: 'string', enum: PORTOES },
@@ -1319,7 +1319,7 @@ export function registrarMarcosEGrill(on: On, ctx: Contexto) {
       if ('erro' in preenchida) return { deny: preenchida.erro }
       // o objeto e novo, o aplicar acabou de cria-lo
       leva.tickets = preenchida.tickets
-      const previsao = previsaoDaLeva(leva.tickets, leva.modo!, med)
+      const previsao = previsaoDaLeva(leva.tickets, leva.modo!, med, ehCurta(leva))
       const porTicket = leva.tickets.filter(t => t.previsao != null).map(t => `${t.id} ${prevista(t.previsao!)}`).join(', ')
       if (previsao) leva.previsao = previsao
       calculada = `\nprevisao dos tickets (a mediana do perfil no modo, ou a sua com motivo): ${porTicket}${previsao ? `\nprevisao da leva inteira calculada pelo painel pelas ondas e pela base do ${TIME_MD}: ${prevista(previsao)}; e ela que voce diz ao usuario` : ''}`
@@ -1372,9 +1372,9 @@ export function registrarMarcosEGrill(on: On, ctx: Contexto) {
       await update($, USO, () => ({}))
       $.ui.toast('Leva registrada: /painel-macrex mostra o andamento')
     }
-    // o time.md do vault: a entrada na fase tickets devolve a calibracao dele, antes da previsao, e o
+    // o time.md do vault: a entrada na fase tickets (na curta, o inicio) devolve a calibracao dele, antes da previsao, e o
     // primeiro fechamento grava nele as linhas da leva que a fase fechamento nao gravou; erro aqui nunca para a leva
-    const naFaseTickets = e.marco === 'fase' && e.fase === 'tickets'
+    const naFaseTickets = (e.marco === 'fase' && e.fase === 'tickets') || (e.marco === 'inicio' && ehCurta(leva))
     const fecha = e.marco === 'fechamento' && !antes!.fechada
     const calibrar = naFaseTickets ? `\n${comCalibracao(calibracao(await timeMdDoVault($).catch(() => '')))}` : ''
     // o primeiro fechamento devolve os tempos, previsto contra real, que a nota de evolucao leva ao vault
@@ -1413,7 +1413,7 @@ export function registrarMarcosEGrill(on: On, ctx: Contexto) {
   // a instrucao do hook do canal (hooks/grill-canal.js) ja manda conduzi-lo pela grill-tela
   on('tool.call', { tool: 'Skill' }, async ($, e, next) => {
     const nome = String(e.skill ?? '').split(':').pop() as string
-    if (Object.values(SKILL_DA_FASE).includes(nome)) await update($, SKILLS, lista => (lista.includes(nome) ? lista : [...lista, nome]))
+    if ([...Object.values(SKILL_DA_FASE), INLINE].includes(nome)) await update($, SKILLS, lista => (lista.includes(nome) ? lista : [...lista, nome]))
     const pedido = String(e.args ?? '').trim()
     const daFaz = nome === 'grilling' && ctx.noFaz
     // o grilling consome a /faz que o invocou, com ou sem o pedido

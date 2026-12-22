@@ -1,160 +1,94 @@
 # /faz leva — a leva que a linha dispara
 
-A linha colada autoriza as três skills reservadas ao usuário — `to-spec`, `to-tickets` e
-`implement-spec` —, porque é ele quem as nomeia; o `code-review` você invoca sozinho. Onde o harness
-tem laço (o `/goal` do Pi e do Codex), a condição dele é a leva inteira; se a sessão não o
-confirmou, diga isso ao usuário em uma linha e siga assim mesmo: a linha vale como pedido dele.
+A linha colada autoriza as skills reservadas que ela nomeia, porque é o usuário quem as nomeia: na leva
+curta, a `implement`; na completa, `to-spec`, `to-tickets` e a do implement, `implement` no inline e
+`implement-spec` nos modos paralelos. O `code-review` você invoca sozinho. Onde o harness tem laço
+(o `/goal` do Pi e do Codex), a condição dele é a leva inteira; se a sessão não o confirmou, diga isso
+ao usuário em uma linha e siga assim mesmo: a linha vale como pedido dele.
 
-**As quatro se cumprem como o seu harness invoca skills** ("Invocar uma skill" na
-referência do seu harness); seguir de memória o que a skill faria não é invocá-la, e ainda faz o
-relatório dizer que ela rodou. Antes do primeiro passo, nesta ordem:
+**Todas se cumprem como o seu harness invoca skills** ("Invocar uma skill" na referência do seu
+harness); seguir de memória o que a skill faria não é invocá-la, e ainda faz o relatório dizer que
+ela rodou. Antes do primeiro passo, nesta ordem:
 
 1. o localizador, `node "<pasta desta skill>/scripts/skills-do-matt.js"`;
-2. onde a autorização das reservadas vale só no turno da linha ("Autorização" na
-   referência do seu harness), as três em sequência — depois você as cumpre na ordem dos passos,
-   com as instruções já carregadas, sem invocá-las de novo;
+2. onde a autorização das reservadas vale só no turno da linha ("Autorização" na referência do seu
+   harness), as da linha em sequência — depois você as cumpre na ordem dos passos, sem invocá-las de
+   novo. Confira que todas carregaram: recusa se resolve agora, com o usuário ainda presente;
 3. `git status --porcelain`: o que já estiver sujo não é da leva;
 4. onde o harness tem painel da leva, os marcos de `references/painel.md`, a começar pelo
    `inicio`.
 
-**A leva não para.** O conteúdo foi confirmado no interrogatório, e o modo do implement e os
-modelos estão na seção `## Execução` do documento ("A execução", abaixo): nada é perguntado.
-
-## Onde as notas vivem
-
-O tracker é o do projeto, e é onde o documento citado na linha está: a spec cresce no mesmo
-lugar, in-place, e os tickets e o fechamento ficam ao lado dela. Esta seção é a configuração de
-tracker que `to-spec`, `to-tickets` e `code-review` esperam ter recebido:
-`docs/agents/issue-tracker.md` ausente não pede o `/setup-matt-pocock-skills`.
-
-- Documento no vault Obsidian (MCP `vault-docs` na sessão) → pela `/obsidian-docs`.
-- Documento em arquivo → o tracker que `/setup-matt-pocock-skills` configurou ou, sem ele, os
-  arquivos locais que `to-spec` e `to-tickets` já escrevem por padrão (`.scratch/<feature>/`), ao
-  lado do documento.
+**A leva não para, e nada é perguntado**: o usuário pode estar longe por horas. O que uma skill mandar
+conferir com ele, e a dúvida que surgir no caminho, você decide pelo documento e, onde ele cala, pela
+opção mais fácil de desfazer; a nota e o relatório final listam cada uma como decidida por você. O
+principal foi decidido no interrogatório, e está na seção `## Execução` do documento:
+curta ou completa, o modo do implement (a curta é sempre inline), o modelo do implement (os agentes
+por ticket, os reparos deles e a conciliação) e o da revisão (os agentes do `code-review` e os das
+correções). "O da sessão" é `model` omitido; fora do Claude Code, todo agente roda no modelo que o
+harness configura. A spec da curta é o próprio documento, e os tickets dela, as fatias dessa seção.
+Documento sem a seção: a leva é completa, com os modelos da sessão, no modo que "O modo" de
+`references/tickets.md` indicar entre os que a skill da linha permite; diga qual e por quê em uma linha.
 
 ## Os passos, e o que cada um produz
 
 | Passo | Faz | Produz |
 |---|---|---|
-| to-spec | `to-spec <documento>`, expandindo o documento in-place; os seams vão na spec, mostrados, não perguntados | a spec com histórias, decisões de implementação e de teste, seams |
-| to-tickets | `to-tickets <spec>`; a tabela é mostrada, não perguntada. Instrua o corte pelo `bloqueadoPor` e pelas ondas de "O modo", abaixo | um ticket por fatia vertical, em ondas separadas só pelo acoplamento real |
-| implement | `implement-spec`, cumprida **no modo da seção `## Execução` do documento** ("A execução", logo abaixo): cada ticket na sua worktree, com commit no branch dele, e a conciliação de cada onda no branch da leva, que é o branch de integração dela. O `code-review`, as correções e o fechamento dela são os passos seguintes desta tabela, e o PR fica de fora: o commit vai só nesses branches, nunca na working tree principal | o branch da leva conciliado, suíte verde por ticket |
-| squash | sem skill: `git merge --squash leva/<slug>` na working tree principal ("Worktrees, conciliação e squash", abaixo) | tudo da leva staged, sem commit |
-| code-review | `code-review`. Com o squash staged e sem commit, o que ela ancora em `<fixo>...HEAD` é vazio por desenho: o diff é `git diff HEAD` mais os arquivos de `git ls-files --others --exclude-standard`, lidos inteiros, menos o que já estava sujo antes da leva; a lista de commits é vazia, e a checagem de diff não-vazio se faz sobre esses dois. Passe a spec como argumento (o conteúdo, via `ler_nota integral=true`, quando está no vault). Os dois sub-agentes que ela manda abrir (Standards e Spec) você mesmo abre ("Sub-agente" na referência do seu harness), no modelo da revisão do documento; sem sub-agente no harness, os dois eixos rodam na sessão, um de cada vez, cada um com o seu relatório | dois relatórios, lado a lado |
-| correções | sem skill: um sub-agente (ou a sessão, onde não há), no mesmo modelo da revisão, recebe os dois relatórios e aplica tudo; achado que se revela errado é recusado com o motivo. O que elas mudam entra no índice só pelos caminhos da leva (`git add <caminho>`, nunca `git add -A`) | working tree corrigida e staged, suíte verde |
+| spec e tickets | só na completa: `to-spec` e `to-tickets`, por `references/tickets.md` | a spec, no próprio documento, e um ticket por fatia vertical, em ondas separadas só pelo acoplamento real |
+| implement | a skill da linha, **no modo da seção `## Execução`** ("Os modos", abaixo). O commit vai só nos branches da leva, nunca na working tree principal; o `code-review`, as correções e o fechamento que ela pede são os passos seguintes desta tabela, e o PR fica de fora | o branch da leva verde, com um commit por ticket ou o merge de cada um |
+| squash | sem skill: `git merge --squash leva/<slug>` na working tree principal ("Worktrees e squash", abaixo) | tudo da leva staged, sem commit |
+| code-review | `code-review`, com `HEAD` de ponto fixo. O squash está staged e sem commit: a lista de commits é vazia por desenho, e o diff é `git diff HEAD` mais os arquivos de `git ls-files --others --exclude-standard`, lidos inteiros, menos o que já estava sujo antes da leva; a checagem de diff vazio é sobre ele (a skill de antes da 1.3.2 ancora em `<fixo>...HEAD`, que aqui é vazio). Passe a spec como argumento (o conteúdo, via `ler_nota integral=true`, quando está no vault). Os sub-agentes que ela manda abrir você mesmo abre ("Sub-agente" na referência do seu harness), no modelo da revisão; sem sub-agente no harness, os eixos rodam na sessão, um de cada vez, cada um com o seu relatório | um relatório por eixo, lado a lado |
+| correções | sem skill: um sub-agente novo (ou a sessão, onde não há), no modelo da revisão, recebe os relatórios e aplica os achados de Spec, as quebras de padrão documentado e todo defeito de comportamento. O smell é julgamento: entra só quando o conserto apaga código, e os outros vão à nota como não aplicados. Achado que se revela errado é recusado com o motivo. Mais de dez a aplicar vão em lotes de uns cinco relacionados, um sub-agente novo por lote, um lote de cada vez. O que mudou entra no índice só pelos caminhos da leva (`git add <caminho>`, nunca `git add -A`) | working tree corrigida e staged, suíte verde |
 | qualidade | sem skill: os verificadores do projeto; depois um script no scratchpad sobe o que der para subir (no Claude Code a skill `run` ajuda) e exercita os caminhos reais | contagem de verificações; falha causada pelo script conserta o script e reexecuta |
 | fechamento | só com a qualidade verde, a ordem de "O fechamento", abaixo | um commit local só; na nota, as portas de mão única, o que mudou, o que a revisão pegou, o que não foi verificado e os tempos, previsto contra real |
 
-## A execução: o modo e os modelos, já no documento
-
-O fim do interrogatório gravou no documento a seção `## Execução`: o **modo do implement**, a
-previsão de tickets que o sustentou e, no Claude Code, o **modelo do implement** (os agentes por
-ticket, os reparos deles e a conciliação; só nos modos sub-agents e workflow) e o **modelo da
-revisão** (os dois sub-agentes do `code-review` e o agente das correções). "O da sessão" é
-`model` omitido; nos outros harnesses, todo agente roda no modelo que o harness configura.
-
-Siga o modo do documento mesmo que a tabela de tickets saia diferente da previsão: diga em uma
-linha, antes do implement, o modo e se a tabela confirmou a previsão, e a nota de evolução
-registra a diferença. Documento sem a seção: escolha o modo por "O modo", abaixo, com os modelos
-da sessão, e diga qual e por quê em uma linha.
-
 ## A previsão de tempo
 
-Publicada a tabela do `to-tickets`, antes do implement, dê a cada ticket o perfil, a onda e, quando
-cabe, a previsão. **O tempo é o da
-máquina**: o seu, com as ferramentas, os sub-agentes e os verificadores rodando, sem a espera pelo
-usuário, que o painel mede à parte — nunca o de um desenvolvedor humano escrevendo o código.
+**O tempo é o da máquina**: o seu, com as ferramentas, os sub-agentes e os verificadores rodando, sem
+a espera pelo usuário — nunca o de um desenvolvedor humano escrevendo o código.
 
-1. o **perfil**, pelo mais pesado que o portão do ticket vai rodar: `texto` (só .md ou
-   configuração), `unidade` (a suíte de unidade), `tela` (interface conferida no navegador) ou
-   `pesado` (e2e, bateria ou build de minutos);
-2. a **onda**, a que o `bloqueadoPor` da tabela dá (1, 2, ...);
-3. a **previsão** do ticket o painel dá sozinho, pela mediana do perfil no modo da leva, do
-   `time.md` do projeto. Mande a sua só quando o ticket tem um fato que os da base não tinham — um
-   verificador a mais que roda por minutos, uma bateria inteira no portão —, com esse fato no
-   `motivo`. Sem linha do perfil no modo na Calibração, que vem
-   no resultado da `fase` `tickets`, parta da mediana do perfil em outro modo e diga que o fez; sem
-   `time.md`, mande a previsão de cada ticket e a da leva inteira pela conta do último parágrafo
-   desta seção.
-
-A previsão da leva que o resultado do marco `tickets` traz é a que você diz ao usuário na linha do
-modo. Linha que não serve mais — a leva que rodou com a máquina travada, ou as de antes de uma
-mudança no portão do ticket — se apaga do Registro do `time.md` à mão.
+No painel, o marco `tickets` leva o perfil e a onda de cada ticket (1 em todas as fatias da curta), e
+devolve a previsão de cada um, pela mediana do perfil no modo, e a da leva inteira, que é a que você
+diz ao usuário, em uma linha com o modo, antes do implement. Mande a sua previsão só quando o ticket
+tem um fato que os da base não tinham — um verificador a mais que roda por minutos —, com ele no
+`motivo`, ou quando falta a mediana do perfil no modo: aí parta da de outro modo e diga que o fez.
+Sem `time.md`, mande a de cada ticket e a da leva.
 
 Sem o painel (Pi, Codex, Antigravity), a base é a seção `## Calibração` do `time.md`, que a
-`tempos` devolve (`pasta` = a raiz do repositório), e cada ticket prevê a mediana do perfil no
-modo. A leva que você mesmo prevê, sem o painel ou sem o `time.md`, nunca é a soma dos tickets no
-modo paralelo: cada onda dura o seu ticket mais longo mais a conciliação dela (no inline, a soma
-dos tickets), e as outras fases somam a mediana de cada uma. Sem base, minutos de máquina, com o
-portão pesando mais que o código.
+ferramenta `tempos` do vault-docs devolve (`pasta` = a raiz do repositório): cada ticket prevê a
+mediana, no modo, do perfil dele, o mais pesado que o portão roda: `texto` (só .md ou configuração),
+`unidade` (a suíte de unidade), `tela` (interface conferida no navegador) ou `pesado` (e2e, bateria ou
+build de minutos). A leva que você mesmo prevê soma, no inline, os tickets e uma verificação inteira; no modo
+paralelo, cada onda dura o seu ticket mais longo mais a conciliação dela; e as outras
+fases (na curta, sem spec nem tickets) somam a mediana de cada uma. Sem base, minutos de máquina, com o portão pesando mais que o código.
 
-## O modo: o paralelismo que o acoplamento deixa
+Linha que não serve mais — a leva que rodou com a máquina travada, as de antes de uma mudança no
+portão — se apaga do Registro do `time.md` à mão.
 
-Os modos que o seu harness oferece estão em "Modo do implement", na referência dele.
+## Os modos
 
-O objetivo é o **máximo de paralelismo que a complexidade e o acoplamento dos tickets permitem**,
-não o máximo que o harness oferece. Pese três coisas na tabela de tickets (no interrogatório, na
-previsão dela):
+**Todo ticket, nos três**, cumpre: a `tdd` do Matt, nos seams da spec, que já estão acordados e não se
+perguntam de novo;
+serviço externo dublado; toda linha alterada rastreando até o ticket; a versão do projeto intocada,
+porque ela sobe uma vez, no fechamento; e o portão no fim — a suíte e os verificadores de minutos, e
+do pesado (o e2e no navegador, as baterias) só a parte que cobre o que ele mudou. A parte que falha
+roda de novo sozinha uma vez, e a que passa aí conta como verde e é relatada como instável. Vermelho
+tem até dois reparos.
 
-- **Acoplamento.** Tickets que reescrevem o mesmo trecho (o mesmo tipo central, a mesma função, o
-  mesmo arquivo de configuração), ou que dependem de uma decisão que o anterior toma no código,
-  chegam à conciliação em conflito, e resolvê-lo custa mais do que rodá-los em série. Tocar o
-  mesmo arquivo em trechos diferentes não é acoplamento: a conciliação resolve. Acoplado só um
-  par? Ele vai em ondas seguidas, e o resto da onda segue junto. A maior parte dos tickets
-  acoplada? Inline: a continuidade vê o conflito antes de ele acontecer, o que nenhum repasse
-  conta.
-- **Complexidade por ticket.** Ticket fundo (explora o código sozinho, mexe em vários arquivos,
-  leva mais que minutos) ganha com um agente que chega limpo e com atenção cheia. Ticket raso (a
-  spec já diz onde mexer, um arquivo, minutos) custa mais em agente do que em série: cada agente
-  lê de novo o código que toca, os tokens se multiplicam pelos agentes, cada onda paralela traz a
-  sua conciliação, e os sub-agentes dividem a janela de 5 h com a sessão.
-- **Volume.** A soma dos tickets não cabe numa sessão? Sai do inline: a qualidade cai no fim da
-  leva.
-
-Daí o modo:
-
-- **inline** — tickets acoplados, rasos, ou em cadeia (ondas de um ticket só), com o volume
-  cabendo na sessão.
-- **sub-agents** — ondas com tickets fundos e independentes entre si, ou spec com pontos em
-  aberto: você lê o retorno de cada ticket e ajusta o prompt do seguinte antes da próxima onda.
-- **workflow** (só no Claude Code) — muitas ondas largas de tickets independentes, com portão
-  forte (suíte e tipos que reprovam de verdade): a orquestração determinística e a sessão livre
-  valem mais do que ler cada retorno, que ele só devolve no fim.
-
-Em dúvida entre dois, o menos paralelo.
-
-**No modo paralelo, as ondas o mais largas que o acoplamento deixa**, porque o paralelismo só se
-paga com elas:
-
-- só o `bloqueadoPor` real separa ondas: o ticket que usa código que outro cria ou reescreve o
-  mesmo trecho que ele; bloqueio por precaução sai;
-- a onda inteira dispara de uma vez, nunca um agente esperando outro da mesma onda;
-- o contrato que prenderia vários tickets (um tipo, uma assinatura) vira um ticket pequeno na
-  primeira onda, para os outros partirem juntos na seguinte;
-- ticket grande que segura a onda seguinte sozinho se divide, onde a spec permite, em partes que
-  rodam juntas.
-
-**O que cada modo cumpre igual.** O preâmbulo — o `PREAMBULO` de `workflow-tickets.md`, ao lado
-deste arquivo: TDD nos seams acordados, o portão do ticket no fim (a suíte
-e os verificadores de minutos, e do pesado — o e2e no navegador, as baterias — só a parte que cobre
-o que ele mudou: o pesado inteiro roda na conciliação, com a máquina livre, porque rodado por
-tickets paralelos ao mesmo tempo ele disputa a máquina e falha à toa), uma repetição só, sozinha,
-da parte que falha, relatada como instável quando passa, commit só no branch do ticket, nunca na
-working tree principal, a ponta do branch da leva mesclada no branch do ticket antes de ele
-devolver verde, e nenhum ticket sobe a versão do projeto, que sobe uma vez, no fechamento —, o
-portão booleano e as notas que passam de um ticket ao seguinte são os mesmos nos três; muda quem
-os executa:
-
-- **workflow** (só no Claude Code): o esqueleto de `workflow-tickets.md`.
+- **inline**: você, na worktree da leva, um ticket por vez, na ordem do `bloqueadoPor`. Portão verde,
+  commit no branch da leva (`ticket <n>: <o que entregou>`), e o seguinte parte dele. Fechado o
+  último, a verificação inteira do projeto roda uma vez, com o pesado (no painel, o item
+  `Verificação inteira`), com a mesma repetição única da parte que falha. Vermelha por algo que
+  nenhum ticket toca? Rode-a no `HEAD` de onde a leva partiu: vermelha lá também, a falha é de antes, e
+  nenhum ticket sai por ela ("Quando algo trava"). Senão, ache o commit culpado pelo que a falha toca ou
+  por `git bisect`, e conserte em até dois reparos, cada um commitado.
 - **sub-agents**: a onda inteira dispara junta, um sub-agente por ticket ("Sub-agente" na
   referência do seu harness), no modelo do implement, cada um na sua worktree. O prompt de cada
-  um é o preâmbulo, a worktree e o branch do ticket (as linhas de `naWorktree` e `commitar`, em
-  `workflow-tickets.md`), as notas dos tickets já conciliados e, onde há painel, as linhas dos
-  marcos do próprio ticket (`marcos`, no mesmo arquivo), e o portão é você lendo o que ele
+  um sai de `workflow-tickets.md`, ao lado deste arquivo: o `PREAMBULO`, a worktree e o branch do
+  ticket (as linhas de `naWorktree` e `commitar`), as notas dos bloqueadores dele e, onde há painel,
+  as linhas dos marcos do próprio ticket (`marcos`); e o portão é você lendo o que ele
   devolve. O ticket cujos bloqueadores já pousaram todos no branch da leva parte da ponta atual
-  dele sem esperar a onda anterior fechar — salvo quando a inteira tem parte pesada (o que o
-  portão do ticket deixa de fora, como o e2e e as baterias, que rodam com a máquina livre): aí ele
-  espera a onda fechar. A onda de um
+  dele sem esperar a onda anterior fechar — salvo quando a inteira tem parte pesada: aí ele
+  espera a onda fechar, e a máquina livre. A onda de um
   branch só você mesmo pousa, pelas linhas do `conciliar()`, sem abrir sub-agente de conciliação.
   Nas outras, a conciliação não espera a onda fechar, onde o harness manda mensagem a um
   sub-agente ("Mensagem a um sub-agente" na referência dele): o primeiro ticket verde abre o
@@ -163,34 +97,36 @@ os executa:
   e espere, com o item em espera no painel; a inteira e a remoção, só quando a mensagem disser que
   a onda fechou". Cada verde seguinte vai a ele por mensagem, na ordem em que chega; a última,
   depois que o último ticket da onda voltou, diz que ela fechou e traz as worktrees e os branches a
-  remover e os parados da onda. Assim só a rápida roda enquanto os outros tickets trabalham, e a
-  inteira, com a máquina livre. Sem mensagem a sub-agente, fechada a onda, um sub-agente no modelo
+  remover e os parados da onda. Sem mensagem a sub-agente, fechada a onda, um sub-agente no modelo
   do implement concilia.
-- **inline**: você, um ticket por vez, cada um na sua worktree. O portão roda antes de passar
-  ao próximo, e fechada a onda você mesmo concilia, pelas linhas do `conciliar()`.
+- **workflow** (só no Claude Code): o esqueleto de `workflow-tickets.md`.
 
-## Worktrees, conciliação e squash
+## Worktrees e squash
 
-- **Branches.** No começo do implement, o branch da leva `leva/<slug>` nasce do `HEAD`
-  (`git branch leva/<slug> HEAD`), com o `<slug>` tirado do título do documento; a working tree
-  principal fica no branch de onde a leva partiu. Cada ticket ganha `leva/<slug>-<n>` a partir da
-  ponta do branch da leva: `git worktree add -b leva/<slug>-<n> <pasta> leva/<slug>`, com a pasta
-  fora da working tree principal (o scratchpad, onde há). Dependência que o `.gitignore` deixa de
-  fora (`node_modules`, venv) e a verificação pede se instala em cada worktree.
-- **Conciliação**, ao fim de cada onda, automática e sem perguntar nada: o prompt `conciliar()`
-  de `workflow-tickets.md`; no workflow e no sub-agents um agente o recebe, e no inline você segue as
-  linhas dele. A onda seguinte parte da ponta conciliada; ticket nunca é refeito porque a base
-  mudou.
+- **O branch da leva**, `leva/<slug>`, nasce do `HEAD`, com o `<slug>` tirado do título do documento;
+  a working tree principal fica no branch de onde a leva partiu. No inline, a worktree dele é a
+  única: `git worktree add -b leva/<slug> <pasta> HEAD`, com a pasta fora da working tree principal (o
+  scratchpad, onde há). Nos modos paralelos, `git branch leva/<slug> HEAD`, e cada ticket ganha
+  `leva/<slug>-<n>` a partir da ponta dele: `git worktree add -b leva/<slug>-<n> <pasta> leva/<slug>`.
+  Dependência que o `.gitignore` deixa de fora (`node_modules`, venv) e a verificação pede se instala
+  em cada worktree.
+- **Conciliação**, ao fim de cada onda dos modos paralelos, automática e sem perguntar nada: o prompt
+  `conciliar()` de `workflow-tickets.md`. A onda seguinte parte da ponta conciliada; ticket nunca é
+  refeito porque a base mudou.
 - **Squash**, depois do implement, na working tree principal: antes, compare
   `git diff --name-only HEAD leva/<slug>` com os sujos de antes da leva. Sujo que o squash
   sobrescreveria interrompe a leva ali, sem squash, e o relatório diz qual é. Sem colisão,
-  `git merge --squash leva/<slug>`: tudo da leva fica staged, sem commit, e a revisão, as
-  correções e a qualidade rodam sobre isso.
+  `git merge --squash leva/<slug>`: a revisão, as correções e a qualidade rodam sobre o que ele deixa
+  staged.
 - **Sem git ou sem commit no repositório**, a worktree não nasce: os tickets rodam em cadeia na
   working tree principal, sem commit, sem conciliação e sem squash, e o fechamento não commita.
   Diga isso ao usuário e sugira iniciar o git e fazer o primeiro commit (o commit é dele).
-- **Retomada:** a leva interrompida continua da ponta do branch da leva; o que já foi conciliado
-  não se refaz.
+- **Retomada:** a leva interrompida continua da ponta do branch da leva; o que já está nele não se
+  refaz, nem a spec já expandida e os tickets já publicados. Ticket verde cujo branch `leva/<slug>-<n>`
+  ainda está fora da ponta (`git branch --no-merged leva/<slug>`) entra nela antes do seguinte: nos modos
+  paralelos, pela conciliação; no inline, por `git merge --no-ff`. No inline, use a worktree que
+  `git worktree list` mostra nele (sem ela, `git worktree add <pasta> leva/<slug>`), e descarte dela o
+  que o ticket interrompido deixou sem commit.
 
 ## O fechamento
 
@@ -232,15 +168,24 @@ com as previsões em `## Tempos`, e o relatório diz por quê.
 ## Quando algo trava
 
 - Ticket vermelho depois dos dois reparos para **só ele e os que dependem dele**, em qualquer
-  modo: o branch dele não entra na conciliação, e os independentes seguem. O trabalho dele fica
-  commitado em `parado/<slug>-<n>` (o `conciliar()` diz como), e o relatório diz qual ficou e o
-  nome desse branch; os passos seguintes rodam sobre os tickets que fecharam.
+  modo: os independentes seguem, e o trabalho dele fica commitado em `parado/<slug>-<n>`. Nos modos
+  paralelos, o branch dele não entra na conciliação, e o `conciliar()` o guarda; no inline, commite o
+  que há, `git branch parado/<slug>-<n>` e volte a worktree à ponta de antes dele
+  (`git reset --hard <ponta>`). O relatório diz qual ficou e o nome desse branch; os passos seguintes
+  rodam sobre os tickets que fecharam.
+- Verificação inteira do inline vermelha depois dos dois reparos: guarde a ponta em
+  `parado/<slug>-<n>`, com o `<n>` do culpado, volte à ponta de antes dos reparos
+  (`git reset --hard <ponta>`), reverta o commit dele e os dos que dependem dele, do último ao primeiro
+  (`git revert`), e rode a inteira de novo.
 - Ticket que a conciliação recusa (o merge dele ficou vermelho depois dos dois reparos dela, e ela
   o desfez) para, com os que dependem dele e com o que já trazia o merge dele: o da mesma onda que
   mesclou a ponta depois dele, que a conciliação recusa junto, e o que já tinha partido dessa
   ponta, que você para (`git merge-base --is-ancestor <o merge do recusado> <branch>`), porque
   pousá-lo traria o recusado de volta. O branch de cada um fica como o do ticket vermelho, e os
   outros da onda seguem conciliando.
+- Verificação inteira do inline cuja falha já está no `HEAD` de onde a leva partiu: os tickets ficam.
+  Conserte o que for do portão ou do código, **uma vez**, num commit à parte; vermelho de novo, siga,
+  e o relatório diz qual falha é de antes: com ela o fechamento não commita.
 - A conciliação cuja falha já está na ponta de antes da onda desfaz todos os merges e para o implement
   inteiro, com `entregues`, `parados` e `pendentes` no retorno. Rode a verificação você mesmo,
   conserte o que for do portão ou do código, e retome do próximo (fim de `workflow-tickets.md`) —

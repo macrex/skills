@@ -34,7 +34,7 @@ export const MODOS = ['inline', 'sub-agents', 'workflow']
 // unidade (a suite de unidade), tela (interface conferida no navegador), pesado (e2e, bateria ou
 // build de minutos)
 export const PERFIS = ['texto', 'unidade', 'tela', 'pesado']
-// as fases cujo andamento chega item a item (a do implement, so a Conciliacao), e o titulo do cartao de cada uma
+// as fases cujo andamento chega item a item (a do implement, so a Conciliacao ou, no inline, a Verificacao inteira), e o titulo do cartao de cada uma
 export const FASES_COM_ITENS: Record<string, string> = { implement: 'Implementação', revisao: 'Revisão', correcoes: 'Correções', qualidade: 'Qualidade' }
 export const NO_HISTORICO = 5
 export const FUNDO = '#24283b'

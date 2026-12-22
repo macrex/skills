@@ -1,10 +1,11 @@
 # Claude Code
 
-- **Skills do Matt:** plugin `mattpocock-skills` (`/plugin install mattpocock-skills`), ou
+- **Skills do Matt:** plugin `mattpocock-skills` (`/plugin marketplace add mattpocock/skills` e
+  `/plugin install mattpocock-skills@mattpocock`; o do marketplace oficial atrasa), ou
   `~/.claude/skills` por `npx skills@latest add mattpocock/skills`. Prefira o plugin: sem o
   prefixo, `code-review` colide com a skill nativa.
 - **Invocar uma skill:** ferramenta `Skill`, com o nome do localizador; ler o `SKILL.md` com
-  `Read` não é invocar. Recusa numa das três reservadas é turno expirado, nome partido ou
+  `Read` não é invocar. Recusa numa reservada é turno expirado, nome partido ou
   mensagem que virou comando: peça ao usuário que cole o nome de novo, sozinho numa linha, e espere.
 - **Perguntar:** `AskUserQuestion`.
 - **Sub-agente:** `Agent`, com `model` quando o modelo não é o da sessão. Com `name`, ele roda
@@ -17,13 +18,13 @@
   pergunta ou bloqueio no meio do trabalho".
 - **Mensagem a um sub-agente:** `SendMessage`, com o `name` dele; o que já devolveu retoma com o
   contexto.
-- **Modo do implement:** workflow, pela ferramenta `Workflow`, com o esqueleto em
-  `references/workflow-tickets.md`; sub-agents, pelo `Agent`, a onda inteira junta, um ticket por
-  worktree, e um sub-agente concilia; ou inline.
+- **Modo do implement:** inline; sub-agents, pelo `Agent`, a onda inteira junta, um ticket por
+  worktree, e um sub-agente concilia; ou workflow, pela ferramenta `Workflow`, com o esqueleto em
+  `references/workflow-tickets.md`.
 - **Segurar a sessão:** não há laço; a notificação de cada trabalho em background (workflow,
   sub-agente) retoma a sessão sozinha. A skill reservada só é liberada quando o nome chamado bate
   com o token digitado, e com `/faz` o modelo chama `macrex-skills:faz` e leva recusa.
-- **Autorização das três reservadas:** só quando a linha as nomeia como **token isolado** —
+- **Autorização das reservadas:** só quando a linha as nomeia como **token isolado** —
   `/mattpocock-skills:to-spec` com espaço ou quebra de linha dos dois lados; pontuação colada e
   nome partido cegam a busca. A cópia do terminal leva junto a quebra da linha longa, por isso
   cada nome abre uma linha do bloco (o Executar da aba Grill do painel leva o texto exato). Só em

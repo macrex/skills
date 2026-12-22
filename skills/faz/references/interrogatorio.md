@@ -1,6 +1,6 @@
 # /faz <pedido> — o interrogatório, que começa no comando
 
-## Confira as seis em disco
+## Confira as skills do Matt em disco
 
 Confira pelo localizador: a sua lista de skills esconde as reservadas
 (`disable-model-invocation`), mesmo instaladas.
@@ -36,6 +36,12 @@ gravado, e o resumo do grill que a aba Grill mostra: `resumo`, o pedido e as dec
 `completo`, as decisões com o porquê, o que ficou fora e a execução. A
 linha da leva o painel pega sozinho do localizador.
 
+Questão que só se responde vendo ou rodando (o desenho de uma tela, um modelo de estado) passa antes
+pela `prototype`: mostre o protótipo e só então pergunte. O veredito vai ao documento, com o trecho que
+o decide quando a prosa diz menos que o código (uma máquina de estados, um tipo). O protótipo fica sem
+commit e, decidida a questão, sai da working tree: apague o que ele criou e desfaça o que ele mudou,
+senão a leva o toma por trabalho seu e para no squash.
+
 O canal do grill é o configurado (no Claude Code, a opção **Canal do grill** do plugin), salvo
 quando o pedido nomeia outro para este grill — "pelo terminal", "pelo CLI", "pelo
 `AskUserQuestion`", "na tela", "no painel". Esse vale só para este grill: **nunca** mude a opção, os
@@ -50,60 +56,60 @@ instrução do canal diz o que fazer. Nos outros harnesses, "no painel" vale "na
 ## A rodada da execução
 
 Fronteira de conteúdo vazia, a última rodada do grill, pelo mesmo canal das outras, decide como a
-leva vai rodar, para ela não parar depois. Antes, faça a **previsão dos tickets** pela tabela de
-decisões e pelos fatos do código: quantas fatias verticais, em quantas ondas, quais se acoplam
-(reescrevem o mesmo trecho ou dependem de uma decisão que outra toma) e quão fundo cada uma vai.
-Ela não precisa acertar: é a base da sugestão, e a leva segue o que ficar decidido. Com o
-`time.md` do projeto disponível (a ferramenta `tempos` do vault-docs, `pasta` = a raiz do
-repositório), a Calibração dele entra na razão da recomendação do modo e dos modelos, com o tempo
-e o custo por fase e modo. Pergunte,
-cada um com a previsão resumida no contexto:
+leva vai rodar, porque depois dela nada mais é perguntado. Antes, faça a **previsão dos tickets**
+pela tabela de decisões e pelos fatos do código: quantas fatias verticais, em quantas ondas, quais se
+acoplam e quão fundo cada uma vai. Ela não precisa acertar: é a base da sugestão. Com o `time.md` do
+projeto (a ferramenta `tempos` do vault-docs, `pasta` = a raiz do repositório), o tempo e o custo por
+modo da Calibração entram na razão. Pergunte, com a previsão resumida no contexto:
 
-- o **modo do implement**, entre os que o seu harness oferece ("Modo do implement" na referência
-  dele), com o que a seção "O modo" de `references/leva.md` indica para a previsão marcado como
-  recomendado e a razão de cada um na descrição. Harness com só o inline não pergunta o modo;
+- **como a leva roda**, numa questão só, com a recomendada primeiro e a razão de cada uma na descrição:
+  - **curta** — só com até três fatias rasas: a tabela já diz onde mexer, e cada uma é questão de
+    minutos. Implementa direto do documento, inline, sem spec nem tickets;
+  - **completa**, uma opção por modo do implement que o seu harness oferece ("Modo do implement" na
+    referência dele): escreve a spec e os tickets e os implementa nesse modo. A seção "O modo" de
+    `references/tickets.md` diz qual indicar.
+
+  Uma opção só? Não pergunte;
 - só no Claude Code, os **modelos**, cada um com "o da sessão" recomendado ou outro que o usuário
-  nomeia: o **da revisão** sempre, e o **do implement** só com o modo recomendado em sub-agents ou
-  workflow (o usuário trocou o inline por um deles? pergunte-o na rodada seguinte).
+  nomeia: o **da revisão** sempre, e o **do implement** só com sub-agents ou workflow recomendado (o
+  usuário trocou o inline por um deles? pergunte-o na rodada seguinte).
 
-Depois, consolide o entendimento numa tabela, com as linhas da execução no fim, e peça o **sim do
-usuário** — a única confirmação de conteúdo da leva inteira.
+Depois, consolide o entendimento numa tabela, com os **seams** em que a leva testa (na curta, o de cada
+fatia) e as linhas da execução no fim, e peça o **sim do usuário** — a única confirmação da leva
+inteira.
 
 ## Grave o entendimento
 
-Dado o sim, o entendimento vira **um documento**: a leva roda noutra sessão, sem este histórico,
-e o que não estiver escrito não chega lá. Ele nasce onde as notas do projeto vivem, e é ele que o
-`to-spec` expande in-place depois:
-
-- MCP `vault-docs` na sessão → vault Obsidian pela `/obsidian-docs`, `salvar_nota tipo=spec`.
-- Sem ele → o tracker que `/setup-matt-pocock-skills` configurou. Sem nenhum, os arquivos locais
-  que `to-spec` e `to-tickets` já escrevem por padrão (`.scratch/<feature>/`).
-
-O documento leva o pedido original, o vocabulário canônico do `domain-modeling`, a tabela de
-decisões inteira do interrogatório e os fatos do código que as sustentam (caminho e linha). No
-fim, a seção `## Execução`, que a leva lê no lugar de perguntar: o modo do implement, a previsão
-de tickets que o sustentou e, no Claude Code, o modelo do implement (com o modo paralelo) e o da
-revisão, cada um pelo nome ou "o da sessão".
-Guarde como ele é endereçável (título da nota ou caminho do arquivo): a linha cita isso.
+Dado o sim, o entendimento vira **um documento** ("Onde as notas vivem", no SKILL.md; no vault,
+`salvar_nota tipo=spec`), que o `to-spec` expande in-place depois. A leva pode rodar noutra sessão,
+sem este histórico: o que não estiver escrito não chega lá. Ele leva o pedido original, o
+vocabulário canônico do `domain-modeling`, a tabela de decisões inteira, com os seams, e os fatos do
+código que as sustentam (caminho e linha). No fim, a seção `## Execução`, que a leva lê no lugar de
+perguntar: curta ou completa e o modo, os modelos, cada um pelo nome ou "o da sessão", e a previsão de
+tickets que sustentou a escolha — na curta, as fatias em ordem, cada uma com o que entrega, o seam em
+que se testa e a fatia de que depende.
 
 ## Entregue a linha
 
-Imprima o aviso e a linha para o usuário
-colar, e pare: parar é ter entregado a linha. A linha sai **pronta do localizador**: rode-o com o
-documento, imprima a saída num bloco de código exatamente como saiu, sem reescrever nem juntar
-linhas.
+Rode o localizador com o tipo da leva — `curta` ou, na completa, `inline` ou `paralela` (sub-agents e
+workflow) — e o título da nota ou o caminho do arquivo. Imprima a saída num bloco de código exatamente
+como saiu, com o aviso, e pare: parar é ter entregado a linha.
 
 ```bash
-node "<pasta desta skill>/scripts/skills-do-matt.js" --linha "<documento>"
+node "<pasta desta skill>/scripts/skills-do-matt.js" --linha <curta|inline|paralela> "<documento>"
 ```
 
-Fora do Claude Code a primeira linha sai com
-`<abertura>`: troque só essa palavra pela abertura do seu harness ("Segurar a sessão" na
-referência dele, que também diz o que o aviso acrescenta quando falta o pré-requisito). A linha
-é a que autoriza as três reservadas (no Claude Code, "Autorização" na referência dele), e um nome
-trocado ou partido não autoriza. Ela é só a abertura e as três reservadas, mais, fora do Claude Code, a condição de
-fechamento que o `/goal` lê; o resto da leva está em `leva.md`.
+A linha é a que autoriza as reservadas (no Claude Code, "Autorização" na referência dele), e um nome
+trocado ou partido não autoriza. Fora do Claude Code, ela sai com `<abertura>`: troque só essa
+palavra pela abertura do seu harness ("Segurar a sessão" na referência dele, que também diz o que o
+aviso acrescenta quando falta o pré-requisito).
 
-> Cole numa **sessão nova** (`/clear` ou outra janela), neste mesmo workspace. O entendimento
-> está todo no documento, e a leva é longa: começar com o contexto limpo é o que dá desempenho a
-> ela.
+O aviso da completa:
+
+> Cole numa **sessão nova** (`/clear` ou outra janela), neste mesmo workspace. É a única colagem: a
+> leva vai da spec ao commit local sem perguntar nada, e o contexto limpo é o que dá desempenho a ela.
+
+O da curta:
+
+> Cole **aqui mesmo**: a leva aproveita o que esta conversa já sabe, e vai até o commit local sem
+> perguntar nada.
